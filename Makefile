@@ -24,7 +24,8 @@ HT_HYDRO_ASM := \
 	hypertext/atoms_defs.asm \
 	hypertext/encoding_defs.asm \
 	hypertext/dom.asm \
-	hypertext/encoding.asm
+	hypertext/encoding.asm \
+	hypertext/tokenizer.asm
 
 HT_ASM_HAND := \
 	hypertext/rt.asm \

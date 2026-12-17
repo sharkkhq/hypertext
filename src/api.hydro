@@ -18,7 +18,7 @@ export function parse_utf8(doc: *dom.Doc, src: *const u8, len: u64, scripting: u
 	local p = pmem as *tree.Parser
 	local _i = tree.parser_init(p, doc, scripting)
 	if len > 0 then
-		local _f = tree.parser_feed(p, src, len)
+		local _f = tree.parser_feed_borrowed(p, src, len)
 	end
 	tree.parser_end(p)
 	local st = tree.parser_run(p)
@@ -55,7 +55,7 @@ export function parse_fragment_utf8(doc: *dom.Doc, context_ns: u32, context_atom
 		return 0
 	end
 	if len > 0 then
-		local _f = tree.parser_feed(p, src, len)
+		local _f = tree.parser_feed_borrowed(p, src, len)
 	end
 	tree.parser_end(p)
 	local st = tree.parser_run(p)

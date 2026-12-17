@@ -160,6 +160,7 @@ export struct Tok
 	// Current tag token
 	tag_is_end: bool
 	tag_self_closing: bool
+	borrow_chars: bool
 	cur_attr_index: u32
 	tag_name: ByteBuf
 	attr_name: ByteBuf
@@ -182,8 +183,12 @@ export struct Tok
 	dt_force_quirks: u32
 	// Pending token stash (when char_buf needs flushing first)
 	has_pending: bool
+	char_buf_borrowed: bool
 	pending: Token
 end
+
+const assert(sizeof(Token) == 88)
+const assert(sizeof(Tok) == 464)
 
 region text
 
@@ -388,6 +393,15 @@ function _flush_chars(tok: *Tok, out: *Token): u32
 	if tok.char_buf.len == 0 then
 		return TOK_STATUS_NEED_MORE
 	end
+	if tok.borrow_chars then
+		mem.zero(out as *u8, sizeof(Token) as usize)
+		out.kind = TOK_CHARACTER
+		out.has_name = 2
+		out.data_off = 0
+		out.data_len = tok.char_buf.len as u32
+		tok.char_buf_borrowed = true
+		return TOK_STATUS_TOKEN
+	end
 	local off: u32 = 0
 	if tok.char_buf.len > 0 then
 		off = dom.str_alloc(tok.doc, tok.char_buf.ptr as *const u8, tok.char_buf.len as u32)
@@ -401,6 +415,17 @@ function _flush_chars(tok: *Tok, out: *Token): u32
 	out.data_off = off
 	out.data_len = tok.char_buf.len as u32
 	tok.char_buf.len = 0
+	return TOK_STATUS_TOKEN
+end
+
+function _emit_borrowed_span(tok: *Tok, out: *Token, start_pos: u64, span_len: u64): u32
+	local _t = tok
+	mem.zero(out as *u8, sizeof(Token) as usize)
+	out.kind = TOK_CHARACTER
+	out.has_name = 1
+	out.pub_off = (start_pos & 0xFFFFFFFF) as u32
+	out.pub_len = (start_pos >> 32) as u32
+	out.data_len = span_len as u32
 	return TOK_STATUS_TOKEN
 end
 
@@ -535,7 +560,7 @@ function _finish_attr_name(tok: *Tok)
 		tok.cur_attr_index = ATTR_INVALID
 		return
 	end
-	local atom = dom.intern_atom(tok.doc, tok.attr_name.ptr as *const u8, tok.attr_name.len)
+	local atom = dom.intern_atom_lower(tok.doc, tok.attr_name.ptr as *const u8, tok.attr_name.len)
 	if atom == 0 or atom > 0xFFFF then
 		tok.cur_attr_index = ATTR_INVALID
 		return
@@ -593,7 +618,7 @@ end
 function _emit_tag(tok: *Tok, out: *Token): u32
 	local cur: Token
 	mem.zero(&cur as *u8, sizeof(Token) as usize)
-	local atom = dom.intern_atom(tok.doc, tok.tag_name.ptr as *const u8, tok.tag_name.len)
+	local atom = dom.intern_atom_lower(tok.doc, tok.tag_name.ptr as *const u8, tok.tag_name.len)
 	if atom == 0 then
 		tok.oom = true
 		return TOK_STATUS_OOM
@@ -979,6 +1004,26 @@ export function tok_destroy(tok: *Tok)
 	tok.attrs_count = 0
 end
 
+function _has_no_cr(src: *const u8, len: u64): bool
+	local i: u64 = 0
+	while (i + 8) <= len do
+		local wp = ((src as u64) + i) as *const u64
+		local w: u64 = wp[0]
+		local x: u64 = w ^ 0x0D0D0D0D0D0D0D0D
+		if ((x - 0x0101010101010101) & (~x) & 0x8080808080808080) ~= 0 then
+			return false
+		end
+		i += 8
+	end
+	while i < len do
+		if src[i] == 0x0D then
+			return false
+		end
+		i += 1
+	end
+	return true
+end
+
 export function tok_feed(tok: *Tok, src: *const u8, len: u64): u32
 	if tok.oom then
 		return TOK_STATUS_OOM
@@ -986,9 +1031,51 @@ export function tok_feed(tok: *Tok, src: *const u8, len: u64): u32
 	if len == 0 then
 		return TOK_STATUS_NEED_MORE
 	end
+	if tok.in_buf.cap == 0 and tok.in_buf.len > 0 then
+		local rem: u64 = tok.in_buf.len - tok.in_pos
+		if rem == 0 then
+			tok.in_buf.ptr = 0 as *u8
+			tok.in_buf.len = 0
+			tok.in_pos = 0
+		else
+			local old_ptr = ((tok.in_buf.ptr as u64) + tok.in_pos) as *const u8
+			local need: u64 = rem + len
+			local new_cap: u64 = 64
+			while new_cap < need do
+				new_cap *= 2
+			end
+			local np = dom.alloc_raw(tok.doc, new_cap)
+			if (np as u64) == 0 then
+				tok.oom = true
+				return TOK_STATUS_OOM
+			end
+			mem.copy(np, old_ptr, rem as usize)
+			tok.in_buf.ptr = np
+			tok.in_buf.len = rem
+			tok.in_buf.cap = new_cap
+			tok.in_pos = 0
+		end
+	elseif tok.in_buf.cap > 0 and tok.in_pos > 0 then
+		if tok.in_pos == tok.in_buf.len then
+			tok.in_pos = 0
+			tok.in_buf.len = 0
+		elseif tok.in_pos >= 4096 then
+			local rem: u64 = tok.in_buf.len - tok.in_pos
+			if rem <= tok.in_pos then
+				mem.copy(tok.in_buf.ptr, ((tok.in_buf.ptr as u64) + tok.in_pos) as *const u8, rem as usize)
+				tok.in_buf.len = rem
+				tok.in_pos = 0
+			end
+		end
+	end
 	if not _buf_reserve(&tok.in_buf, tok.doc, len) then
 		tok.oom = true
 		return TOK_STATUS_OOM
+	end
+	if tok.pending_cr == 0 and _has_no_cr(src, len) then
+		mem.copy(((tok.in_buf.ptr as u64) + tok.in_buf.len) as *u8, src, len as usize)
+		tok.in_buf.len += len
+		return TOK_STATUS_NEED_MORE
 	end
 	local dst = tok.in_buf.ptr
 	local w: u64 = tok.in_buf.len
@@ -1016,6 +1103,21 @@ export function tok_feed(tok: *Tok, src: *const u8, len: u64): u32
 	return TOK_STATUS_NEED_MORE
 end
 
+export function tok_feed_borrowed(tok: *Tok, src: *const u8, len: u64): u32
+	if tok.oom then
+		return TOK_STATUS_OOM
+	end
+	if len == 0 then
+		return TOK_STATUS_NEED_MORE
+	end
+	if tok.in_buf.len == 0 and tok.in_buf.cap == 0 and tok.in_pos == 0 and tok.pending_cr == 0 and _has_no_cr(src, len) then
+		tok.in_buf.ptr = src as *u8
+		tok.in_buf.len = len
+		return 0
+	end
+	return tok_feed(tok, src, len)
+end
+
 export function tok_end(tok: *Tok)
 	tok.eof = true
 end
@@ -1040,11 +1142,19 @@ export function tok_set_scripting(tok: *Tok, on: u32)
 	tok.scripting = on
 end
 
+export function tok_set_borrow_chars(tok: *Tok, on: u32)
+	tok.borrow_chars = on ~= 0
+end
+
 // ============================================================================
 // Main pull tokenizer: tok_next(tok, out): status
 // ============================================================================
 
 export function tok_next(tok: *Tok, out: *Token): u32
+	if tok.char_buf_borrowed then
+		tok.char_buf.len = 0
+		tok.char_buf_borrowed = false
+	end
 	if tok.oom then
 		return TOK_STATUS_OOM
 	end
@@ -1191,13 +1301,29 @@ export function tok_next(tok: *Tok, out: *Token): u32
 				return _emit_eof(tok, out)
 			end
 		end
-		// Have a byte: consume it
-		local b: i32 = tok.in_buf.ptr[tok.in_pos] as i32
-		tok.in_pos += 1
+		// Have at least 1 byte in in_buf
 		local st: u32 = tok.state
 
-		// ---------------- Data / Text states ----------------
+		// ---------------- Hot states (reordered first + SIMD-accelerated) ----------------
 		if st == TS_DATA then
+			local rem: u64 = tok.in_buf.len - tok.in_pos
+			local sp = ((tok.in_buf.ptr as u64) + tok.in_pos) as *const u8
+			local n: u64 = scan.data(sp, rem as usize) as u64
+			if n > 0 then
+				if n > CHAR_FLUSH_LIMIT then
+					n = CHAR_FLUSH_LIMIT
+				end
+				if tok.borrow_chars and tok.char_buf.len == 0 then
+					local start_pos: u64 = tok.in_pos
+					tok.in_pos += n
+					return _emit_borrowed_span(tok, out, start_pos, n)
+				end
+				_char_bytes(tok, sp, n)
+				tok.in_pos += n
+				continue
+			end
+			local b: i32 = tok.in_buf.ptr[tok.in_pos] as i32
+			tok.in_pos += 1
 			if b == 0x26 then
 				tok.in_pos -= 1
 				local r = _decode_char_ref(tok, false, TS_DATA)
@@ -1217,63 +1343,9 @@ export function tok_next(tok: *Tok, out: *Token): u32
 			continue
 		end
 
-		if st == TS_RCDATA then
-			if b == 0x26 then
-				tok.in_pos -= 1
-				local r = _decode_char_ref(tok, false, TS_RCDATA)
-				if r == 0 then return TOK_STATUS_NEED_MORE end
-				if r == 2 then return TOK_STATUS_OOM end
-				continue
-			end
-			if b == 0x3C then
-				tok.state = TS_RCDATA_LT
-				continue
-			end
-			if b == 0x00 then
-				_char_cp(tok, 0xFFFD)
-				continue
-			end
-			_char_byte(tok, b as u8)
-			continue
-		end
-
-		if st == TS_RAWTEXT then
-			if b == 0x3C then
-				tok.state = TS_RAWTEXT_LT
-				continue
-			end
-			if b == 0x00 then
-				_char_cp(tok, 0xFFFD)
-				continue
-			end
-			_char_byte(tok, b as u8)
-			continue
-		end
-
-		if st == TS_SCRIPT_DATA then
-			if b == 0x3C then
-				tok.state = TS_SCRIPT_LT
-				continue
-			end
-			if b == 0x00 then
-				_char_cp(tok, 0xFFFD)
-				continue
-			end
-			_char_byte(tok, b as u8)
-			continue
-		end
-
-		if st == TS_PLAINTEXT then
-			if b == 0x00 then
-				_char_cp(tok, 0xFFFD)
-				continue
-			end
-			_char_byte(tok, b as u8)
-			continue
-		end
-
-		// ---------------- Tags ----------------
 		if st == TS_TAG_OPEN then
+			local b: i32 = tok.in_buf.ptr[tok.in_pos] as i32
+			tok.in_pos += 1
 			if b == 0x21 then
 				tok.state = TS_MARKUP_DECL_OPEN
 				continue
@@ -1301,6 +1373,8 @@ export function tok_next(tok: *Tok, out: *Token): u32
 		end
 
 		if st == TS_END_TAG_OPEN then
+			local b: i32 = tok.in_buf.ptr[tok.in_pos] as i32
+			tok.in_pos += 1
 			if _is_alpha(b) then
 				_reset_tag(tok, true)
 				tok.in_pos -= 1
@@ -1318,6 +1392,19 @@ export function tok_next(tok: *Tok, out: *Token): u32
 		end
 
 		if st == TS_TAG_NAME then
+			local rem: u64 = tok.in_buf.len - tok.in_pos
+			local sp = ((tok.in_buf.ptr as u64) + tok.in_pos) as *const u8
+			local n: u64 = scan.tag_lower(sp, rem as usize) as u64
+			if n > 0 then
+				if not _buf_append(&tok.tag_name, tok.doc, sp, n) then
+					tok.oom = true
+					return TOK_STATUS_OOM
+				end
+				tok.in_pos += n
+				continue
+			end
+			local b: i32 = tok.in_buf.ptr[tok.in_pos] as i32
+			tok.in_pos += 1
 			if _is_ws(b) then
 				tok.state = TS_BEFORE_ATTR_NAME
 				continue
@@ -1339,6 +1426,394 @@ export function tok_next(tok: *Tok, out: *Token): u32
 				continue
 			end
 			_buf_push(&tok.tag_name, tok.doc, b as u8)
+			continue
+		end
+
+		if st == TS_BEFORE_ATTR_NAME then
+			local b: i32 = tok.in_buf.ptr[tok.in_pos] as i32
+			tok.in_pos += 1
+			if _is_ws(b) then
+				continue
+			end
+			if b == 0x2F or b == 0x3E then
+				tok.in_pos -= 1
+				tok.state = TS_AFTER_ATTR_NAME
+				continue
+			end
+			if b == 0x3D then
+				_start_attr(tok)
+				_buf_push(&tok.attr_name, tok.doc, 0x3D)
+				tok.state = TS_ATTR_NAME
+				continue
+			end
+			_start_attr(tok)
+			tok.in_pos -= 1
+			tok.state = TS_ATTR_NAME
+			continue
+		end
+
+		if st == TS_ATTR_NAME then
+			local rem: u64 = tok.in_buf.len - tok.in_pos
+			local sp = ((tok.in_buf.ptr as u64) + tok.in_pos) as *const u8
+			local n: u64 = scan.tag_lower(sp, rem as usize) as u64
+			if n > 0 then
+				if not tok.tag_is_end then
+					if not _buf_append(&tok.attr_name, tok.doc, sp, n) then
+						tok.oom = true
+						return TOK_STATUS_OOM
+					end
+				end
+				tok.in_pos += n
+				continue
+			end
+			local b: i32 = tok.in_buf.ptr[tok.in_pos] as i32
+			tok.in_pos += 1
+			if _is_ws(b) or b == 0x2F or b == 0x3E then
+				_finish_attr_name(tok)
+				tok.in_pos -= 1
+				tok.state = TS_AFTER_ATTR_NAME
+				continue
+			end
+			if b == 0x3D then
+				_finish_attr_name(tok)
+				tok.state = TS_BEFORE_ATTR_VALUE
+				continue
+			end
+			if _is_upper(b) then
+				_buf_push(&tok.attr_name, tok.doc, (b + 0x20) as u8)
+				continue
+			end
+			if b == 0x00 then
+				_buf_push_cp(tok, &tok.attr_name, 0xFFFD)
+				continue
+			end
+			_buf_push(&tok.attr_name, tok.doc, b as u8)
+			continue
+		end
+
+		if st == TS_AFTER_ATTR_NAME then
+			local b: i32 = tok.in_buf.ptr[tok.in_pos] as i32
+			tok.in_pos += 1
+			if _is_ws(b) then
+				continue
+			end
+			if b == 0x2F then
+				tok.state = TS_SELF_CLOSING
+				continue
+			end
+			if b == 0x3D then
+				tok.state = TS_BEFORE_ATTR_VALUE
+				continue
+			end
+			if b == 0x3E then
+				tok.state = TS_DATA
+				return _emit_tag(tok, out)
+			end
+			_start_attr(tok)
+			tok.in_pos -= 1
+			tok.state = TS_ATTR_NAME
+			continue
+		end
+
+		if st == TS_BEFORE_ATTR_VALUE then
+			local b: i32 = tok.in_buf.ptr[tok.in_pos] as i32
+			tok.in_pos += 1
+			if _is_ws(b) then
+				continue
+			end
+			if b == 0x22 then
+				tok.state = TS_ATTR_VALUE_DQ
+				continue
+			end
+			if b == 0x27 then
+				tok.state = TS_ATTR_VALUE_SQ
+				continue
+			end
+			if b == 0x3E then
+				tok.state = TS_DATA
+				return _emit_tag(tok, out)
+			end
+			tok.in_pos -= 1
+			tok.state = TS_ATTR_VALUE_UQ
+			continue
+		end
+
+		if st == TS_ATTR_VALUE_DQ then
+			local rem: u64 = tok.in_buf.len - tok.in_pos
+			local sp = ((tok.in_buf.ptr as u64) + tok.in_pos) as *const u8
+			local n: u64 = scan.attr_dq(sp, rem as usize) as u64
+			if n > 0 then
+				if tok.attr_val.len == 0 and (tok.in_pos + n) < tok.in_buf.len and tok.in_buf.ptr[tok.in_pos + n] == 0x22 then
+					if tok.cur_attr_index ~= ATTR_INVALID then
+						local off = dom.str_alloc(tok.doc, sp, n as u32)
+						if off == dom.STR_NONE then
+							tok.oom = true
+							tok.cur_attr_index = ATTR_INVALID
+							return TOK_STATUS_OOM
+						end
+						tok.attrs[tok.cur_attr_index as u64].val_off = off
+						tok.attrs[tok.cur_attr_index as u64].val_len = n as u32
+						tok.cur_attr_index = ATTR_INVALID
+					end
+					tok.in_pos += n + 1
+					tok.state = TS_AFTER_ATTR_VALUE_Q
+					continue
+				end
+				if tok.cur_attr_index ~= ATTR_INVALID then
+					if not _buf_append(&tok.attr_val, tok.doc, sp, n) then
+						tok.oom = true
+						return TOK_STATUS_OOM
+					end
+				end
+				tok.in_pos += n
+				continue
+			end
+			local b: i32 = tok.in_buf.ptr[tok.in_pos] as i32
+			tok.in_pos += 1
+			if b == 0x22 then
+				_finish_attr_value(tok)
+				tok.state = TS_AFTER_ATTR_VALUE_Q
+				continue
+			end
+			if b == 0x26 then
+				tok.in_pos -= 1
+				local r = _decode_char_ref(tok, true, TS_ATTR_VALUE_DQ)
+				if r == 0 then return TOK_STATUS_NEED_MORE end
+				if r == 2 then return TOK_STATUS_OOM end
+				continue
+			end
+			if b == 0x00 then
+				_attr_cp(tok, 0xFFFD)
+				continue
+			end
+			_attr_byte(tok, b as u8)
+			continue
+		end
+
+		if st == TS_ATTR_VALUE_SQ then
+			local rem: u64 = tok.in_buf.len - tok.in_pos
+			local sp = ((tok.in_buf.ptr as u64) + tok.in_pos) as *const u8
+			local n: u64 = scan.attr_sq(sp, rem as usize) as u64
+			if n > 0 then
+				if tok.attr_val.len == 0 and (tok.in_pos + n) < tok.in_buf.len and tok.in_buf.ptr[tok.in_pos + n] == 0x27 then
+					if tok.cur_attr_index ~= ATTR_INVALID then
+						local off = dom.str_alloc(tok.doc, sp, n as u32)
+						if off == dom.STR_NONE then
+							tok.oom = true
+							tok.cur_attr_index = ATTR_INVALID
+							return TOK_STATUS_OOM
+						end
+						tok.attrs[tok.cur_attr_index as u64].val_off = off
+						tok.attrs[tok.cur_attr_index as u64].val_len = n as u32
+						tok.cur_attr_index = ATTR_INVALID
+					end
+					tok.in_pos += n + 1
+					tok.state = TS_AFTER_ATTR_VALUE_Q
+					continue
+				end
+				if tok.cur_attr_index ~= ATTR_INVALID then
+					if not _buf_append(&tok.attr_val, tok.doc, sp, n) then
+						tok.oom = true
+						return TOK_STATUS_OOM
+					end
+				end
+				tok.in_pos += n
+				continue
+			end
+			local b: i32 = tok.in_buf.ptr[tok.in_pos] as i32
+			tok.in_pos += 1
+			if b == 0x27 then
+				_finish_attr_value(tok)
+				tok.state = TS_AFTER_ATTR_VALUE_Q
+				continue
+			end
+			if b == 0x26 then
+				tok.in_pos -= 1
+				local r = _decode_char_ref(tok, true, TS_ATTR_VALUE_SQ)
+				if r == 0 then return TOK_STATUS_NEED_MORE end
+				if r == 2 then return TOK_STATUS_OOM end
+				continue
+			end
+			if b == 0x00 then
+				_attr_cp(tok, 0xFFFD)
+				continue
+			end
+			_attr_byte(tok, b as u8)
+			continue
+		end
+
+		if st == TS_ATTR_VALUE_UQ then
+			local b: i32 = tok.in_buf.ptr[tok.in_pos] as i32
+			tok.in_pos += 1
+			if _is_ws(b) then
+				_finish_attr_value(tok)
+				tok.state = TS_BEFORE_ATTR_NAME
+				continue
+			end
+			if b == 0x26 then
+				tok.in_pos -= 1
+				local r = _decode_char_ref(tok, true, TS_ATTR_VALUE_UQ)
+				if r == 0 then return TOK_STATUS_NEED_MORE end
+				if r == 2 then return TOK_STATUS_OOM end
+				continue
+			end
+			if b == 0x3E then
+				_finish_attr_value(tok)
+				tok.state = TS_DATA
+				return _emit_tag(tok, out)
+			end
+			if b == 0x00 then
+				_attr_cp(tok, 0xFFFD)
+				continue
+			end
+			_attr_byte(tok, b as u8)
+			continue
+		end
+
+		if st == TS_AFTER_ATTR_VALUE_Q then
+			local b: i32 = tok.in_buf.ptr[tok.in_pos] as i32
+			tok.in_pos += 1
+			if _is_ws(b) then
+				tok.state = TS_BEFORE_ATTR_NAME
+				continue
+			end
+			if b == 0x2F then
+				tok.state = TS_SELF_CLOSING
+				continue
+			end
+			if b == 0x3E then
+				tok.state = TS_DATA
+				return _emit_tag(tok, out)
+			end
+			tok.in_pos -= 1
+			tok.state = TS_BEFORE_ATTR_NAME
+			continue
+		end
+
+		if st == TS_SELF_CLOSING then
+			local b: i32 = tok.in_buf.ptr[tok.in_pos] as i32
+			tok.in_pos += 1
+			if b == 0x3E then
+				tok.tag_self_closing = true
+				tok.state = TS_DATA
+				return _emit_tag(tok, out)
+			end
+			tok.in_pos -= 1
+			tok.state = TS_BEFORE_ATTR_NAME
+			continue
+		end
+
+		// ---------------- RCDATA / RAWTEXT / Script Data (SIMD-accelerated) ----------------
+		if st == TS_RCDATA then
+			local rem: u64 = tok.in_buf.len - tok.in_pos
+			local sp = ((tok.in_buf.ptr as u64) + tok.in_pos) as *const u8
+			local n: u64 = scan.data(sp, rem as usize) as u64
+			if n > 0 then
+				if n > CHAR_FLUSH_LIMIT then
+					n = CHAR_FLUSH_LIMIT
+				end
+				if tok.borrow_chars and tok.char_buf.len == 0 then
+					local start_pos: u64 = tok.in_pos
+					tok.in_pos += n
+					return _emit_borrowed_span(tok, out, start_pos, n)
+				end
+				_char_bytes(tok, sp, n)
+				tok.in_pos += n
+				continue
+			end
+			local b: i32 = tok.in_buf.ptr[tok.in_pos] as i32
+			tok.in_pos += 1
+			if b == 0x26 then
+				tok.in_pos -= 1
+				local r = _decode_char_ref(tok, false, TS_RCDATA)
+				if r == 0 then return TOK_STATUS_NEED_MORE end
+				if r == 2 then return TOK_STATUS_OOM end
+				continue
+			end
+			if b == 0x3C then
+				tok.state = TS_RCDATA_LT
+				continue
+			end
+			if b == 0x00 then
+				_char_cp(tok, 0xFFFD)
+				continue
+			end
+			_char_byte(tok, b as u8)
+			continue
+		end
+
+		if st == TS_RAWTEXT then
+			local rem: u64 = tok.in_buf.len - tok.in_pos
+			local sp = ((tok.in_buf.ptr as u64) + tok.in_pos) as *const u8
+			local n: u64 = scan.rawtext(sp, rem as usize) as u64
+			if n > 0 then
+				if n > CHAR_FLUSH_LIMIT then
+					n = CHAR_FLUSH_LIMIT
+				end
+				if tok.borrow_chars and tok.char_buf.len == 0 then
+					local start_pos: u64 = tok.in_pos
+					tok.in_pos += n
+					return _emit_borrowed_span(tok, out, start_pos, n)
+				end
+				_char_bytes(tok, sp, n)
+				tok.in_pos += n
+				continue
+			end
+			local b: i32 = tok.in_buf.ptr[tok.in_pos] as i32
+			tok.in_pos += 1
+			if b == 0x3C then
+				tok.state = TS_RAWTEXT_LT
+				continue
+			end
+			if b == 0x00 then
+				_char_cp(tok, 0xFFFD)
+				continue
+			end
+			_char_byte(tok, b as u8)
+			continue
+		end
+
+		if st == TS_SCRIPT_DATA then
+			local rem: u64 = tok.in_buf.len - tok.in_pos
+			local sp = ((tok.in_buf.ptr as u64) + tok.in_pos) as *const u8
+			local n: u64 = scan.rawtext(sp, rem as usize) as u64
+			if n > 0 then
+				if n > CHAR_FLUSH_LIMIT then
+					n = CHAR_FLUSH_LIMIT
+				end
+				if tok.borrow_chars and tok.char_buf.len == 0 then
+					local start_pos: u64 = tok.in_pos
+					tok.in_pos += n
+					return _emit_borrowed_span(tok, out, start_pos, n)
+				end
+				_char_bytes(tok, sp, n)
+				tok.in_pos += n
+				continue
+			end
+			local b: i32 = tok.in_buf.ptr[tok.in_pos] as i32
+			tok.in_pos += 1
+			if b == 0x3C then
+				tok.state = TS_SCRIPT_LT
+				continue
+			end
+			if b == 0x00 then
+				_char_cp(tok, 0xFFFD)
+				continue
+			end
+			_char_byte(tok, b as u8)
+			continue
+		end
+
+		// Consume 1 byte for remaining states
+		local b: i32 = tok.in_buf.ptr[tok.in_pos] as i32
+		tok.in_pos += 1
+
+		if st == TS_PLAINTEXT then
+			if b == 0x00 then
+				_char_cp(tok, 0xFFFD)
+				continue
+			end
+			_char_byte(tok, b as u8)
 			continue
 		end
 
@@ -1785,192 +2260,6 @@ export function tok_next(tok: *Tok, out: *Token): u32
 			end
 			tok.in_pos -= 1
 			tok.state = TS_SCRIPT_DOUBLE_ESC
-			continue
-		end
-
-		// ---------------- Tag attribute states ----------------
-		if st == TS_BEFORE_ATTR_NAME then
-			if _is_ws(b) then
-				continue
-			end
-			if b == 0x2F or b == 0x3E then
-				tok.in_pos -= 1
-				tok.state = TS_AFTER_ATTR_NAME
-				continue
-			end
-			if b == 0x3D then
-				_start_attr(tok)
-				_buf_push(&tok.attr_name, tok.doc, 0x3D)
-				tok.state = TS_ATTR_NAME
-				continue
-			end
-			_start_attr(tok)
-			tok.in_pos -= 1
-			tok.state = TS_ATTR_NAME
-			continue
-		end
-
-		if st == TS_ATTR_NAME then
-			if _is_ws(b) or b == 0x2F or b == 0x3E then
-				_finish_attr_name(tok)
-				tok.in_pos -= 1
-				tok.state = TS_AFTER_ATTR_NAME
-				continue
-			end
-			if b == 0x3D then
-				_finish_attr_name(tok)
-				tok.state = TS_BEFORE_ATTR_VALUE
-				continue
-			end
-			if _is_upper(b) then
-				_buf_push(&tok.attr_name, tok.doc, (b + 0x20) as u8)
-				continue
-			end
-			if b == 0x00 then
-				_buf_push_cp(tok, &tok.attr_name, 0xFFFD)
-				continue
-			end
-			_buf_push(&tok.attr_name, tok.doc, b as u8)
-			continue
-		end
-
-		if st == TS_AFTER_ATTR_NAME then
-			if _is_ws(b) then
-				continue
-			end
-			if b == 0x2F then
-				tok.state = TS_SELF_CLOSING
-				continue
-			end
-			if b == 0x3D then
-				tok.state = TS_BEFORE_ATTR_VALUE
-				continue
-			end
-			if b == 0x3E then
-				tok.state = TS_DATA
-				return _emit_tag(tok, out)
-			end
-			_start_attr(tok)
-			tok.in_pos -= 1
-			tok.state = TS_ATTR_NAME
-			continue
-		end
-
-		if st == TS_BEFORE_ATTR_VALUE then
-			if _is_ws(b) then
-				continue
-			end
-			if b == 0x22 then
-				tok.state = TS_ATTR_VALUE_DQ
-				continue
-			end
-			if b == 0x27 then
-				tok.state = TS_ATTR_VALUE_SQ
-				continue
-			end
-			if b == 0x3E then
-				tok.state = TS_DATA
-				return _emit_tag(tok, out)
-			end
-			tok.in_pos -= 1
-			tok.state = TS_ATTR_VALUE_UQ
-			continue
-		end
-
-		if st == TS_ATTR_VALUE_DQ then
-			if b == 0x22 then
-				_finish_attr_value(tok)
-				tok.state = TS_AFTER_ATTR_VALUE_Q
-				continue
-			end
-			if b == 0x26 then
-				tok.in_pos -= 1
-				local r = _decode_char_ref(tok, true, TS_ATTR_VALUE_DQ)
-				if r == 0 then return TOK_STATUS_NEED_MORE end
-				if r == 2 then return TOK_STATUS_OOM end
-				continue
-			end
-			if b == 0x00 then
-				_attr_cp(tok, 0xFFFD)
-				continue
-			end
-			_attr_byte(tok, b as u8)
-			continue
-		end
-
-		if st == TS_ATTR_VALUE_SQ then
-			if b == 0x27 then
-				_finish_attr_value(tok)
-				tok.state = TS_AFTER_ATTR_VALUE_Q
-				continue
-			end
-			if b == 0x26 then
-				tok.in_pos -= 1
-				local r = _decode_char_ref(tok, true, TS_ATTR_VALUE_SQ)
-				if r == 0 then return TOK_STATUS_NEED_MORE end
-				if r == 2 then return TOK_STATUS_OOM end
-				continue
-			end
-			if b == 0x00 then
-				_attr_cp(tok, 0xFFFD)
-				continue
-			end
-			_attr_byte(tok, b as u8)
-			continue
-		end
-
-		if st == TS_ATTR_VALUE_UQ then
-			if _is_ws(b) then
-				_finish_attr_value(tok)
-				tok.state = TS_BEFORE_ATTR_NAME
-				continue
-			end
-			if b == 0x26 then
-				tok.in_pos -= 1
-				local r = _decode_char_ref(tok, true, TS_ATTR_VALUE_UQ)
-				if r == 0 then return TOK_STATUS_NEED_MORE end
-				if r == 2 then return TOK_STATUS_OOM end
-				continue
-			end
-			if b == 0x3E then
-				_finish_attr_value(tok)
-				tok.state = TS_DATA
-				return _emit_tag(tok, out)
-			end
-			if b == 0x00 then
-				_attr_cp(tok, 0xFFFD)
-				continue
-			end
-			_attr_byte(tok, b as u8)
-			continue
-		end
-
-		if st == TS_AFTER_ATTR_VALUE_Q then
-			if _is_ws(b) then
-				tok.state = TS_BEFORE_ATTR_NAME
-				continue
-			end
-			if b == 0x2F then
-				tok.state = TS_SELF_CLOSING
-				continue
-			end
-			if b == 0x3E then
-				tok.state = TS_DATA
-				return _emit_tag(tok, out)
-			end
-			tok.in_pos -= 1
-			tok.state = TS_BEFORE_ATTR_NAME
-			continue
-		end
-
-		if st == TS_SELF_CLOSING then
-			if b == 0x3E then
-				tok.tag_self_closing = true
-				tok.state = TS_DATA
-				return _emit_tag(tok, out)
-			end
-			tok.in_pos -= 1
-			tok.state = TS_BEFORE_ATTR_NAME
 			continue
 		end
 

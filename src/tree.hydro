@@ -6,6 +6,7 @@ module_version 1, 0, 0
 import "dom.hydro" as dom
 import "atoms_defs.hydro" as atoms
 import "hypertext/tables.asm" as tables
+import "hypertext/scan.asm" as scan
 import "tokenizer.hydro" as tk
 import "encoding.hydro" as enc
 import "std/mem.asm" as mem
@@ -4556,6 +4557,7 @@ export function parser_init(p: *Parser, doc: *dom.Doc, scripting: u32): u32
 	end
 	tk.tok_init(&p.tok, doc)
 	tk.tok_set_scripting(&p.tok, scripting)
+	tk.tok_set_borrow_chars(&p.tok, 1)
 	return 0
 end
 
@@ -4580,6 +4582,10 @@ export function parser_feed(p: *Parser, src: *const u8, len: u64): u32
 	return tk.tok_feed(&p.tok, src, len)
 end
 
+export function parser_feed_borrowed(p: *Parser, src: *const u8, len: u64): u32
+	return tk.tok_feed_borrowed(&p.tok, src, len)
+end
+
 export function parser_end(p: *Parser)
 	tk.tok_end(&p.tok)
 end
@@ -4595,6 +4601,7 @@ export function parser_fragment_init(p: *Parser, doc: *dom.Doc, context_ns: u32,
 	p.quirks = atoms.QUIRKS_NONE
 	tk.tok_init(&p.tok, doc)
 	tk.tok_set_scripting(&p.tok, scripting)
+	tk.tok_set_borrow_chars(&p.tok, 1)
 	// Create context element (not attached)
 	local ctx = dom.create_element(doc, context_ns, context_atom)
 	if ctx == 0 then
@@ -4648,6 +4655,25 @@ export function parser_root_element(p: *const Parser): u32
 	return p.root_el
 end
 
+function _has_no_nul(src: *const u8, len: u64): bool
+	local i: u64 = 0
+	while (i + 8) <= len do
+		local wp = ((src as u64) + i) as *const u64
+		local w: u64 = wp[0]
+		if ((w - 0x0101010101010101) & (~w) & 0x8080808080808080) ~= 0 then
+			return false
+		end
+		i += 8
+	end
+	while i < len do
+		if src[i] == 0x00 then
+			return false
+		end
+		i += 1
+	end
+	return true
+end
+
 function _process_one_token_pass(p: *Parser)
 	if p.force_html then
 		p.force_html = false
@@ -4695,13 +4721,46 @@ export function parser_run(p: *Parser): u32
 			local total: u64 = p.token.data_len as u64
 			local ptr: *const u8 = 0 as *const u8
 			if total > 0 then
-				ptr = dom.str_ptr(p.doc, p.token.data_off) as *const u8
+				if p.token.has_name == 1 then
+					local off64: u64 = (p.token.pub_off as u64) | ((p.token.pub_len as u64) << 32)
+					ptr = ((p.tok.in_buf.ptr as u64) + off64) as *const u8
+				elseif p.token.has_name == 2 then
+					ptr = p.tok.char_buf.ptr as *const u8
+				else
+					ptr = dom.str_ptr(p.doc, p.token.data_off) as *const u8
+				end
 			end
 			local pos: u64 = 0
 			if p.skip_leading_lf then
 				p.skip_leading_lf = false
 				if total > 0 and ptr[0] == 0x0A then
 					pos = 1
+				end
+			end
+			if pos < total and not p.force_html and not _use_foreign(p) then
+				local slice = ((ptr as u64) + pos) as *const u8
+				local rem: u64 = total - pos
+				if p.mode == MODE_TEXT then
+					_insert_chars_ptr(p, slice, rem as u32)
+					if p.oom then
+						return PARSE_STATUS_OOM
+					end
+					continue
+				end
+				if p.mode == MODE_IN_BODY then
+					if p.token.has_name == 1 or _has_no_nul(slice, rem) then
+						_reconstruct_afe(p)
+						if p.frameset_ok then
+							if not scan.is_all_ascii_ws(slice, rem as usize) then
+								p.frameset_ok = false
+							end
+						end
+						_insert_chars_ptr(p, slice, rem as u32)
+						if p.oom then
+							return PARSE_STATUS_OOM
+						end
+						continue
+					end
 				end
 			end
 			while pos < total do

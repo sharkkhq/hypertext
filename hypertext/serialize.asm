@@ -4626,7 +4626,7 @@ end
 // @hydro-provenance v1
 // @hydro-tool ver=0.1.0 commit=dev blake3=5abb370a78a4aa33746612c852d2134ac341ed4f0044608e4f542262660ee4b0 target=portable
 // @hydro-input kind=hydro path=atoms_defs.hydro ver=1.0.0 blake3=942cd5dd07e578b089029fb78a5e53193cae04c220e1474f6eeff83bc8278869
-// @hydro-input kind=hydro path=dom.hydro ver=1.0.0 blake3=3d26e500d0dd555e04e6ed2b298efbad7c7b653cb8612f4a31b1db648c5e0553
+// @hydro-input kind=hydro path=dom.hydro ver=1.0.0 blake3=c7b3686adab1d13b7f136b08855e5ad028c081af176eaff2b9b5f5194ac9d857
 // @hydro-input kind=asm path=hypertext/rt.asm ver=1.0.0 blake3=ac52fce7aaadd8d91379d064fe37b4bf3b795d28e2b69e98c8184f4ce99ca6d5
 // @hydro-input kind=asm path=hypertext/tables.asm ver=1.0.0 blake3=9e72d78694fa59b4911bfc01c46e42bff8b273d25f0fe7baf05ff71e0892a72b
 // @hydro-input kind=hydro path=serialize.hydro ver=1.0.0 blake3=438228747b476ac15e43654ec28eec1a7b947b322ee9116a1af6f581d6bf1134

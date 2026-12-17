@@ -32,6 +32,15 @@ struct DumpOwner
 end
 const assert(sizeof(DumpOwner) == 8)
 
+struct Utf16Cursor
+	p1:          *const u8
+	l1:          u64
+	p2:          *const u8
+	l2:          u64
+	pos:         u64
+	pending_low: u32
+end
+
 region text
 
 // ============================================================================
@@ -307,9 +316,10 @@ function _ser_children(doc: *dom.Doc, root: u32, out: *Out)
 					first = dom.first_child_of(doc, tc)
 				end
 				if first ~= 0 then
-					local _p = _ser_push_owner(doc, &st, cur)
-					cur = first
-					continue
+					if _ser_push_owner(doc, &st, cur) then
+						cur = first
+						continue
+					end
 				end
 				_emit_end_tag(out, doc, cur)
 			else
@@ -437,6 +447,65 @@ function _dump_ns_prefix(ns: u32): (*const u8, u64)
 	return 0 as *const u8, 0
 end
 
+function _u16c_byte(c: *const Utf16Cursor, idx: u64): u8
+	if idx < c.l1 then
+		return c.p1[idx]
+	end
+	return c.p2[idx - c.l1]
+end
+
+function _next_utf16_unit(c: *Utf16Cursor): i32
+	if c.pending_low ~= 0 then
+		local lo = c.pending_low as i32
+		c.pending_low = 0
+		return lo
+	end
+	local total = c.l1 + c.l2
+	if c.pos >= total then
+		return -1
+	end
+	local b0 = _u16c_byte(c, c.pos) as u32
+	c.pos += 1
+	if b0 < 0x80 then
+		return b0 as i32
+	end
+	local cp: u32 = 0xFFFD
+	if b0 >= 0xC2 and b0 <= 0xDF then
+		if c.pos < total then
+			local b1 = _u16c_byte(c, c.pos) as u32
+			if (b1 & 0xC0) == 0x80 then
+				c.pos += 1
+				cp = ((b0 & 0x1F) << 6) | (b1 & 0x3F)
+			end
+		end
+	elseif b0 >= 0xE0 and b0 <= 0xEF then
+		if c.pos + 1 < total then
+			local b1 = _u16c_byte(c, c.pos) as u32
+			local b2 = _u16c_byte(c, c.pos + 1) as u32
+			if (b1 & 0xC0) == 0x80 and (b2 & 0xC0) == 0x80 then
+				c.pos += 2
+				cp = ((b0 & 0x0F) << 12) | ((b1 & 0x3F) << 6) | (b2 & 0x3F)
+			end
+		end
+	elseif b0 >= 0xF0 and b0 <= 0xF4 then
+		if c.pos + 2 < total then
+			local b1 = _u16c_byte(c, c.pos) as u32
+			local b2 = _u16c_byte(c, c.pos + 1) as u32
+			local b3 = _u16c_byte(c, c.pos + 2) as u32
+			if (b1 & 0xC0) == 0x80 and (b2 & 0xC0) == 0x80 and (b3 & 0xC0) == 0x80 then
+				c.pos += 3
+				cp = ((b0 & 0x07) << 18) | ((b1 & 0x3F) << 12) | ((b2 & 0x3F) << 6) | (b3 & 0x3F)
+			end
+		end
+	end
+	if cp <= 0xFFFF then
+		return cp as i32
+	end
+	local v = cp - 0x10000
+	c.pending_low = 0xDC00 + (v & 0x3FF)
+	return (0xD800 + (v >> 10)) as i32
+end
+
 function _dump_attr_less(doc: *const dom.Doc, el_id: u32, ia: u32, ib: u32): bool
 	local a = dom.attr_at(doc, el_id, ia)
 	local b = dom.attr_at(doc, el_id, ib)
@@ -447,32 +516,19 @@ function _dump_attr_less(doc: *const dom.Doc, el_id: u32, ia: u32, ib: u32): boo
 	local bp, bl = _dump_ns_prefix(b.ns as u32)
 	local an, anl = dom.atom_str(doc, a.name_atom as u32)
 	local bn, bnl = dom.atom_str(doc, b.name_atom as u32)
-	local ta = al + anl
-	local tb = bl + bnl
-	local n = ta
-	if tb < n then
-		n = tb
+	local ca: Utf16Cursor = { p1 = ap, l1 = al, p2 = an, l2 = anl, pos = 0, pending_low = 0 }
+	local cb: Utf16Cursor = { p1 = bp, l1 = bl, p2 = bn, l2 = bnl, pos = 0, pending_low = 0 }
+	while true do
+		local ua = _next_utf16_unit(&ca)
+		local ub = _next_utf16_unit(&cb)
+		if ua ~= ub then
+			return ua < ub
+		end
+		if ua < 0 then
+			return false
+		end
 	end
-	local i: u64 = 0
-	while i < n do
-		local ab: u8 = 0
-		local bb: u8 = 0
-		if i < al then
-			ab = ap[i]
-		else
-			ab = an[i - al]
-		end
-		if i < bl then
-			bb = bp[i]
-		else
-			bb = bn[i - bl]
-		end
-		if ab ~= bb then
-			return ab < bb
-		end
-		i += 1
-	end
-	return ta < tb
+	return false
 end
 function _dump_line(out: *Out, depth: u32)
 	_out_write(out, "|" as *const u8, 1)
@@ -569,37 +625,35 @@ function _dump_leaf(out: *Out, doc: *dom.Doc, node_id: u32, depth: u32)
 	elseif kind == atoms.NODE_DOCTYPE then
 		_dump_line(out, depth)
 		local nm, nml = dom.atom_str(doc, dom.node_name_atom(n))
-		if nml == 0 then
-			_out_write(out, "<!DOCTYPE >\n" as *const u8, 12)
-		else
-			_out_write(out, "<!DOCTYPE " as *const u8, 10)
+		_out_write(out, "<!DOCTYPE " as *const u8, 10)
+		if nml > 0 then
 			_out_write(out, nm, nml)
-			local ex = dom.doctype_extra(doc, node_id)
-			local pl: u32 = 0
-			local sl: u32 = 0
-			local po: u32 = 0
-			local so: u32 = 0
-			if (ex as u64) ~= 0 then
-				po = ex[0]
-				pl = ex[1]
-				so = ex[2]
-				sl = ex[3]
-			end
-			if pl > 0 or sl > 0 then
-				_out_write(out, " \"" as *const u8, 2)
-				if pl > 0 then
-					local pp = dom.str_ptr(doc, po) as *const u8
-					_out_write(out, pp, pl as u64)
-				end
-				_out_write(out, "\" \"" as *const u8, 3)
-				if sl > 0 then
-					local sp = dom.str_ptr(doc, so) as *const u8
-					_out_write(out, sp, sl as u64)
-				end
-				_out_write(out, "\"" as *const u8, 1)
-			end
-			_out_write(out, ">\n" as *const u8, 2)
 		end
+		local ex = dom.doctype_extra(doc, node_id)
+		local pl: u32 = 0
+		local sl: u32 = 0
+		local po: u32 = 0
+		local so: u32 = 0
+		if (ex as u64) ~= 0 then
+			po = ex[0]
+			pl = ex[1]
+			so = ex[2]
+			sl = ex[3]
+		end
+		if pl > 0 or sl > 0 then
+			_out_write(out, " \"" as *const u8, 2)
+			if pl > 0 then
+				local pp = dom.str_ptr(doc, po) as *const u8
+				_out_write(out, pp, pl as u64)
+			end
+			_out_write(out, "\" \"" as *const u8, 3)
+			if sl > 0 then
+				local sp = dom.str_ptr(doc, so) as *const u8
+				_out_write(out, sp, sl as u64)
+			end
+			_out_write(out, "\"" as *const u8, 1)
+		end
+		_out_write(out, ">\n" as *const u8, 2)
 	end
 end
 

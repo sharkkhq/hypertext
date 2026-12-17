@@ -850,6 +850,12 @@ function _decode_utf16(be: bool, src: *const u8, len: u64, dst: *u8): u64
 end
 
 function _transcode(enc_id: u32, src: *const u8, len: u64, dst: *u8): u64
+	if enc_id == encdefs.ENC_REPLACEMENT then
+		if len == 0 then
+			return 0
+		end
+		return _emit_cp(dst, 0, 0xFFFD) as u64
+	end
 	if enc_id == encdefs.ENC_UTF8 then
 		return _decode_utf8(src, len, dst)
 	end

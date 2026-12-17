@@ -195,6 +195,125 @@ int main(void) {
     ht_dom_reset(&doc);
     CHECK(stats.live == 0, "dom_reset after decode frees all");
 
+    /* M6 regressions: safe NULL guards, doc.reset direct reuse, replacement encoding,
+     * PI NUL->FFFD, selectedcontent >32 children / last-selected / disabled optgroup /
+     * select size>1 / template sync, UTF-16 attr sort, DocFrag expansion & leaf parent guard. */
+    /* 1. Direct reuse after ht_dom_reset (without calling ht_dom_init again) + NULL guards */
+    CHECK(ht_dom_str_ptr(&doc, 0) == NULL, "str_ptr(0) safe before any str page");
+    const char *reuse_html = "<p>ok</p>";
+    uint32_t reuse_root = ht_parse_utf8(&doc, (const uint8_t *)reuse_html, strlen(reuse_html), 1);
+    CHECK(reuse_root != 0, "parse_utf8 directly after dom_reset");
+    CHECK(ht_dom_doctype_extra(&doc, reuse_root) == NULL, "doctype_extra rejects non-doctype");
+    uint64_t rlen = ht_serialize_html(&doc, 0, out, sizeof out - 1, 1);
+    out[rlen] = 0;
+    CHECK(eq_bytes((const char *)out, rlen, "<html><head></head><body><p>ok</p></body></html>"),
+          "serialize directly after dom_reset");
+    ht_dom_reset(&doc);
+    CHECK(stats.live == 0, "live == 0 after reuse reset");
+
+    /* 2. WHATWG replacement encoding: non-empty input -> single U+FFFD */
+    const char *rep_src = "<script>alert(1)</script>";
+    memset(&di, 0, sizeof di);
+    CHECK(ht_decode_to_doc(&doc, (const uint8_t *)rep_src, strlen(rep_src), HT_ENC_REPLACEMENT, &di) == 0,
+          "decode replacement");
+    CHECK(di.len == 3 && memcmp(di.ptr, "\xEF\xBF\xBD", 3) == 0, "replacement emits single U+FFFD");
+    ht_free_decoded(&doc, &di);
+    memset(&di, 0, sizeof di);
+    CHECK(ht_decode_to_doc(&doc, (const uint8_t *)"", 0, HT_ENC_REPLACEMENT, &di) == 0,
+          "decode empty replacement");
+    CHECK(di.len == 0, "empty replacement emits 0 bytes");
+    ht_free_decoded(&doc, &di);
+    ht_dom_reset(&doc);
+
+    /* 3. PI data state replaces NUL with U+FFFD */
+    const uint8_t pi_nul[] = { '<', '?', 'f', 'o', 'o', ' ', 'a', 0x00, 'b', '?', '>' };
+    CHECK(ht_parse_utf8(&doc, pi_nul, sizeof pi_nul, 1) != 0, "parse PI with NUL");
+    rlen = ht_dump_tree(&doc, 0, out, sizeof out - 1);
+    out[rlen] = 0;
+    CHECK(strstr((const char *)out, "<?foo a\xEF\xBF\xBD" "b?>") != NULL, "PI NUL replaced with U+FFFD");
+    ht_dom_reset(&doc);
+
+    /* 4. selectedcontent: >32 direct children in <option> (no heap overflow!) */
+    {
+        char big_sel[2048];
+        size_t pos = 0;
+        pos += (size_t)snprintf(big_sel + pos, sizeof big_sel - pos,
+                                "<select><button><selectedcontent></button><option>");
+        for (int i = 0; i < 40; i++) {
+            pos += (size_t)snprintf(big_sel + pos, sizeof big_sel - pos, "<b>%d</b>", i);
+        }
+        pos += (size_t)snprintf(big_sel + pos, sizeof big_sel - pos, "</option></select>");
+        CHECK(ht_parse_utf8(&doc, (const uint8_t *)big_sel, pos, 1) != 0, "parse 40-child option");
+        rlen = ht_serialize_html(&doc, 0, out, sizeof out - 1, 1);
+        out[rlen] = 0;
+        CHECK(strstr((const char *)out, "<selectedcontent><b>0</b>") != NULL &&
+              strstr((const char *)out, "<b>39</b></selectedcontent>") != NULL,
+              "selectedcontent cloned all 40 direct children");
+        ht_dom_reset(&doc);
+    }
+
+    /* 5. selectedcontent: last <option selected> wins, disabled <optgroup> skipped, size=2 empty, <template> synced */
+    {
+        const char *s_last = "<select><button><selectedcontent></button><option selected>A<option selected>B</select>";
+        CHECK(ht_parse_utf8(&doc, (const uint8_t *)s_last, strlen(s_last), 1) != 0, "parse last selected");
+        rlen = ht_serialize_html(&doc, 0, out, sizeof out - 1, 1);
+        out[rlen] = 0;
+        CHECK(strstr((const char *)out, "<selectedcontent>B</selectedcontent>") != NULL, "last selected wins");
+        ht_dom_reset(&doc);
+
+        const char *s_optg = "<select><button><selectedcontent></button><optgroup disabled><option>A</optgroup><option>B</select>";
+        CHECK(ht_parse_utf8(&doc, (const uint8_t *)s_optg, strlen(s_optg), 1) != 0, "parse disabled optgroup");
+        rlen = ht_serialize_html(&doc, 0, out, sizeof out - 1, 1);
+        out[rlen] = 0;
+        CHECK(strstr((const char *)out, "<selectedcontent>B</selectedcontent>") != NULL, "disabled optgroup skipped");
+        ht_dom_reset(&doc);
+
+        const char *s_size = "<select size=2><button><selectedcontent></button><option>A</select>";
+        CHECK(ht_parse_utf8(&doc, (const uint8_t *)s_size, strlen(s_size), 1) != 0, "parse select size=2");
+        rlen = ht_serialize_html(&doc, 0, out, sizeof out - 1, 1);
+        out[rlen] = 0;
+        CHECK(strstr((const char *)out, "<selectedcontent></selectedcontent>") != NULL, "size=2 leaves selectedcontent empty");
+        ht_dom_reset(&doc);
+
+        const char *s_tmpl = "<template><select><button><selectedcontent></button><option>T</select></template>";
+        CHECK(ht_parse_utf8(&doc, (const uint8_t *)s_tmpl, strlen(s_tmpl), 1) != 0, "parse select in template");
+        rlen = ht_serialize_html(&doc, 0, out, sizeof out - 1, 1);
+        out[rlen] = 0;
+        CHECK(strstr((const char *)out, "<selectedcontent>T</selectedcontent>") != NULL, "selectedcontent synced inside template");
+        ht_dom_reset(&doc);
+    }
+
+    /* 6. WPT dump UTF-16 code-unit attr sort: U+10000 (0xD800) sorts before U+FFFD (0xFFFD) */
+    {
+        const uint8_t u16_html[] = "<div \xEF\xBF\xBD=1 \xF0\x90\x80\x80=2></div>";
+        CHECK(ht_parse_utf8(&doc, u16_html, sizeof u16_html - 1, 1) != 0, "parse utf16 sort html");
+        rlen = ht_dump_tree(&doc, 0, out, sizeof out - 1);
+        out[rlen] = 0;
+        const char *p1 = strstr((const char *)out, "\xF0\x90\x80\x80=\"2\"");
+        const char *p2 = strstr((const char *)out, "\xEF\xBF\xBD=\"1\"");
+        CHECK(p1 != NULL && p2 != NULL && p1 < p2, "UTF-16 attr sort puts U+10000 before U+FFFD");
+        ht_dom_reset(&doc);
+    }
+
+    /* 7. DOM append_child rejects leaf parent and expands DocumentFragment children */
+    {
+        CHECK(ht_dom_init(&doc, test_alloc, test_free, &stats) == 0, "dom_init mut");
+        uint32_t d_atom = ht_dom_intern_atom(&doc, (const uint8_t *)"div", 3);
+        uint32_t div_el = ht_dom_create_element(&doc, HT_NS_HTML, d_atom);
+        uint32_t t1 = ht_dom_create_text(&doc, (const uint8_t *)"a", 1);
+        uint32_t t2 = ht_dom_create_text(&doc, (const uint8_t *)"b", 1);
+        CHECK(ht_dom_append_child(&doc, t1, t2) == 0, "append_child rejects text parent");
+        uint32_t frag_id = ht_dom_create_docfrag(&doc);
+        CHECK(ht_dom_append_child(&doc, frag_id, t1) != 0, "frag append t1");
+        CHECK(ht_dom_append_child(&doc, frag_id, t2) != 0, "frag append t2");
+        CHECK(ht_dom_append_child(&doc, div_el, frag_id) != 0, "div append frag");
+        CHECK(ht_dom_first_child_of(&doc, frag_id) == 0, "frag emptied");
+        CHECK(ht_dom_first_child_of(&doc, div_el) == t1, "div first child is t1");
+        CHECK(ht_dom_next_sibling_of(&doc, t1) == t2, "t1 next sibling is t2");
+        ht_dom_reset(&doc);
+        CHECK(stats.live == 0, "dom_reset frees all after M6 regressions");
+    }
+
     printf("test_c_api: PASS\n");
     return 0;
 }

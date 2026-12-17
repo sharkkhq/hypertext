@@ -95,10 +95,13 @@ export struct Parser
 	skip_leading_lf: bool
 	done: bool
 	oom: bool
+	has_selectedcontent: bool
 	quirks: u32
 	cptr: *const u8
 	clen: u32
 end
+
+const assert(sizeof(Parser) == 704)
 
 region text
 
@@ -727,6 +730,9 @@ function _create_el(p: *Parser, name_atom: u32, ns: u32, use_attrs: bool): u32
 				p.oom = true
 				return 0
 			end
+		end
+		if name_atom == atoms.ATOM_SELECTEDCONTENT then
+			p.has_selectedcontent = true
 		end
 		return el
 	end
@@ -2433,6 +2439,20 @@ function _clone_option_children(p: *Parser, option_id: u32, target: u32): bool
 		local cur = last
 		while cur ~= 0 do
 			if not _is_excluded_from_selectedcontent(p.doc, cur) then
+				if sp == cap then
+					local ncap = cap * 2
+					local nraw = dom.alloc_raw(p.doc, ncap * 8)
+					if (nraw as u64) == 0 then
+						dom.free_raw(p.doc, raw, cap * 8)
+						p.oom = true
+						return false
+					end
+					mem.copy(nraw, raw, (cap * 8) as usize)
+					dom.free_raw(p.doc, raw, cap * 8)
+					raw = nraw
+					tasks = raw as *CloneTask
+					cap = ncap
+				end
 				tasks[sp].src = cur
 				tasks[sp].dst = target
 				sp += 1
@@ -2516,7 +2536,46 @@ function _clone_option_children(p: *Parser, option_id: u32, target: u32): bool
 	return true
 end
 
+function _select_display_size_gt1(doc: *const dom.Doc, sel: u32): bool
+	local vp, vl = dom.get_attr(doc, sel, atoms.ATOM_SIZE, atoms.NS_HTML)
+	if vl == dom.ATTR_NOT_FOUND or vl == 0 or (vp as u64) == 0 then
+		return false
+	end
+	local i: u32 = 0
+	while i < vl do
+		local b = vp[i as u64]
+		if b == 9 or b == 10 or b == 12 or b == 13 or b == 32 then
+			i += 1
+		else
+			break
+		end
+	end
+	if i < vl and vp[i as u64] == 43 then
+		i += 1
+	end
+	local val: u64 = 0
+	local has_digit: bool = false
+	while i < vl do
+		local b = vp[i as u64]
+		if b >= 48 and b <= 57 then
+			has_digit = true
+			val = val * 10 + ((b - 48) as u64)
+			if val > 1 then
+				return true
+			end
+			i += 1
+		else
+			break
+		end
+	end
+	if not has_digit then
+		return false
+	end
+	return val > 1
+end
+
 function _select_selected_option(p: *Parser, sel: u32): u32
+	local last_selected: u32 = 0
 	local first_enabled: u32 = 0
 	local cur = dom.first_child_of(p.doc, sel)
 	while cur ~= 0 do
@@ -2529,10 +2588,19 @@ function _select_selected_option(p: *Parser, sel: u32): u32
 				if a == atoms.ATOM_OPTION then
 					descend = false
 					if _has_html_attr(p.doc, cur, atoms.ATOM_SELECTED) then
-						return cur
+						last_selected = cur
 					end
-					if first_enabled == 0 and not _has_html_attr(p.doc, cur, atoms.ATOM_DISABLED) then
-						first_enabled = cur
+					if first_enabled == 0 then
+						local disabled = _has_html_attr(p.doc, cur, atoms.ATOM_DISABLED)
+						if not disabled then
+							local par = dom.parent_of(p.doc, cur)
+							if par ~= 0 and _node_is_html_el(p.doc, par, atoms.ATOM_OPTGROUP) and _has_html_attr(p.doc, par, atoms.ATOM_DISABLED) then
+								disabled = true
+							end
+						end
+						if not disabled then
+							first_enabled = cur
+						end
 					end
 				elseif a == atoms.ATOM_SELECT or a == atoms.ATOM_DATALIST or a == atoms.ATOM_SELECTEDCONTENT then
 					descend = false
@@ -2559,6 +2627,12 @@ function _select_selected_option(p: *Parser, sel: u32): u32
 			end
 			cur = par
 		end
+	end
+	if last_selected ~= 0 then
+		return last_selected
+	end
+	if _select_display_size_gt1(p.doc, sel) then
+		return 0
 	end
 	return first_enabled
 end
@@ -2678,12 +2752,51 @@ function _sync_selected_contents(p: *Parser)
 	if root == 0 then
 		return
 	end
+	local owners: *u32 = 0 as *u32
+	local owner_len: u64 = 0
+	local owner_cap: u64 = 0
 	local cur = dom.first_child_of(p.doc, root)
 	while cur ~= 0 do
 		local n = dom.node(p.doc, cur)
-		if (n as u64) ~= 0 and dom.node_kind(n) == atoms.NODE_ELEMENT and
-		   dom.node_ns(n) == atoms.NS_HTML and dom.node_name_atom(n) == atoms.ATOM_SELECT then
-			_sync_one_select_contents(p, cur)
+		if (n as u64) ~= 0 and dom.node_kind(n) == atoms.NODE_ELEMENT then
+			if dom.node_ns(n) == atoms.NS_HTML and dom.node_name_atom(n) == atoms.ATOM_SELECT then
+				_sync_one_select_contents(p, cur)
+			elseif dom.node_is_template(n) then
+				local tc = dom.template_content(p.doc, cur)
+				local tfirst: u32 = 0
+				if tc ~= 0 then
+					tfirst = dom.first_child_of(p.doc, tc)
+				end
+				if tfirst ~= 0 then
+					local pushed: bool = true
+					if owner_len >= owner_cap then
+						local ncap: u64 = 8
+						if owner_cap > 0 then
+							ncap = owner_cap * 2
+						end
+						local np = dom.alloc_raw(p.doc, ncap * 4)
+						if (np as u64) == 0 then
+							p.oom = true
+							pushed = false
+						else
+							if owner_len > 0 then
+								mem.copy(np, owners as *const u8, (owner_len * 4) as usize)
+							end
+							if owner_cap > 0 then
+								dom.free_raw(p.doc, owners as *u8, owner_cap * 4)
+							end
+							owners = np as *u32
+							owner_cap = ncap
+						end
+					end
+					if pushed then
+						owners[owner_len] = cur
+						owner_len += 1
+						cur = tfirst
+						continue
+					end
+				end
+			end
 		end
 		local c = dom.first_child_of(p.doc, cur)
 		if c ~= 0 then
@@ -2701,8 +2814,21 @@ function _sync_selected_contents(p: *Parser)
 				cur = 0
 				break
 			end
+			local pn = dom.node(p.doc, par)
+			if (pn as u64) ~= 0 and dom.node_kind(pn) == atoms.NODE_DOCFRAG then
+				if owner_len > 0 then
+					owner_len -= 1
+					cur = owners[owner_len]
+					continue
+				end
+				cur = 0
+				break
+			end
 			cur = par
 		end
+	end
+	if owner_cap > 0 then
+		dom.free_raw(p.doc, owners as *u8, owner_cap * 4)
 	end
 end
 
@@ -2710,7 +2836,9 @@ function _stop_parsing(p: *Parser)
 	while p.oe_len > 0 do
 		local _ = _oe_pop(p)
 	end
-	_sync_selected_contents(p)
+	if p.has_selectedcontent then
+		_sync_selected_contents(p)
+	end
 	p.done = true
 end
 
@@ -3237,6 +3365,9 @@ function _mode_in_cell(p: *Parser)
 		if a == atoms.ATOM_CAPTION or a == atoms.ATOM_COL or a == atoms.ATOM_COLGROUP or
 		   a == atoms.ATOM_TBODY or a == atoms.ATOM_TD or a == atoms.ATOM_TFOOT or
 		   a == atoms.ATOM_TH or a == atoms.ATOM_THEAD or a == atoms.ATOM_TR then
+			if not (_in_scope(p, atoms.ATOM_TD, atoms.NS_HTML, SCOPE_TABLE) or _in_scope(p, atoms.ATOM_TH, atoms.NS_HTML, SCOPE_TABLE)) then
+				return
+			end
 			_close_cell(p)
 			p.reprocess = true
 			return
@@ -4415,6 +4546,14 @@ export function parser_init(p: *Parser, doc: *dom.Doc, scripting: u32): u32
 	p.orig_mode = MODE_INITIAL
 	p.frameset_ok = true
 	p.quirks = atoms.QUIRKS_NONE
+	if doc.root_node == 0 and doc.node_next_id == 1 then
+		local r = dom.alloc_node(doc, atoms.NODE_DOCUMENT, atoms.NS_HTML, 0)
+		if r == 0 then
+			p.oom = true
+			return PARSE_STATUS_OOM
+		end
+		doc.root_node = r
+	end
 	tk.tok_init(&p.tok, doc)
 	tk.tok_set_scripting(&p.tok, scripting)
 	return 0
@@ -4491,8 +4630,14 @@ export function parser_fragment_init(p: *Parser, doc: *dom.Doc, context_ns: u32,
 	end
 	p.root_el = root
 	local _ = _oe_push(p, root)
+	if p.oom then
+		return PARSE_STATUS_OOM
+	end
 	if context_ns == atoms.NS_HTML and context_atom == atoms.ATOM_TEMPLATE then
 		_tmpl_push(p, MODE_IN_TEMPLATE)
+		if p.oom then
+			return PARSE_STATUS_OOM
+		end
 	end
 	_reset_insertion_mode(p)
 	p.form_el = 0

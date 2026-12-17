@@ -12916,6 +12916,19 @@ tok_next:
             goto .L184
             end
         // @loc tokenizer.hydro:2716
+            if r_s1 == 0 then
+        // @loc tokenizer.hydro:2717
+            a0 := r_s0
+            t0 := r_s0
+            t0 += 288
+            a1 := t0
+            a2 = 65533
+            invoke _buf_push_cp
+            t0 := r0
+        // @loc tokenizer.hydro:2718
+            goto .L185
+            end
+        // @loc tokenizer.hydro:2720
             t0 := r_s0
             t0 += 288
             mem64[stack + frame.e0] = t0
@@ -12963,23 +12976,23 @@ tok_next:
             mem64[t1] = t0
             t0 = 1
             .L469:
-        // @loc tokenizer.hydro:2717
+        // @loc tokenizer.hydro:2721
             goto .L185
             end
-        // @loc tokenizer.hydro:2720
+        // @loc tokenizer.hydro:2724
             if r_s2 == 76 then
-        // @loc tokenizer.hydro:2721
+        // @loc tokenizer.hydro:2725
             if r_s1 == 62 then
-        // @loc tokenizer.hydro:2722
+        // @loc tokenizer.hydro:2726
             t0 = 0
             mem32[r_s0 + 48] = t0
-        // @loc tokenizer.hydro:2723
+        // @loc tokenizer.hydro:2727
             a0 := r_s0
             a1 := r_s3
             invoke _emit_pi
             goto .L184
             end
-        // @loc tokenizer.hydro:2725
+        // @loc tokenizer.hydro:2729
             t0 := r_s0
             t0 += 288
             mem64[stack + frame.e0] = t0
@@ -13024,34 +13037,34 @@ tok_next:
             mem64[t1] = t0
             t0 = 1
             .L471:
-        // @loc tokenizer.hydro:2726
+        // @loc tokenizer.hydro:2730
             t0 = mem64[r_s0 + 32]
             t0 -= 1
             mem64[r_s0 + 32] = t0
-        // @loc tokenizer.hydro:2727
+        // @loc tokenizer.hydro:2731
             t0 = 75
             mem32[r_s0 + 48] = t0
-        // @loc tokenizer.hydro:2728
+        // @loc tokenizer.hydro:2732
             goto .L185
             end
-        // @loc tokenizer.hydro:2732
+        // @loc tokenizer.hydro:2736
             t0 = 0
             mem32[r_s0 + 48] = t0
-        // @loc tokenizer.hydro:2733
+        // @loc tokenizer.hydro:2737
             goto .L185
             goto .L185
             .L186:
-        // @loc tokenizer.hydro:2736
+        // @loc tokenizer.hydro:2740
             r0 = 0
         .L184:
         end
         ret
     end
 
-// @hydro-local _is_disallowed_pi_target tok *Tok tokenizer.hydro 2739 1 1 0 8 7
-// @hydro-local _is_disallowed_pi_target lit const*u8 tokenizer.hydro 2752 1 2 0 8 6
-// @hydro-local _is_disallowed_pi_target i u64 tokenizer.hydro 2753 1 0 0 8 6
-// @loc tokenizer.hydro:2739
+// @hydro-local _is_disallowed_pi_target tok *Tok tokenizer.hydro 2743 1 1 0 8 7
+// @hydro-local _is_disallowed_pi_target lit const*u8 tokenizer.hydro 2756 1 2 0 8 6
+// @hydro-local _is_disallowed_pi_target i u64 tokenizer.hydro 2757 1 0 0 8 6
+// @loc tokenizer.hydro:2743
 align 4
 _is_disallowed_pi_target:
     do
@@ -13061,12 +13074,12 @@ _is_disallowed_pi_target:
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
         frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(e0: u64), align 16
             r_s1 := a0
-        // @loc tokenizer.hydro:2741
+        // @loc tokenizer.hydro:2745
             t0 := r_s1
             t0 += 144
             t0 = mem64[t0 + 8]
             if t0 == 3 then
-        // @loc tokenizer.hydro:2742
+        // @loc tokenizer.hydro:2746
             t0 := r_s1
             t0 += 144
             t0 = mem64[t0]
@@ -13136,42 +13149,42 @@ _is_disallowed_pi_target:
             if t0 ~= 108 then
                 goto .L474
             end
-        // @loc tokenizer.hydro:2744
+        // @loc tokenizer.hydro:2748
             r0 = 1
             goto .L473
             .L474:
             end
-        // @loc tokenizer.hydro:2747
+        // @loc tokenizer.hydro:2751
             t0 := r_s1
             t0 += 144
             t0 = mem64[t0 + 8]
             if t0 == 14 then
-        // @loc tokenizer.hydro:2748
+        // @loc tokenizer.hydro:2752
             t0 := r_s1
             t0 += 144
             t0 = mem64[t0]
             a0 := t0
-            addr.near @t0, _hstr_9173
+            addr.near @t0, _hstr_9187
             a1 := t0
             a2 = 14
             invoke mem.eq
             t0 := r0
             if t0 ~= 0 then
-        // @loc tokenizer.hydro:2749
+        // @loc tokenizer.hydro:2753
             r0 = 1
             goto .L473
             end
-        // @loc tokenizer.hydro:2752
-            addr.near @t0, _hstr_9185
+        // @loc tokenizer.hydro:2756
+            addr.near @t0, _hstr_9199
             r_s2 := t0
-        // @loc tokenizer.hydro:2753
+        // @loc tokenizer.hydro:2757
             r_s0 = 0
-        // @loc tokenizer.hydro:2754
+        // @loc tokenizer.hydro:2758
             .L481:
             if r_s0 >=u 14 then
                 goto .L482
             end
-        // @loc tokenizer.hydro:2755
+        // @loc tokenizer.hydro:2759
             t0 := r_s1
             t0 += 144
             t0 = mem64[t0]
@@ -13197,19 +13210,19 @@ _is_disallowed_pi_target:
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 ~= t1 then
-        // @loc tokenizer.hydro:2756
+        // @loc tokenizer.hydro:2760
             r0 = 0
             goto .L473
             end
-        // @loc tokenizer.hydro:2758
+        // @loc tokenizer.hydro:2762
             r_s0 += 1
             goto .L481
             .L482:
-        // @loc tokenizer.hydro:2760
+        // @loc tokenizer.hydro:2764
             r0 = 1
             goto .L473
             end
-        // @loc tokenizer.hydro:2762
+        // @loc tokenizer.hydro:2766
             r0 = 0
         .L473:
         end
@@ -13235,20 +13248,20 @@ _hstr_7795:
     byte "public", 0
 _hstr_7887:
     byte "system", 0
-_hstr_9173:
+_hstr_9187:
     byte "xml-stylesheet", 0
-_hstr_9185:
+_hstr_9199:
     byte "xml-stylesheet", 0
 end
 // @hydro-provenance v1
 // @hydro-tool ver=0.1.0 commit=dev blake3=5abb370a78a4aa33746612c852d2134ac341ed4f0044608e4f542262660ee4b0 target=portable
 // @hydro-input kind=hydro path=atoms_defs.hydro ver=1.0.0 blake3=942cd5dd07e578b089029fb78a5e53193cae04c220e1474f6eeff83bc8278869
-// @hydro-input kind=hydro path=dom.hydro ver=1.0.0 blake3=c237d75c8c918beb51bf5ef375267dd2930809476579c9d9bfd11b2b7b368352
-// @hydro-input kind=hydro path=encoding.hydro ver=1.0.0 blake3=5f4b93224d76f94b36633d9f944724af37dc1144c75f75eda52cacbe374d72c4
+// @hydro-input kind=hydro path=dom.hydro ver=1.0.0 blake3=3d26e500d0dd555e04e6ed2b298efbad7c7b653cb8612f4a31b1db648c5e0553
+// @hydro-input kind=hydro path=encoding.hydro ver=1.0.0 blake3=a28c9ed14e05e42e488701c6a6b030d25a17e67f9930708cd9986df3f618b396
 // @hydro-input kind=hydro path=encoding_defs.hydro ver=1.0.0 blake3=5bc805058eea34bf888530c11dd847803b654ea0a67571c22fac8dfc78f77529
-// @hydro-input kind=asm path=hypertext/rt.asm ver=1.0.0 blake3=eba0935513287bdb578faab2abda13f73fd92887cb71d5a1b49bb6b586e77227
+// @hydro-input kind=asm path=hypertext/rt.asm ver=1.0.0 blake3=ac52fce7aaadd8d91379d064fe37b4bf3b795d28e2b69e98c8184f4ce99ca6d5
 // @hydro-input kind=asm path=hypertext/scan.asm ver=1.0.0 blake3=2966660073c3a24d86724305f8e6f9d31ff17520506681432645f406a4c07916
 // @hydro-input kind=asm path=hypertext/tables.asm ver=1.0.0 blake3=9e72d78694fa59b4911bfc01c46e42bff8b273d25f0fe7baf05ff71e0892a72b
 // @hydro-input kind=asm path=std/mem.asm ver=1.0.0 blake3=fd1f6813a4ebc53f61a3d3b344443c6f9a4699fafd712cd1757ffbb641b735e3
-// @hydro-input kind=hydro path=tokenizer.hydro ver=1.0.0 blake3=025f03604afca3f4a985431eeaa7c2cf7c4bd004697eb12a2d1c8522d6976f56
+// @hydro-input kind=hydro path=tokenizer.hydro ver=1.0.0 blake3=17b800f51d1947070385f7007f47c4e29027d2b749c53b2cb1341f8de8255b00
 // @hydro-provenance-end

@@ -3758,9 +3758,9 @@ _decode_utf16:
     end
 
 // @hydro-local _transcode enc_id u32 encoding.hydro 852 1 0 0 4 7
-// @hydro-local _transcode src const*u8 encoding.hydro 852 1 1 0 8 7
-// @hydro-local _transcode len u64 encoding.hydro 852 1 2 0 8 7
-// @hydro-local _transcode dst *u8 encoding.hydro 852 1 3 0 8 7
+// @hydro-local _transcode src const*u8 encoding.hydro 852 1 3 0 8 7
+// @hydro-local _transcode len u64 encoding.hydro 852 1 1 0 8 7
+// @hydro-local _transcode dst *u8 encoding.hydro 852 1 2 0 8 7
 // @loc encoding.hydro:852
 align 4
 _transcode:
@@ -3772,61 +3772,79 @@ _transcode:
         frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, align 16
             r_s0 := a0
             r_s0:32 := r_s0:32
-            r_s1 := a1
-            r_s2 := a2
-            r_s3 := a3
+            r_s3 := a1
+            r_s1 := a2
+            r_s2 := a3
         // @loc encoding.hydro:853
-            if r_s0 == 1 then
+            if r_s0 == 4 then
         // @loc encoding.hydro:854
-            a0 := r_s1
-            a1 := r_s2
-            a2 := r_s3
-            invoke _decode_utf8
+            if r_s1 == 0 then
+        // @loc encoding.hydro:855
+            r0 = 0
             goto .L192
             end
-        // @loc encoding.hydro:856
-            if r_s0 == 2 then
         // @loc encoding.hydro:857
-            a0 = 0
-            a1 := r_s1
-            a2 := r_s2
-            a3 := r_s3
-            invoke _decode_utf16
+            a0 := r_s2
+            a1 = 0
+            a2 = 65533
+            invoke _emit_cp
+            t0 := r0
+            t0:32 := t0:32
+            r0 := t0
             goto .L192
             end
         // @loc encoding.hydro:859
-            if r_s0 == 3 then
+            if r_s0 == 1 then
         // @loc encoding.hydro:860
-            a0 = 1
+            a0 := r_s3
             a1 := r_s1
             a2 := r_s2
-            a3 := r_s3
-            invoke _decode_utf16
+            invoke _decode_utf8
             goto .L192
             end
         // @loc encoding.hydro:862
+            if r_s0 == 2 then
+        // @loc encoding.hydro:863
+            a0 = 0
+            a1 := r_s3
+            a2 := r_s1
+            a3 := r_s2
+            invoke _decode_utf16
+            goto .L192
+            end
+        // @loc encoding.hydro:865
+            if r_s0 == 3 then
+        // @loc encoding.hydro:866
+            a0 = 1
+            a1 := r_s3
+            a2 := r_s1
+            a3 := r_s2
+            invoke _decode_utf16
+            goto .L192
+            end
+        // @loc encoding.hydro:868
             a0 := r_s0
-            a1 := r_s1
-            a2 := r_s2
-            a3 := r_s3
+            a1 := r_s3
+            a2 := r_s1
+            a3 := r_s2
             invoke _decode_single_byte
         .L192:
         end
         ret
     end
 
-// @hydro-local decode_to_doc doc *dom.Doc encoding.hydro 865 0 0 0 8 3
-// @hydro-local decode_to_doc src const*u8 encoding.hydro 865 1 3 0 8 7
-// @hydro-local decode_to_doc len u64 encoding.hydro 865 1 4 0 8 7
-// @hydro-local decode_to_doc transport_enc u32 encoding.hydro 865 1 1 0 4 7
-// @hydro-local decode_to_doc out *DecodedInput encoding.hydro 865 1 0 0 8 7
-// @hydro-local decode_to_doc enc_id u32 encoding.hydro 866 1 1 0 4 6
-// @hydro-local decode_to_doc bom_len u32 encoding.hydro 866 0 0 8 4 2
-// @hydro-local decode_to_doc measured u64 encoding.hydro 867 1 2 0 8 6
-// @hydro-local decode_to_doc alloc_bytes u64 encoding.hydro 868 1 2 0 8 6
-// @hydro-local decode_to_doc buf *u8 encoding.hydro 872 0 0 16 8 2
-// @hydro-local decode_to_doc written u64 encoding.hydro 881 1 3 0 8 6
-// @loc encoding.hydro:865
+// @hydro-local decode_to_doc doc *dom.Doc encoding.hydro 871 0 0 0 8 3
+// @hydro-local decode_to_doc src const*u8 encoding.hydro 871 1 3 0 8 7
+// @hydro-local decode_to_doc len u64 encoding.hydro 871 1 4 0 8 7
+// @hydro-local decode_to_doc transport_enc u32 encoding.hydro 871 1 1 0 4 7
+// @hydro-local decode_to_doc out *DecodedInput encoding.hydro 871 1 0 0 8 7
+// @hydro-local decode_to_doc enc_id u32 encoding.hydro 872 1 1 0 4 6
+// @hydro-local decode_to_doc bom_len u32 encoding.hydro 872 0 0 8 4 2
+// @hydro-local decode_to_doc measured u64 encoding.hydro 873 1 2 0 8 6
+// @hydro-local decode_to_doc alloc_bytes u64 encoding.hydro 874 1 2 0 8 6
+// @hydro-local decode_to_doc buf *u8 encoding.hydro 878 0 0 16 8 2
+// @hydro-local decode_to_doc written u64 encoding.hydro 887 1 3 0 8 6
+// @loc encoding.hydro:871
 align 4
 decode_to_doc:
     do
@@ -3848,7 +3866,7 @@ decode_to_doc:
             r_s4 := a2
             r_s1 := a3
             r_s1:32 := r_s1:32
-        // @loc encoding.hydro:866
+        // @loc encoding.hydro:872
             a0 = mem64[stack + frame.l0]
             a1 := r_s3
             a2 := r_s4
@@ -3860,7 +3878,7 @@ decode_to_doc:
             t0 := r1
             t0:32 := t0:32
             mem64[stack + frame.l6] = t0
-        // @loc encoding.hydro:867
+        // @loc encoding.hydro:873
             a0 := r_s1
             a1 := r_s3
             a2 := r_s4
@@ -3869,44 +3887,44 @@ decode_to_doc:
             invoke _transcode
             t0 := r0
             r_s2 := t0
-        // @loc encoding.hydro:868
+        // @loc encoding.hydro:874
             t0 := r_s2
             t0 += 1
             r_s2 := t0
-        // @loc encoding.hydro:869
+        // @loc encoding.hydro:875
             if r_s2 <u 16 then
-        // @loc encoding.hydro:870
+        // @loc encoding.hydro:876
             r_s2 = 16
             end
-        // @loc encoding.hydro:872
+        // @loc encoding.hydro:878
             a0 = mem64[stack + frame.l0]
             a1 := r_s2
             invoke dom._doc_alloc
             t0 := r0
             .L194:
             mem64[stack + frame.l9] = t0
-        // @loc encoding.hydro:873
+        // @loc encoding.hydro:879
             if t0 == 0 then
-        // @loc encoding.hydro:874
+        // @loc encoding.hydro:880
             t0 = 0
             mem64[r_s0] = t0
-        // @loc encoding.hydro:875
+        // @loc encoding.hydro:881
             t0 = 0
             mem64[r_s0 + 8] = t0
-        // @loc encoding.hydro:876
+        // @loc encoding.hydro:882
             t0 := r_s1
             mem32[r_s0 + 16] = t0
-        // @loc encoding.hydro:877
+        // @loc encoding.hydro:883
             t0 = mem64[stack + frame.l6]
             mem32[r_s0 + 20] = t0
-        // @loc encoding.hydro:878
+        // @loc encoding.hydro:884
             t0 = 0
             mem64[r_s0 + 24] = t0
-        // @loc encoding.hydro:879
+        // @loc encoding.hydro:885
             r0 = 1
             goto .L193
             end
-        // @loc encoding.hydro:881
+        // @loc encoding.hydro:887
             a0 := r_s1
             a1 := r_s3
             a2 := r_s4
@@ -3914,31 +3932,31 @@ decode_to_doc:
             invoke _transcode
             t0 := r0
             r_s3 := t0
-        // @loc encoding.hydro:882
+        // @loc encoding.hydro:888
             t0 = mem64[stack + frame.l9]
             mem64[r_s0] = t0
-        // @loc encoding.hydro:883
+        // @loc encoding.hydro:889
             t0 := r_s3
             mem64[r_s0 + 8] = t0
-        // @loc encoding.hydro:884
+        // @loc encoding.hydro:890
             t0 := r_s1
             mem32[r_s0 + 16] = t0
-        // @loc encoding.hydro:885
+        // @loc encoding.hydro:891
             t0 = mem64[stack + frame.l6]
             mem32[r_s0 + 20] = t0
-        // @loc encoding.hydro:886
+        // @loc encoding.hydro:892
             t0 := r_s2
             mem64[r_s0 + 24] = t0
-        // @loc encoding.hydro:887
+        // @loc encoding.hydro:893
             r0 = 0
         .L193:
         end
         ret
     end
 
-// @hydro-local free_decoded doc *dom.Doc encoding.hydro 890 1 1 0 8 7
-// @hydro-local free_decoded di *DecodedInput encoding.hydro 890 1 0 0 8 7
-// @loc encoding.hydro:890
+// @hydro-local free_decoded doc *dom.Doc encoding.hydro 896 1 1 0 8 7
+// @hydro-local free_decoded di *DecodedInput encoding.hydro 896 1 0 0 8 7
+// @loc encoding.hydro:896
 align 4
 free_decoded:
     do
@@ -3949,10 +3967,10 @@ free_decoded:
         frame save abi.lr, abi.s0, abi.s1, locals(e0: u64, e1: u64), align 16
             r_s1 := a0
             r_s0 := a1
-        // @loc encoding.hydro:891
+        // @loc encoding.hydro:897
             t0 = mem64[r_s0 + 24]
             if t0 >u 0 then
-        // @loc encoding.hydro:892
+        // @loc encoding.hydro:898
             t0 = mem64[r_s0]
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s0 + 24]
@@ -3963,19 +3981,19 @@ free_decoded:
             invoke dom._doc_free
             .L196:
             end
-        // @loc encoding.hydro:894
+        // @loc encoding.hydro:900
             t0 = 0
             mem64[r_s0] = t0
-        // @loc encoding.hydro:895
+        // @loc encoding.hydro:901
             t0 = 0
             mem64[r_s0 + 8] = t0
-        // @loc encoding.hydro:896
+        // @loc encoding.hydro:902
             t0 = 0
             mem32[r_s0 + 16] = t0
-        // @loc encoding.hydro:897
+        // @loc encoding.hydro:903
             t0 = 0
             mem32[r_s0 + 20] = t0
-        // @loc encoding.hydro:898
+        // @loc encoding.hydro:904
             t0 = 0
             mem64[r_s0 + 24] = t0
         .L195:
@@ -3998,10 +4016,10 @@ end
 // @hydro-provenance v1
 // @hydro-tool ver=0.1.0 commit=dev blake3=5abb370a78a4aa33746612c852d2134ac341ed4f0044608e4f542262660ee4b0 target=portable
 // @hydro-input kind=hydro path=atoms_defs.hydro ver=1.0.0 blake3=942cd5dd07e578b089029fb78a5e53193cae04c220e1474f6eeff83bc8278869
-// @hydro-input kind=hydro path=dom.hydro ver=1.0.0 blake3=c237d75c8c918beb51bf5ef375267dd2930809476579c9d9bfd11b2b7b368352
-// @hydro-input kind=hydro path=encoding.hydro ver=1.0.0 blake3=5f4b93224d76f94b36633d9f944724af37dc1144c75f75eda52cacbe374d72c4
+// @hydro-input kind=hydro path=dom.hydro ver=1.0.0 blake3=3d26e500d0dd555e04e6ed2b298efbad7c7b653cb8612f4a31b1db648c5e0553
+// @hydro-input kind=hydro path=encoding.hydro ver=1.0.0 blake3=a28c9ed14e05e42e488701c6a6b030d25a17e67f9930708cd9986df3f618b396
 // @hydro-input kind=hydro path=encoding_defs.hydro ver=1.0.0 blake3=5bc805058eea34bf888530c11dd847803b654ea0a67571c22fac8dfc78f77529
-// @hydro-input kind=asm path=hypertext/rt.asm ver=1.0.0 blake3=eba0935513287bdb578faab2abda13f73fd92887cb71d5a1b49bb6b586e77227
+// @hydro-input kind=asm path=hypertext/rt.asm ver=1.0.0 blake3=ac52fce7aaadd8d91379d064fe37b4bf3b795d28e2b69e98c8184f4ce99ca6d5
 // @hydro-input kind=asm path=hypertext/tables.asm ver=1.0.0 blake3=9e72d78694fa59b4911bfc01c46e42bff8b273d25f0fe7baf05ff71e0892a72b
 // @hydro-input kind=asm path=std/mem.asm ver=1.0.0 blake3=fd1f6813a4ebc53f61a3d3b344443c6f9a4699fafd712cd1757ffbb641b735e3
 // @hydro-provenance-end

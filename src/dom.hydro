@@ -236,6 +236,9 @@ end
 
 export function str_ptr(doc: *const Doc, off: u32): *u8
 	local page: u32 = off >> 16
+	if page >= doc.str_dir.count then
+		return 0 as *u8
+	end
 	local local_off: u32 = off & 0xFFFF
 	local base = doc.str_dir.pages[page as u64] as *u8
 	return ((base as u64) + (local_off as u64)) as *u8
@@ -244,6 +247,9 @@ end
 function _str_alloc_raw(doc: *Doc, len: u32): u32
 	if len == 0 then
 		return 0
+	end
+	if len > 0x7FFFFFE0 then
+		return STR_NONE
 	end
 	if len > STR_MAX_SMALL then
 		if doc.str_dir.count >= 65535 then
@@ -514,7 +520,7 @@ end
 
 export function alloc_node(doc: *Doc, kind: u32, ns: u32, name_atom: u32): u32
 	local id: u32 = doc.node_next_id
-	if id == 0 then
+	if id == 0 or id == 0xFFFFFFFF or name_atom > 0xFFFF then
 		return 0
 	end
 	local page: u32 = (id - 1) >> 12
@@ -573,13 +579,23 @@ export function reset(doc: *Doc)
 	local alloc_fn = doc.alloc_fn
 	local free_fn = doc.free_fn
 	local ctx = doc.alloc_ctx
+	local mut_hooks = doc.mut_hooks
 	mem.zero(doc as *u8, sizeof(Doc) as usize)
 	doc.alloc_fn = alloc_fn
 	doc.free_fn = free_fn
 	doc.alloc_ctx = ctx
+	doc.mut_hooks = mut_hooks
 	doc.str_cur_page = STR_NO_PAGE
 	doc.atom_count = atoms.FIRST_DYNAMIC_ATOM
 	doc.node_next_id = 1
+end
+
+export function ensure_root(doc: *Doc): u32
+	if doc.root_node == 0 and doc.node_next_id == 1 then
+		local root = alloc_node(doc, atoms.NODE_DOCUMENT, atoms.NS_HTML, 0)
+		doc.root_node = root
+	end
+	return doc.root_node
 end
 
 export function set_mutation_hooks(doc: *Doc, hooks: *MutationHooks)
@@ -887,7 +903,10 @@ end
 
 export function doctype_extra(doc: *const Doc, id: u32): *u32
 	local n = node(doc, id)
-	if (n as u64) == 0 then
+	if (n as u64) == 0 or node_kind(n) ~= atoms.NODE_DOCTYPE then
+		return 0 as *u32
+	end
+	if n.payload_a >= doc.attr_next then
 		return 0 as *u32
 	end
 	return _attr_at(doc, n.payload_a) as *u32
@@ -1057,6 +1076,7 @@ function _set_attr_internal(doc: *Doc, el_id: u32, name_atom: u32, ns: u32, off:
 	a.ns = ns as u16
 	a.val_off = off
 	a.val_len = len
+	a.extra = 0
 	n.payload_a = new_start
 	local new_cnt: u32 = cnt + 1
 	n.payload_b = (new_cnt & 0xFFFF) | ((new_cap & 0xFFFF) << 16)
@@ -1108,6 +1128,14 @@ export function remove_attr(doc: *Doc, el_id: u32, name_atom: u32, ns: u32): boo
 	end
 	cnt -= 1
 	n.payload_b = (cnt & 0xFFFF) | ((cap & 0xFFFF) << 16)
+	if ns == atoms.NS_HTML then
+		if name_atom == atoms.ATOM_ID then
+			n.kind_flags = n.kind_flags & (~FLAG_HAS_ID)
+		end
+		if name_atom == atoms.ATOM_CLASS then
+			n.kind_flags = n.kind_flags & (~FLAG_HAS_CLASS)
+		end
+	end
 	notify(doc, MUT_ATTR, el_id)
 	return true
 end
@@ -1252,21 +1280,23 @@ function _is_ancestor(doc: *const Doc, ancestor: u32, node_id: u32): bool
 end
 
 export function append_child(doc: *Doc, parent: u32, child: u32): bool
-	if parent == 0 or child == 0 then
-		return false
-	end
-	if _is_ancestor(doc, child, parent) then
-		return false
-	end
-	if not tb_insert_node(doc, parent, child, 0) then
-		return false
-	end
-	notify(doc, MUT_INSERT, child)
-	return true
+	return insert_before(doc, parent, child, 0)
 end
 
 export function insert_before(doc: *Doc, parent: u32, child: u32, ref: u32): bool
 	if parent == 0 or child == 0 then
+		return false
+	end
+	local p = node(doc, parent)
+	if (p as u64) == 0 then
+		return false
+	end
+	local pk: u32 = node_kind(p)
+	if pk == atoms.NODE_TEXT or pk == atoms.NODE_COMMENT or pk == atoms.NODE_DOCTYPE or pk == atoms.NODE_PROCESSING_INSTRUCTION then
+		return false
+	end
+	local c = node(doc, child)
+	if (c as u64) == 0 then
 		return false
 	end
 	if ref ~= 0 then
@@ -1277,6 +1307,18 @@ export function insert_before(doc: *Doc, parent: u32, child: u32, ref: u32): boo
 	end
 	if _is_ancestor(doc, child, parent) then
 		return false
+	end
+	if node_kind(c) == atoms.NODE_DOCFRAG then
+		local cur: u32 = c.first_child
+		while cur ~= 0 do
+			local next: u32 = _node_at(doc, cur).next_sib
+			if not tb_insert_node(doc, parent, cur, ref) then
+				return false
+			end
+			notify(doc, MUT_INSERT, cur)
+			cur = next
+		end
+		return true
 	end
 	if not tb_insert_node(doc, parent, child, ref) then
 		return false

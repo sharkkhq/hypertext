@@ -2713,6 +2713,10 @@ export function tok_next(tok: *Tok, out: *Token): u32
 				tok.state = TS_DATA
 				return _emit_pi(tok, out)
 			end
+			if b == 0x00 then
+				_buf_push_cp(tok, &tok.pi_data, 0xFFFD)
+				continue
+			end
 			_buf_push(&tok.pi_data, tok.doc, b as u8)
 			continue
 		end

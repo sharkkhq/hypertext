@@ -1,0 +1,8 @@
+build/
+*.core
+*.o
+*.a
+*.so
+*.defogger
+__pycache__/
+*.pyc

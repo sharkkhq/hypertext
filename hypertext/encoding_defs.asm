@@ -45,6 +45,6 @@ ENC_EUC_KR = 40
 ENC_SINGLE_BYTE_FIRST = 6
 ENC_SINGLE_BYTE_LAST = 33
 // @hydro-provenance v1
-// @hydro-tool ver=0.1.0 commit=dev blake3=d0e817fa58bd3455ee24c366b55cc9a83fb47896fc79403b8fa1acd51f489649 target=portable
+// @hydro-tool ver=0.1.0 commit=dev blake3=5abb370a78a4aa33746612c852d2134ac341ed4f0044608e4f542262660ee4b0 target=portable
 // @hydro-input kind=hydro path=encoding_defs.hydro ver=1.0.0 blake3=5bc805058eea34bf888530c11dd847803b654ea0a67571c22fac8dfc78f77529
 // @hydro-provenance-end

@@ -1130,6 +1130,15 @@ export function tok_next(tok: *Tok, out: *Token): u32
 				_emit_lt_slash_tmp(tok)
 				tok.state = TS_SCRIPT_ESCAPED
 				continue
+			elseif st_e == TS_SCRIPT_ESCAPED_LT then
+				_char_byte(tok, 0x3C)
+				tok.state = TS_SCRIPT_ESCAPED
+				continue
+			elseif st_e == TS_SCRIPT_ESCAPED_END_OPEN then
+				_char_byte(tok, 0x3C)
+				_char_byte(tok, 0x2F)
+				tok.state = TS_SCRIPT_ESCAPED
+				continue
 			elseif st_e == TS_CDATA_BRACKET then
 				_char_byte(tok, 0x5D)
 				tok.state = TS_CDATA

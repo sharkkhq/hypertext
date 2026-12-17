@@ -830,6 +830,28 @@ export function create_docfrag(doc: *Doc): u32
 	return alloc_node(doc, atoms.NODE_DOCFRAG, atoms.NS_HTML, 0)
 end
 
+export function create_pi(doc: *Doc, target_ptr: *const u8, target_len: u64, data_ptr: *const u8, data_len: u32): u32
+	local atom = intern_atom(doc, target_ptr, target_len)
+	if atom == 0 then
+		return 0
+	end
+	local id = alloc_node(doc, atoms.NODE_PROCESSING_INSTRUCTION, atoms.NS_HTML, atom)
+	if id == 0 then
+		return 0
+	end
+	local off: u32 = 0
+	if data_len > 0 then
+		off = str_alloc(doc, data_ptr, data_len)
+		if off == STR_NONE then
+			return 0
+		end
+	end
+	local n = _node_at(doc, id)
+	n.payload_a = off
+	n.payload_b = data_len
+	return id
+end
+
 export function create_doctype(doc: *Doc, name_atom: u32, pub_ptr: *const u8, pub_len: u32, sys_ptr: *const u8, sys_len: u32): u32
 	local id = alloc_node(doc, atoms.NODE_DOCTYPE, atoms.NS_HTML, name_atom)
 	if id == 0 then

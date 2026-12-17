@@ -1644,10 +1644,7 @@ _prescan_get_attr:
         // @loc encoding.hydro:318
             .L80:
             t0 = mem64[r_s0 + 16]
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[r_s0 + 8]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            t1 = mem64[r_s0 + 8]
             if t0 >=u t1 then
                 goto .L81
             end
@@ -1698,10 +1695,7 @@ _prescan_get_attr:
             .L81:
         // @loc encoding.hydro:326
             t0 = mem64[r_s0 + 16]
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[r_s0 + 8]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            t1 = mem64[r_s0 + 8]
             if t0 >=u t1 then
         // @loc encoding.hydro:327
             t0 = 1
@@ -1743,10 +1737,7 @@ _prescan_get_attr:
             if t0 == 0 then
         // @loc encoding.hydro:340
             t0 = mem64[r_s0 + 16]
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[r_s0 + 8]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            t1 = mem64[r_s0 + 8]
             if t0 >=u t1 then
         // @loc encoding.hydro:341
             t0 = 1
@@ -1923,10 +1914,7 @@ _prescan_get_attr:
         // @loc encoding.hydro:380
             .L100:
             t0 = mem64[r_s0 + 16]
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[r_s0 + 8]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            t1 = mem64[r_s0 + 8]
             if t0 >=u t1 then
                 goto .L101
             end
@@ -1966,10 +1954,7 @@ _prescan_get_attr:
             .L101:
         // @loc encoding.hydro:383
             t0 = mem64[r_s0 + 16]
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[r_s0 + 8]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            t1 = mem64[r_s0 + 8]
             if t0 >=u t1 then
         // @loc encoding.hydro:384
             t0 = 1
@@ -2008,10 +1993,7 @@ _prescan_get_attr:
         // @loc encoding.hydro:397
             .L103:
             t0 = mem64[r_s0 + 16]
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[r_s0 + 8]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            t1 = mem64[r_s0 + 8]
             if t0 >=u t1 then
                 goto .L104
             end
@@ -2051,10 +2033,7 @@ _prescan_get_attr:
             .L104:
         // @loc encoding.hydro:400
             t0 = mem64[r_s0 + 16]
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[r_s0 + 8]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            t1 = mem64[r_s0 + 8]
             if t0 >=u t1 then
         // @loc encoding.hydro:401
             t0 = 1
@@ -2097,10 +2076,7 @@ _prescan_get_attr:
         // @loc encoding.hydro:410
             .L108:
             t0 = mem64[r_s0 + 16]
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[r_s0 + 8]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            t1 = mem64[r_s0 + 8]
             if t0 >=u t1 then
                 goto .L109
             end
@@ -2157,10 +2133,7 @@ _prescan_get_attr:
         // @loc encoding.hydro:428
             .L111:
             t0 = mem64[r_s0 + 16]
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[r_s0 + 8]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
+            t1 = mem64[r_s0 + 8]
             if t0 >=u t1 then
                 goto .L112
             end
@@ -4045,8 +4018,7 @@ decode_to_doc:
             end
         // @loc encoding.hydro:872
             a0 = mem64[stack + frame.l0]
-            t0 := r_s2
-            a1 := t0
+            a1 := r_s2
             invoke dom._doc_alloc
             t0 := r0
             .L194:
@@ -4124,12 +4096,9 @@ free_decoded:
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s0 + 24]
             mem64[stack + frame.e1] = t0
-            t0 := r_s1
-            a0 := t0
-            t0 = mem64[stack + frame.e0]
-            a1 := t0
-            t0 = mem64[stack + frame.e1]
-            a2 := t0
+            a0 := r_s1
+            a1 = mem64[stack + frame.e0]
+            a2 = mem64[stack + frame.e1]
             invoke dom._doc_free
             .L196:
             end
@@ -4167,11 +4136,11 @@ _hstr_2004:
 end
 // @hydro-provenance v1
 // @hydro-tool ver=0.1.0 commit=dev blake3=5abb370a78a4aa33746612c852d2134ac341ed4f0044608e4f542262660ee4b0 target=portable
-// @hydro-input kind=hydro path=atoms_defs.hydro ver=1.0.0 blake3=f2ce4e2c8972e268e8eb3dbb5d27278cb9aea38f3589536a8c3ed7df9d3d7fe8
-// @hydro-input kind=hydro path=dom.hydro ver=1.0.0 blake3=1246a65aebf371e002a3013566c1111206e6e046563b9f4bb541ba1b0f980162
+// @hydro-input kind=hydro path=atoms_defs.hydro ver=1.0.0 blake3=942cd5dd07e578b089029fb78a5e53193cae04c220e1474f6eeff83bc8278869
+// @hydro-input kind=hydro path=dom.hydro ver=1.0.0 blake3=c237d75c8c918beb51bf5ef375267dd2930809476579c9d9bfd11b2b7b368352
 // @hydro-input kind=hydro path=encoding.hydro ver=1.0.0 blake3=5f4b93224d76f94b36633d9f944724af37dc1144c75f75eda52cacbe374d72c4
 // @hydro-input kind=hydro path=encoding_defs.hydro ver=1.0.0 blake3=5bc805058eea34bf888530c11dd847803b654ea0a67571c22fac8dfc78f77529
 // @hydro-input kind=asm path=hypertext/rt.asm ver=1.0.0 blake3=eba0935513287bdb578faab2abda13f73fd92887cb71d5a1b49bb6b586e77227
-// @hydro-input kind=asm path=hypertext/tables.asm ver=1.0.0 blake3=71efbd32589215206009cd84e1beccd064464480e0142a560b2ed564e4d270b7
+// @hydro-input kind=asm path=hypertext/tables.asm ver=1.0.0 blake3=9e72d78694fa59b4911bfc01c46e42bff8b273d25f0fe7baf05ff71e0892a72b
 // @hydro-input kind=asm path=std/mem.asm ver=1.0.0 blake3=fd1f6813a4ebc53f61a3d3b344443c6f9a4699fafd712cd1757ffbb641b735e3
 // @hydro-provenance-end

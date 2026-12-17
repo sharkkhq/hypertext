@@ -44,6 +44,7 @@ NODE_TEXT = 3
 NODE_COMMENT = 4
 NODE_DOCTYPE = 5
 NODE_DOCFRAG = 6
+NODE_PROCESSING_INSTRUCTION = 7
 
 # ----------------------------------------------------------------------------
 # Pre-Seeded Static Atoms (Tags + Attributes)
@@ -159,6 +160,7 @@ COMMON_ATTRS = [
 # Remove accidental placeholder if any
 COMMON_ATTRS = [a.strip() for a in COMMON_ATTRS if a.strip() and " if " not in a]
 COMMON_ATTRS.append("shadowrootclonable")
+COMMON_ATTRS.append("encoding")
 
 SVG_ATTR_ADJUSTMENTS = {
     "attributename": "attributeName",
@@ -347,6 +349,7 @@ def build_atoms():
         add(a)
     for a in sorted(SVG_ATTR_ADJUSTMENTS.keys()):
         add(a)
+    add("selectedcontent")
 
     # Assign IDs 1..N
     atom_map = {}
@@ -678,6 +681,7 @@ def generate_hydro(ordered, atom_map):
     lines.append("export const NODE_COMMENT: u32 = 4")
     lines.append("export const NODE_DOCTYPE: u32 = 5")
     lines.append("export const NODE_DOCFRAG: u32 = 6")
+    lines.append("export const NODE_PROCESSING_INSTRUCTION: u32 = 7")
     lines.append("")
     lines.append(f"export const STATIC_ATOM_COUNT: u32 = {len(ordered)}")
     lines.append(f"export const FIRST_DYNAMIC_ATOM: u32 = {len(ordered) + 1}")

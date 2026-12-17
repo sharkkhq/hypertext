@@ -7,6 +7,9 @@ BUILD_DIR ?= build
 QEMU_A64  ?= qemu-aarch64
 QEMU_X64  ?= qemu-x86_64
 PYTHON    ?= python3
+CC        ?= gcc
+CC_A64    ?= aarch64-linux-gnu-gcc
+AR        ?= ar
 
 UNAME_S := $(shell uname -s)
 UNAME_M := $(shell uname -m)
@@ -26,18 +29,24 @@ HT_HYDRO_ASM := \
 	hypertext/dom.asm \
 	hypertext/encoding.asm \
 	hypertext/tokenizer.asm \
-	hypertext/tree.asm
+	hypertext/tree.asm \
+	hypertext/serialize.asm \
+	hypertext/api.asm
 
 HT_ASM_HAND := \
 	hypertext/rt.asm \
 	hypertext/scan.asm \
-	hypertext/tables.asm
+	hypertext/tables.asm \
+	hypertext/lib.asm \
+	cli/hypertext.asm
 
-HT_ALL_ASM := $(HT_ASM_HAND) $(HT_HYDRO_ASM) hypertext/lib.asm
+HT_ALL_ASM := $(HT_ASM_HAND) $(HT_HYDRO_ASM) hypertext/c_abi.asm
 
-.PHONY: all tables hydro check check-hand cli c-api test bench clean
+CHECK_FLAGS := --target sysv_x64,aapcs64 --check-unemitted --std-pin --pin-safe --lint --fmt
 
-all: tables hydro check
+.PHONY: all tables hydro check check-hand check-cabi cli c-api test bench clean
+
+all: tables hydro check cli c-api
 
 $(BUILD_DIR):
 	@mkdir -p $(BUILD_DIR)
@@ -68,23 +77,131 @@ hypertext/tree.asm: src/tree.hydro hypertext/atoms_defs.asm hypertext/tables.asm
 hypertext/serialize.asm: src/serialize.hydro hypertext/atoms_defs.asm hypertext/tables.asm hypertext/dom.asm hypertext/rt.asm
 	$(HYDRO) compile -t portable --reproducible $< -o $@
 
+hypertext/api.asm: src/api.hydro hypertext/dom.asm hypertext/encoding.asm hypertext/tree.asm hypertext/serialize.asm
+	$(HYDRO) compile -t portable --reproducible $< -o $@
+
 hydro: $(HT_HYDRO_ASM)
 
 check-hand: $(HT_ASM_HAND)
 	@for f in $(HT_ASM_HAND); do \
 		echo "Checking $$f ..."; \
-		$(SAPPHIRE) check --target sysv_x64,aapcs64 --check-unemitted --std-pin --pin-safe --lint --fmt "$$f" || exit 1; \
+		$(SAPPHIRE) check $(CHECK_FLAGS) "$$f" || exit 1; \
 	done
 
+check-cabi: hypertext/c_abi.asm $(HT_HYDRO_ASM) hypertext/lib.asm
+	@echo "Checking hypertext/c_abi.asm ..."
+	@$(SAPPHIRE) check --emit obj $(CHECK_FLAGS) hypertext/c_abi.asm
+
 check: $(HT_ALL_ASM)
-	@for f in $(HT_ASM_HAND); do \
-		echo "Checking $$f ..."; \
-		$(SAPPHIRE) check --target sysv_x64,aapcs64 --check-unemitted --std-pin --pin-safe --lint --fmt "$$f" || exit 1; \
-	done
+	@$(MAKE) check-hand
 	@for f in $(HT_HYDRO_ASM); do \
 		echo "Checking $$f ..."; \
 		$(SAPPHIRE) check --target sysv_x64,aapcs64 --check-unemitted --std-pin --pin-safe "$$f" || exit 1; \
 	done
+	@$(MAKE) check-cabi
+
+# ---- Standalone freestanding CLI (x86_64 + AArch64) ----
+
+cli: $(BUILD_DIR)/hypertext_x64 $(BUILD_DIR)/hypertext_a64
+
+$(BUILD_DIR)/hypertext_x64: cli/hypertext.asm $(HT_HYDRO_ASM) hypertext/lib.asm | $(BUILD_DIR)
+	$(SAPPHIRE) build --target sysv_x64 cli/hypertext.asm -o $@
+	@chmod +x $@
+
+$(BUILD_DIR)/hypertext_a64: cli/hypertext.asm $(HT_HYDRO_ASM) hypertext/lib.asm | $(BUILD_DIR)
+	$(SAPPHIRE) build --target aapcs64 cli/hypertext.asm -o $@
+	@chmod +x $@
+
+# ---- Freestanding C ABI library (libhypertext.a / libhypertext.so) ----
+
+$(BUILD_DIR)/c_abi_x64.o: hypertext/c_abi.asm $(HT_HYDRO_ASM) hypertext/lib.asm | $(BUILD_DIR)
+	$(SAPPHIRE) build --emit obj --prune --target sysv_x64 hypertext/c_abi.asm -o $@
+	@test -z "$$(nm -u $@)" || (echo "[FAIL] undefined symbols in $@" >&2; nm -u $@ >&2; exit 1)
+
+$(BUILD_DIR)/c_abi_a64.o: hypertext/c_abi.asm $(HT_HYDRO_ASM) hypertext/lib.asm | $(BUILD_DIR)
+	$(SAPPHIRE) build --emit obj --prune --target aapcs64 hypertext/c_abi.asm -o $@
+	@test -z "$$(nm -u $@)" || (echo "[FAIL] undefined symbols in $@" >&2; nm -u $@ >&2; exit 1)
+
+$(BUILD_DIR)/libhypertext.a: $(BUILD_DIR)/c_abi_x64.o
+	$(AR) rcs $@ $<
+
+$(BUILD_DIR)/libhypertext.so: $(BUILD_DIR)/c_abi_x64.o
+	$(CC) -shared -o $@ $<
+
+c-api: $(BUILD_DIR)/libhypertext.a $(BUILD_DIR)/libhypertext.so $(BUILD_DIR)/c_abi_a64.o include/hypertext.h
+
+# ---- Test drivers ----
+
+$(BUILD_DIR)/ht_test_x64.o: tests/ht_test_abi.asm $(HT_HYDRO_ASM) hypertext/lib.asm | $(BUILD_DIR)
+	$(SAPPHIRE) build --emit obj --target sysv_x64 tests/ht_test_abi.asm -o $@
+
+$(BUILD_DIR)/ht_test_a64.o: tests/ht_test_abi.asm $(HT_HYDRO_ASM) hypertext/lib.asm | $(BUILD_DIR)
+	$(SAPPHIRE) build --emit obj --target aapcs64 tests/ht_test_abi.asm -o $@
+
+$(BUILD_DIR)/tok_driver_x64: tests/tok_driver.c $(BUILD_DIR)/ht_test_x64.o
+	$(CC) -O2 $< $(BUILD_DIR)/ht_test_x64.o -o $@
+
+$(BUILD_DIR)/tok_driver_a64: tests/tok_driver.c $(BUILD_DIR)/ht_test_a64.o
+	$(CC_A64) -O2 -static $< $(BUILD_DIR)/ht_test_a64.o -o $@
+
+$(BUILD_DIR)/tree_driver_x64: tests/tree_driver.c $(BUILD_DIR)/ht_test_x64.o
+	$(CC) -O2 $< $(BUILD_DIR)/ht_test_x64.o -o $@
+
+$(BUILD_DIR)/tree_driver_a64: tests/tree_driver.c $(BUILD_DIR)/ht_test_a64.o
+	$(CC_A64) -O2 -static $< $(BUILD_DIR)/ht_test_a64.o -o $@
+
+$(BUILD_DIR)/test_dom_x64: tests/test_dom.asm $(HT_HYDRO_ASM) hypertext/lib.asm | $(BUILD_DIR)
+	$(SAPPHIRE) build --target sysv_x64 tests/test_dom.asm -o $@
+	@chmod +x $@
+
+$(BUILD_DIR)/test_dom_a64: tests/test_dom.asm $(HT_HYDRO_ASM) hypertext/lib.asm | $(BUILD_DIR)
+	$(SAPPHIRE) build --target aapcs64 tests/test_dom.asm -o $@
+	@chmod +x $@
+
+$(BUILD_DIR)/enc_cli_x64: tests/enc_cli.asm $(HT_HYDRO_ASM) hypertext/lib.asm | $(BUILD_DIR)
+	$(SAPPHIRE) build --target sysv_x64 tests/enc_cli.asm -o $@
+	@chmod +x $@
+
+$(BUILD_DIR)/enc_cli_a64: tests/enc_cli.asm $(HT_HYDRO_ASM) hypertext/lib.asm | $(BUILD_DIR)
+	$(SAPPHIRE) build --target aapcs64 tests/enc_cli.asm -o $@
+	@chmod +x $@
+
+$(BUILD_DIR)/test_c_api_x64: tests/test_c_api.c $(BUILD_DIR)/libhypertext.a include/hypertext.h
+	$(CC) -std=c99 -O2 -Wall -Wextra -Werror -I include $< $(BUILD_DIR)/libhypertext.a -o $@
+
+$(BUILD_DIR)/test_c_api_a64: tests/test_c_api.c $(BUILD_DIR)/c_abi_a64.o include/hypertext.h
+	$(CC_A64) -std=c99 -O2 -Wall -Wextra -Werror -static -I include $< $(BUILD_DIR)/c_abi_a64.o -o $@
+
+$(BUILD_DIR)/test_c_api_shared: tests/test_c_api.c $(BUILD_DIR)/libhypertext.so include/hypertext.h
+	$(CC) -std=c99 -O2 -Wall -Wextra -Werror -I include $< -L$(BUILD_DIR) -Wl,-rpath,$(abspath $(BUILD_DIR)) -lhypertext -o $@
+
+test: $(BUILD_DIR)/test_dom_x64 $(BUILD_DIR)/test_dom_a64 \
+      $(BUILD_DIR)/enc_cli_x64 $(BUILD_DIR)/enc_cli_a64 \
+      $(BUILD_DIR)/tok_driver_x64 $(BUILD_DIR)/tok_driver_a64 \
+      $(BUILD_DIR)/tree_driver_x64 $(BUILD_DIR)/tree_driver_a64 \
+      $(BUILD_DIR)/test_c_api_x64 $(BUILD_DIR)/test_c_api_a64 $(BUILD_DIR)/test_c_api_shared \
+      $(BUILD_DIR)/hypertext_x64 $(BUILD_DIR)/hypertext_a64
+	@echo "== test_dom (x64 + a64) =="
+	@$(BUILD_DIR)/test_dom_x64
+	@$(QEMU_A64) $(BUILD_DIR)/test_dom_a64
+	@echo "== C ABI (x64 static + x64 shared + a64 static) =="
+	@$(BUILD_DIR)/test_c_api_x64
+	@$(BUILD_DIR)/test_c_api_shared
+	@$(QEMU_A64) $(BUILD_DIR)/test_c_api_a64
+	@echo "== CLI smoke (x64 + a64) =="
+	@printf '<!doctype html><p id=x>hi &amp; bye<br></p>' > $(BUILD_DIR)/cli_smoke.html
+	@$(BUILD_DIR)/hypertext_x64 parse $(BUILD_DIR)/cli_smoke.html > $(BUILD_DIR)/cli_x64.out
+	@$(QEMU_A64) $(BUILD_DIR)/hypertext_a64 parse $(BUILD_DIR)/cli_smoke.html > $(BUILD_DIR)/cli_a64.out
+	@cmp $(BUILD_DIR)/cli_x64.out $(BUILD_DIR)/cli_a64.out
+	@echo "== html5lib encoding + tokenizer suites =="
+	@if [ -f /tmp/opencode/html5lib-tests/encoding/tests1.dat ]; then $(PYTHON) tools/run_encoding_tests.py; else echo "  (skip: /tmp/opencode/html5lib-tests/encoding missing)"; fi
+	@if [ -d /tmp/opencode/html5lib-tests/tokenizer ]; then $(PYTHON) tools/run_tokenizer_tests.py; else echo "  (skip: /tmp/opencode/html5lib-tests/tokenizer missing)"; fi
+	@echo "== WPT tree-construction suite =="
+	@if [ -d /tmp/opencode/wpt-html/html/syntax/parsing/resources ]; then $(PYTHON) tools/run_tree_tests.py; else echo "  (skip: /tmp/opencode/wpt-html missing)"; fi
+	@echo "ALL TESTS PASSED"
+
+bench: $(BUILD_DIR)/hypertext_x64
+	@$(BUILD_DIR)/hypertext_x64 bench AGENTS.md
 
 clean:
 	rm -rf $(BUILD_DIR)

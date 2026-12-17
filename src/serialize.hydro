@@ -1,0 +1,716 @@
+// src/serialize.hydro — Iterative WHATWG §13.3 HTML serializer + WPT tree formatter
+// Freestanding, zero-libc, zero recursion on the call stack (parent-pointer walks).
+
+module_version 1, 0, 0
+
+import "dom.hydro" as dom
+import "atoms_defs.hydro" as atoms
+import "hypertext/rt.asm" as rt
+import "std/mem.asm" as mem
+
+export struct Out
+	fn:        u64
+	ctx:       u64
+	buf:       *u8
+	len:       u64
+	cap:       u64
+	overflow:  u64
+	stopped:   u64
+	scripting: u64
+end
+const assert(sizeof(Out) == 64)
+
+struct SerState
+	owners:    *u32
+	owner_len: u64
+	owner_cap: u64
+end
+
+struct DumpOwner
+	node:  u32
+	depth: u32
+end
+const assert(sizeof(DumpOwner) == 8)
+
+region text
+
+// ============================================================================
+// Sink / fixed-buffer output
+// ============================================================================
+
+function _out_write(out: *Out, ptr: *const u8, len: u64)
+	if len == 0 then
+		return
+	end
+	local new_len = out.len + len
+	if out.fn ~= 0 then
+		if out.stopped == 0 then
+			local rr = rt.call3(out.fn, out.ctx, ptr as u64, len)
+			if rr ~= 0 then
+				out.stopped = 1
+			end
+		end
+	else
+		if out.overflow == 0 then
+			if (out.buf as u64) == 0 then
+				out.overflow = 1
+			else
+				local avail: u64 = 0
+				if out.cap > out.len then
+					avail = out.cap - out.len
+				end
+				local ncopy = len
+				if ncopy > avail then
+					ncopy = avail
+					out.overflow = 1
+				end
+				if ncopy > 0 then
+					mem.copy(((out.buf as u64) + out.len) as *u8, ptr, ncopy as usize)
+				end
+			end
+		end
+	end
+	out.len = new_len
+end
+
+function _out_byte(out: *Out, b: u8)
+	local tmp: [1]u8
+	tmp[0] = b
+	_out_write(out, &tmp[0] as *const u8, 1)
+end
+
+function _out_spaces(out: *Out, n: u32)
+	local i: u32 = 0
+	while (i + 8) <= n do
+		_out_write(out, "        " as *const u8, 8)
+		i += 8
+	end
+	while i < n do
+		_out_byte(out, 0x20)
+		i += 1
+	end
+end
+
+function _out_escaped(out: *Out, ptr: *const u8, len: u64, attr: bool)
+	local i: u64 = 0
+	local run: u64 = 0
+	while i < len do
+		local b = ptr[i]
+		local special: bool = false
+		if b == 0x26 or b == 0x3C or b == 0x3E then
+			special = true
+		elseif attr and b == 0x22 then
+			special = true
+		elseif b == 0xC2 and (i + 1) < len and ptr[i + 1] == 0xA0 then
+			special = true
+		end
+		if special then
+			if i > run then
+				_out_write(out, ((ptr as u64) + run) as *const u8, i - run)
+			end
+			if b == 0x26 then
+				_out_write(out, "&amp;" as *const u8, 5)
+			elseif b == 0x3C then
+				_out_write(out, "&lt;" as *const u8, 4)
+			elseif b == 0x3E then
+				_out_write(out, "&gt;" as *const u8, 4)
+			elseif b == 0x22 then
+				_out_write(out, "&quot;" as *const u8, 6)
+			else
+				_out_write(out, "&nbsp;" as *const u8, 6)
+				i += 1
+			end
+			i += 1
+			run = i
+		else
+			i += 1
+		end
+	end
+	if len > run then
+		_out_write(out, ((ptr as u64) + run) as *const u8, len - run)
+	end
+end
+
+// ============================================================================
+// HTML serializer helpers
+// ============================================================================
+
+function _is_void(doc: *const dom.Doc, node_id: u32): bool
+	local n = dom.node(doc, node_id)
+	if (n as u64) == 0 or dom.node_kind(n) ~= atoms.NODE_ELEMENT then
+		return false
+	end
+	if dom.node_ns(n) ~= atoms.NS_HTML then
+		return false
+	end
+	local a = dom.node_name_atom(n)
+	return a == atoms.ATOM_AREA or a == atoms.ATOM_BASE or a == atoms.ATOM_BASEFONT or
+	       a == atoms.ATOM_BGSOUND or a == atoms.ATOM_BR or a == atoms.ATOM_COL or
+	       a == atoms.ATOM_EMBED or a == atoms.ATOM_FRAME or a == atoms.ATOM_HR or
+	       a == atoms.ATOM_IMG or a == atoms.ATOM_INPUT or a == atoms.ATOM_KEYGEN or
+	       a == atoms.ATOM_LINK or a == atoms.ATOM_META or a == atoms.ATOM_PARAM or
+	       a == atoms.ATOM_SOURCE or a == atoms.ATOM_TRACK or a == atoms.ATOM_WBR
+end
+
+function _is_raw_parent(doc: *const dom.Doc, parent_id: u32, scripting: u64): bool
+	if parent_id == 0 then
+		return false
+	end
+	local n = dom.node(doc, parent_id)
+	if (n as u64) == 0 or dom.node_kind(n) ~= atoms.NODE_ELEMENT then
+		return false
+	end
+	if dom.node_ns(n) ~= atoms.NS_HTML then
+		return false
+	end
+	local a = dom.node_name_atom(n)
+	if a == atoms.ATOM_STYLE or a == atoms.ATOM_SCRIPT or a == atoms.ATOM_XMP or
+	   a == atoms.ATOM_IFRAME or a == atoms.ATOM_NOEMBED or a == atoms.ATOM_NOFRAMES or
+	   a == atoms.ATOM_PLAINTEXT then
+		return true
+	end
+	if a == atoms.ATOM_NOSCRIPT and scripting ~= 0 then
+		return true
+	end
+	return false
+end
+
+function _emit_attr_name(out: *Out, doc: *const dom.Doc, a: *const dom.Attr)
+	local ns = a.ns as u32
+	if ns == atoms.NS_XML then
+		_out_write(out, "xml:" as *const u8, 4)
+	elseif ns == atoms.NS_XLINK then
+		_out_write(out, "xlink:" as *const u8, 6)
+	elseif ns == atoms.NS_XMLNS then
+		if (a.name_atom as u32) == atoms.ATOM_XMLNS then
+			_out_write(out, "xmlns" as *const u8, 5)
+			return
+		end
+		_out_write(out, "xmlns:" as *const u8, 6)
+	end
+	local tp, tl = dom.atom_str(doc, a.name_atom as u32)
+	_out_write(out, tp, tl)
+end
+
+function _emit_start_tag(out: *Out, doc: *const dom.Doc, node_id: u32)
+	local n = dom.node(doc, node_id)
+	_out_write(out, "<" as *const u8, 1)
+	local tp, tl = dom.atom_str(doc, dom.node_name_atom(n))
+	_out_write(out, tp, tl)
+	local ac = dom.node_attr_count(n)
+	local i: u32 = 0
+	while i < ac do
+		local a = dom.attr_at(doc, node_id, i)
+		if (a as u64) ~= 0 then
+			_out_write(out, " " as *const u8, 1)
+			_emit_attr_name(out, doc, a)
+			_out_write(out, "=\"" as *const u8, 2)
+			if a.val_len > 0 then
+				local vp = dom.str_ptr(doc, a.val_off) as *const u8
+				_out_escaped(out, vp, a.val_len as u64, true)
+			end
+			_out_write(out, "\"" as *const u8, 1)
+		end
+		i += 1
+	end
+	_out_write(out, ">" as *const u8, 1)
+end
+
+function _emit_end_tag(out: *Out, doc: *const dom.Doc, node_id: u32)
+	local n = dom.node(doc, node_id)
+	_out_write(out, "</" as *const u8, 2)
+	local tp, tl = dom.atom_str(doc, dom.node_name_atom(n))
+	_out_write(out, tp, tl)
+	_out_write(out, ">" as *const u8, 1)
+end
+
+function _emit_leaf(out: *Out, doc: *const dom.Doc, node_id: u32)
+	local n = dom.node(doc, node_id)
+	local kind = dom.node_kind(n)
+	if kind == atoms.NODE_TEXT then
+		if n.payload_b > 0 then
+			local ptr = dom.str_ptr(doc, n.payload_a) as *const u8
+			local par = dom.parent_of(doc, node_id)
+			if _is_raw_parent(doc, par, out.scripting) then
+				_out_write(out, ptr, n.payload_b as u64)
+			else
+				_out_escaped(out, ptr, n.payload_b as u64, false)
+			end
+		end
+	elseif kind == atoms.NODE_COMMENT then
+		_out_write(out, "<!--" as *const u8, 4)
+		if n.payload_b > 0 then
+			local ptr = dom.str_ptr(doc, n.payload_a) as *const u8
+			_out_write(out, ptr, n.payload_b as u64)
+		end
+		_out_write(out, "-->" as *const u8, 3)
+	elseif kind == atoms.NODE_PROCESSING_INSTRUCTION then
+		_out_write(out, "<?" as *const u8, 2)
+		local tp, tl = dom.atom_str(doc, dom.node_name_atom(n))
+		_out_write(out, tp, tl)
+		_out_write(out, " " as *const u8, 1)
+		if n.payload_b > 0 then
+			local ptr = dom.str_ptr(doc, n.payload_a) as *const u8
+			_out_write(out, ptr, n.payload_b as u64)
+		end
+		_out_write(out, "?>" as *const u8, 2)
+	elseif kind == atoms.NODE_DOCTYPE then
+		_out_write(out, "<!DOCTYPE " as *const u8, 10)
+		local tp, tl = dom.atom_str(doc, dom.node_name_atom(n))
+		_out_write(out, tp, tl)
+		_out_write(out, ">" as *const u8, 1)
+	end
+end
+
+function _ser_push_owner(doc: *dom.Doc, st: *SerState, owner: u32): bool
+	if st.owner_len >= st.owner_cap then
+		local ncap: u64 = 8
+		if st.owner_cap > 0 then
+			ncap = st.owner_cap * 2
+		end
+		local np = dom.alloc_raw(doc, ncap * 4)
+		if (np as u64) == 0 then
+			return false
+		end
+		if st.owner_len > 0 then
+			mem.copy(np, st.owners as *const u8, (st.owner_len * 4) as usize)
+		end
+		if st.owner_cap > 0 then
+			dom.free_raw(doc, st.owners as *u8, st.owner_cap * 4)
+		end
+		st.owners = np as *u32
+		st.owner_cap = ncap
+	end
+	st.owners[st.owner_len] = owner
+	st.owner_len += 1
+	return true
+end
+
+// Serialize all children of `root`, handling nested template contents.
+function _ser_children(doc: *dom.Doc, root: u32, out: *Out)
+	local st: SerState = { owners = 0 as *u32, owner_len = 0, owner_cap = 0 }
+	local cur = dom.first_child_of(doc, root)
+	while cur ~= 0 do
+		local n = dom.node(doc, cur)
+		if (n as u64) == 0 then
+			break
+		end
+		local kind = dom.node_kind(n)
+		if kind == atoms.NODE_ELEMENT then
+			_emit_start_tag(out, doc, cur)
+			if _is_void(doc, cur) then
+				// void elements have no end tag or children
+			elseif dom.node_ns(n) == atoms.NS_HTML and dom.node_name_atom(n) == atoms.ATOM_TEMPLATE then
+				local tc = dom.template_content(doc, cur)
+				local first: u32 = 0
+				if tc ~= 0 then
+					first = dom.first_child_of(doc, tc)
+				end
+				if first ~= 0 then
+					local _p = _ser_push_owner(doc, &st, cur)
+					cur = first
+					continue
+				end
+				_emit_end_tag(out, doc, cur)
+			else
+				local c = dom.first_child_of(doc, cur)
+				if c ~= 0 then
+					cur = c
+					continue
+				end
+				_emit_end_tag(out, doc, cur)
+			end
+		elseif kind == atoms.NODE_DOCUMENT or kind == atoms.NODE_DOCFRAG then
+			local c = dom.first_child_of(doc, cur)
+			if c ~= 0 then
+				cur = c
+				continue
+			end
+		else
+			_emit_leaf(out, doc, cur)
+		end
+		while true do
+			local sib = dom.next_sibling_of(doc, cur)
+			if sib ~= 0 then
+				cur = sib
+				break
+			end
+			local par = dom.parent_of(doc, cur)
+			if par == root or par == 0 then
+				cur = 0
+				break
+			end
+			local pn = dom.node(doc, par)
+			if (pn as u64) ~= 0 and dom.node_kind(pn) == atoms.NODE_DOCFRAG then
+				if st.owner_len > 0 then
+					st.owner_len -= 1
+					local owner = st.owners[st.owner_len]
+					_emit_end_tag(out, doc, owner)
+					cur = owner
+					continue
+				end
+				cur = 0
+				break
+			end
+			_emit_end_tag(out, doc, par)
+			cur = par
+		end
+	end
+	if st.owner_cap > 0 then
+		dom.free_raw(doc, st.owners as *u8, st.owner_cap * 4)
+	end
+end
+
+// Serialize a node including itself (Document/DocumentFragment serialize children).
+export function serialize_node(doc: *dom.Doc, root: u32, out: *Out)
+	if root == 0 then
+		return
+	end
+	local n = dom.node(doc, root)
+	if (n as u64) == 0 then
+		return
+	end
+	local kind = dom.node_kind(n)
+	if kind == atoms.NODE_ELEMENT then
+		_emit_start_tag(out, doc, root)
+		if not _is_void(doc, root) then
+			if dom.node_ns(n) == atoms.NS_HTML and dom.node_name_atom(n) == atoms.ATOM_TEMPLATE then
+				local tc = dom.template_content(doc, root)
+				if tc ~= 0 then
+					_ser_children(doc, tc, out)
+				end
+			else
+				_ser_children(doc, root, out)
+			end
+			_emit_end_tag(out, doc, root)
+		end
+	elseif kind == atoms.NODE_DOCUMENT or kind == atoms.NODE_DOCFRAG then
+		_ser_children(doc, root, out)
+	else
+		_emit_leaf(out, doc, root)
+	end
+end
+
+// WHATWG HTML fragment serialization: serialize children of node (template -> contents).
+export function serialize_fragment(doc: *dom.Doc, target: u32, out: *Out)
+	if target == 0 then
+		return
+	end
+	local n = dom.node(doc, target)
+	if (n as u64) == 0 then
+		return
+	end
+	local kind = dom.node_kind(n)
+	if kind == atoms.NODE_ELEMENT then
+		if _is_void(doc, target) then
+			return
+		end
+		if dom.node_ns(n) == atoms.NS_HTML and dom.node_name_atom(n) == atoms.ATOM_TEMPLATE then
+			local tc = dom.template_content(doc, target)
+			if tc ~= 0 then
+				_ser_children(doc, tc, out)
+			end
+			return
+		end
+		_ser_children(doc, target, out)
+	elseif kind == atoms.NODE_DOCUMENT or kind == atoms.NODE_DOCFRAG then
+		_ser_children(doc, target, out)
+	end
+end
+
+// ============================================================================
+// WPT / html5lib #document tree formatter
+// ============================================================================
+
+function _dump_ns_prefix(ns: u32): (*const u8, u64)
+	if ns == 1 then
+		return "svg " as *const u8, 4
+	elseif ns == 2 then
+		return "math " as *const u8, 5
+	elseif ns == 3 then
+		return "xlink " as *const u8, 6
+	elseif ns == 4 then
+		return "xml " as *const u8, 4
+	elseif ns == 5 then
+		return "xmlns " as *const u8, 6
+	end
+	return 0 as *const u8, 0
+end
+
+function _dump_attr_less(doc: *const dom.Doc, el_id: u32, ia: u32, ib: u32): bool
+	local a = dom.attr_at(doc, el_id, ia)
+	local b = dom.attr_at(doc, el_id, ib)
+	if (a as u64) == 0 or (b as u64) == 0 then
+		return false
+	end
+	local ap, al = _dump_ns_prefix(a.ns as u32)
+	local bp, bl = _dump_ns_prefix(b.ns as u32)
+	local an, anl = dom.atom_str(doc, a.name_atom as u32)
+	local bn, bnl = dom.atom_str(doc, b.name_atom as u32)
+	local ta = al + anl
+	local tb = bl + bnl
+	local n = ta
+	if tb < n then
+		n = tb
+	end
+	local i: u64 = 0
+	while i < n do
+		local ab: u8 = 0
+		local bb: u8 = 0
+		if i < al then
+			ab = ap[i]
+		else
+			ab = an[i - al]
+		end
+		if i < bl then
+			bb = bp[i]
+		else
+			bb = bn[i - bl]
+		end
+		if ab ~= bb then
+			return ab < bb
+		end
+		i += 1
+	end
+	return ta < tb
+end
+function _dump_line(out: *Out, depth: u32)
+	_out_write(out, "|" as *const u8, 1)
+	local pad: u32 = 1
+	if depth > 0 then
+		pad = depth * 2 - 1
+	end
+	_out_spaces(out, pad)
+end
+
+function _dump_inner_line(out: *Out, depth: u32)
+	_out_write(out, "|" as *const u8, 1)
+	_out_spaces(out, depth * 2 + 1)
+end
+
+function _dump_attrs(out: *Out, doc: *dom.Doc, el_id: u32, depth: u32)
+	local n = dom.node(doc, el_id)
+	local ac = dom.node_attr_count(n)
+	if ac == 0 then
+		return
+	end
+	local raw = dom.alloc_raw(doc, (ac as u64) * 4)
+	if (raw as u64) == 0 then
+		return
+	end
+	local idx = raw as *u32
+	local i: u32 = 0
+	while i < ac do
+		idx[i] = i
+		i += 1
+	end
+	i = 1
+	while i < ac do
+		local key = idx[i]
+		local j = i
+		while j > 0 and _dump_attr_less(doc, el_id, key, idx[j - 1]) do
+			idx[j] = idx[j - 1]
+			j -= 1
+		end
+		idx[j] = key
+		i += 1
+	end
+	i = 0
+	while i < ac do
+		local a = dom.attr_at(doc, el_id, idx[i])
+		if (a as u64) ~= 0 then
+			_dump_inner_line(out, depth)
+			local ap, al = _dump_ns_prefix(a.ns as u32)
+			_out_write(out, ap, al)
+			local an, anl = dom.atom_str(doc, a.name_atom as u32)
+			_out_write(out, an, anl)
+			_out_write(out, "=\"" as *const u8, 2)
+			if a.val_len > 0 then
+				local vp = dom.str_ptr(doc, a.val_off) as *const u8
+				_out_write(out, vp, a.val_len as u64)
+			end
+			_out_write(out, "\"\n" as *const u8, 2)
+		end
+		i += 1
+	end
+	dom.free_raw(doc, raw, (ac as u64) * 4)
+end
+
+function _dump_leaf(out: *Out, doc: *dom.Doc, node_id: u32, depth: u32)
+	local n = dom.node(doc, node_id)
+	local kind = dom.node_kind(n)
+	if kind == atoms.NODE_TEXT then
+		_dump_line(out, depth)
+		_out_write(out, "\"" as *const u8, 1)
+		if n.payload_b > 0 then
+			local ptr = dom.str_ptr(doc, n.payload_a) as *const u8
+			_out_write(out, ptr, n.payload_b as u64)
+		end
+		_out_write(out, "\"\n" as *const u8, 2)
+	elseif kind == atoms.NODE_COMMENT then
+		_dump_line(out, depth)
+		_out_write(out, "<!-- " as *const u8, 5)
+		if n.payload_b > 0 then
+			local ptr = dom.str_ptr(doc, n.payload_a) as *const u8
+			_out_write(out, ptr, n.payload_b as u64)
+		end
+		_out_write(out, " -->\n" as *const u8, 5)
+	elseif kind == atoms.NODE_PROCESSING_INSTRUCTION then
+		_dump_line(out, depth)
+		_out_write(out, "<?" as *const u8, 2)
+		local tp, tl = dom.atom_str(doc, dom.node_name_atom(n))
+		_out_write(out, tp, tl)
+		_out_write(out, " " as *const u8, 1)
+		if n.payload_b > 0 then
+			local ptr = dom.str_ptr(doc, n.payload_a) as *const u8
+			_out_write(out, ptr, n.payload_b as u64)
+		end
+		_out_write(out, "?>\n" as *const u8, 3)
+	elseif kind == atoms.NODE_DOCTYPE then
+		_dump_line(out, depth)
+		local nm, nml = dom.atom_str(doc, dom.node_name_atom(n))
+		if nml == 0 then
+			_out_write(out, "<!DOCTYPE >\n" as *const u8, 12)
+		else
+			_out_write(out, "<!DOCTYPE " as *const u8, 10)
+			_out_write(out, nm, nml)
+			local ex = dom.doctype_extra(doc, node_id)
+			local pl: u32 = 0
+			local sl: u32 = 0
+			local po: u32 = 0
+			local so: u32 = 0
+			if (ex as u64) ~= 0 then
+				po = ex[0]
+				pl = ex[1]
+				so = ex[2]
+				sl = ex[3]
+			end
+			if pl > 0 or sl > 0 then
+				_out_write(out, " \"" as *const u8, 2)
+				if pl > 0 then
+					local pp = dom.str_ptr(doc, po) as *const u8
+					_out_write(out, pp, pl as u64)
+				end
+				_out_write(out, "\" \"" as *const u8, 3)
+				if sl > 0 then
+					local sp = dom.str_ptr(doc, so) as *const u8
+					_out_write(out, sp, sl as u64)
+				end
+				_out_write(out, "\"" as *const u8, 1)
+			end
+			_out_write(out, ">\n" as *const u8, 2)
+		end
+	end
+end
+
+// Iteratively dump children of root in WPT #document format.
+export function dump_tree(doc: *dom.Doc, root_in: u32, out: *Out)
+	local root = root_in
+	if root == 0 then
+		root = doc.root_node
+	end
+	_out_write(out, "#document\n" as *const u8, 10)
+	local owners_raw: *u8 = 0 as *u8
+	local owner_cap: u64 = 0
+	local owner_len: u64 = 0
+	local cur = dom.first_child_of(doc, root)
+	local depth: u32 = 1
+	while cur ~= 0 do
+		local n = dom.node(doc, cur)
+		if (n as u64) == 0 then
+			break
+		end
+		local kind = dom.node_kind(n)
+		local descend_ok: bool = true
+		local descend_depth: u32 = depth + 1
+		local is_tmpl_content: bool = false
+		if kind == atoms.NODE_ELEMENT then
+			_dump_line(out, depth)
+			_out_write(out, "<" as *const u8, 1)
+			local ep, el = _dump_ns_prefix(dom.node_ns(n))
+			_out_write(out, ep, el)
+			local nm, nml = dom.atom_str(doc, dom.node_name_atom(n))
+			_out_write(out, nm, nml)
+			_out_write(out, ">\n" as *const u8, 2)
+			_dump_attrs(out, doc, cur, depth)
+			if n.aux ~= 0 then
+				_dump_inner_line(out, depth)
+				_out_write(out, "content\n" as *const u8, 8)
+				local fc = dom.first_child_of(doc, n.aux)
+				if fc ~= 0 then
+					// push owner {cur, depth}
+					if owner_len >= owner_cap then
+						local ncap: u64 = 8
+						if owner_cap > 0 then
+							ncap = owner_cap * 2
+						end
+						local np = dom.alloc_raw(doc, ncap * 8)
+						if (np as u64) == 0 then
+							cur = 0
+							break
+						end
+						if owner_len > 0 then
+							mem.copy(np, owners_raw, (owner_len * 8) as usize)
+						end
+						if owner_cap > 0 then
+							dom.free_raw(doc, owners_raw, owner_cap * 8)
+						end
+						owners_raw = np
+						owner_cap = ncap
+					end
+					local owners = owners_raw as *DumpOwner
+					owners[owner_len].node = cur
+					owners[owner_len].depth = depth
+					owner_len += 1
+					cur = fc
+					depth += 2
+					continue
+				end
+			else
+				local c = dom.first_child_of(doc, cur)
+				if c ~= 0 then
+					cur = c
+					depth += 1
+					continue
+				end
+			end
+		else
+			_dump_leaf(out, doc, cur, depth)
+		end
+		// advance / ascend
+		while true do
+			local sib = dom.next_sibling_of(doc, cur)
+			if sib ~= 0 then
+				cur = sib
+				break
+			end
+			local par = dom.parent_of(doc, cur)
+			if par == root or par == 0 then
+				cur = 0
+				break
+			end
+			local pn = dom.node(doc, par)
+			if (pn as u64) ~= 0 and dom.node_kind(pn) == atoms.NODE_DOCFRAG then
+				if owner_len > 0 then
+					owner_len -= 1
+					local owners2 = owners_raw as *DumpOwner
+					local oi = owners2[owner_len]
+					cur = oi.node
+					depth = oi.depth
+					continue
+				end
+				cur = 0
+				break
+			end
+			cur = par
+			if depth > 0 then
+				depth -= 1
+			end
+		end
+	end
+	if owner_cap > 0 then
+		dom.free_raw(doc, owners_raw, owner_cap * 8)
+	end
+end
+
+end

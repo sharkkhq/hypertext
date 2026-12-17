@@ -166,6 +166,7 @@ def main():
     arches = [('x64', 'build/tok_driver_x64', [])]
     if os.path.exists('build/tok_driver_a64'):
         arches.append(('a64', 'build/tok_driver_a64', ['qemu-aarch64']))
+    total_ok = total_n = 0
     for path in files:
         if path.endswith('xmlViolation.test'):
             continue
@@ -185,11 +186,16 @@ def main():
                     fails.append((desc, exp, g))
             name = os.path.basename(path)
             print(f'{aname} {name}: {passed}/{len(all_cases)} passed')
+            if aname == 'x64':
+                total_ok += passed; total_n += len(all_cases)
             for desc, exp, g in fails[:6]:
                 print('  FAIL', repr(desc))
                 print('    exp', exp[:8] if len(exp) > 8 else exp)
                 print('    got', g[:8] if len(g) > 8 else g)
         sys.stdout.flush()
+    print(f'TOTAL x64: {total_ok}/{total_n}')
+    if total_ok != total_n:
+        sys.exit(1)
 
 if __name__ == '__main__':
     main()

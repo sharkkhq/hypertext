@@ -9,6 +9,8 @@ import "hypertext/dom.asm" as dom
 import "hypertext/encoding.asm" as enc
 import "hypertext/tokenizer.asm" as tok
 import "hypertext/tree.asm" as tree
+import "hypertext/serialize.asm" as ser
+import "hypertext/api.asm" as api
 
 export ht_dom_init, function
 export ht_dom_reset, function
@@ -37,6 +39,10 @@ export ht_tree_end, function
 export ht_tree_run, function
 export ht_tree_fragment_init, function
 export ht_tree_root, function
+export ht_parse_utf8, function
+export ht_serialize_html, function
+export ht_serialize_fragment, function
+export ht_dump_tree, function
 
 alias ht_dom_init             = dom.init
 alias ht_dom_reset            = dom.reset
@@ -65,12 +71,17 @@ alias ht_tree_end             = tree.parser_end
 alias ht_tree_run             = tree.parser_run
 alias ht_tree_fragment_init   = tree.parser_fragment_init
 alias ht_tree_root            = tree.parser_root_element
+alias ht_parse_utf8           = api.parse_utf8
+alias ht_serialize_html       = api.serialize_html
+alias ht_serialize_fragment   = api.serialize_fragment
+alias ht_dump_tree            = api.dump_tree
 
 region rodata, alloc, align=16
 	emit tables.rodata
 	emit enc.rodata
 	emit tok.rodata
 	emit tree.rodata
+	emit ser.rodata
 end
 
 region text, alloc, exec, align=16
@@ -82,4 +93,6 @@ region text, alloc, exec, align=16
 	emit enc.text
 	emit tok.text
 	emit tree.text
+	emit ser.text
+	emit api.text
 end

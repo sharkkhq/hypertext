@@ -801,11 +801,11 @@ _buf_free:
     end
 
 // @hydro-local _buf_reserve b *ByteBuf tokenizer.hydro 208 1 1 0 8 7
-// @hydro-local _buf_reserve doc *dom.Doc tokenizer.hydro 208 1 4 0 8 7
-// @hydro-local _buf_reserve extra u64 tokenizer.hydro 208 0 0 0 8 3
+// @hydro-local _buf_reserve doc *dom.Doc tokenizer.hydro 208 1 3 0 8 7
+// @hydro-local _buf_reserve extra u64 tokenizer.hydro 208 1 0 0 8 7
 // @hydro-local _buf_reserve need u64 tokenizer.hydro 209 1 2 0 8 6
 // @hydro-local _buf_reserve new_cap u64 tokenizer.hydro 213 1 0 0 8 6
-// @hydro-local _buf_reserve np *u8 tokenizer.hydro 220 1 3 0 8 6
+// @hydro-local _buf_reserve np *u8 tokenizer.hydro 220 1 2 0 8 6
 // @loc tokenizer.hydro:208
 align 4
 _buf_reserve:
@@ -813,15 +813,14 @@ _buf_reserve:
         let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u64, e0: u64, e1: u64), align 16
+        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(e0: u64, e1: u64), align 16
             r_s1 := a0
-            r_s4 := a1
-            mem64[stack + frame.l2] = a2
+            r_s3 := a1
+            r_s0 := a2
         // @loc tokenizer.hydro:209
             t0 = mem64[r_s1 + 8]
-            t1 = mem64[stack + frame.l2]
-            t0 += t1
+            t0 += r_s0
             r_s2 := t0
         // @loc tokenizer.hydro:210
             t0 = mem64[r_s1 + 16]
@@ -850,14 +849,14 @@ _buf_reserve:
             goto .L4
             .L5:
         // @loc tokenizer.hydro:220
-            a0 := r_s4
+            a0 := r_s3
             a1 := r_s0
             invoke dom._doc_alloc
             t0 := r0
             .L6:
-            r_s3 := t0
+            r_s2 := t0
         // @loc tokenizer.hydro:221
-            t0 := r_s3
+            t0 := r_s2
             if t0 == 0 then
         // @loc tokenizer.hydro:222
             r0 = 0
@@ -867,7 +866,7 @@ _buf_reserve:
             t0 = mem64[r_s1 + 8]
             if t0 >u 0 then
         // @loc tokenizer.hydro:225
-            a0 := r_s3
+            a0 := r_s2
             t0 = mem64[r_s1]
             a1 := t0
             t0 = mem64[r_s1 + 8]
@@ -883,14 +882,14 @@ _buf_reserve:
             mem64[stack + frame.e0] = t0
             t0 = mem64[r_s1 + 16]
             mem64[stack + frame.e1] = t0
-            a0 := r_s4
+            a0 := r_s3
             a1 = mem64[stack + frame.e0]
             a2 = mem64[stack + frame.e1]
             invoke dom._doc_free
             .L7:
             end
         // @loc tokenizer.hydro:230
-            t0 := r_s3
+            t0 := r_s2
             mem64[r_s1] = t0
         // @loc tokenizer.hydro:231
             t0 := r_s0
@@ -1018,7 +1017,7 @@ _buf_append:
 // @hydro-local _buf_push_cp b *ByteBuf tokenizer.hydro 258 1 1 0 8 7
 // @hydro-local _buf_push_cp cp u32 tokenizer.hydro 258 1 2 0 4 7
 // @hydro-local _buf_push_cp tmp [4]u8 tokenizer.hydro 259 0 0 0 4 2
-// @hydro-local _buf_push_cp n u32 tokenizer.hydro 260 1 3 0 4 6
+// @hydro-local _buf_push_cp n u32 tokenizer.hydro 260 1 2 0 4 6
 // @loc tokenizer.hydro:258
 align 4
 _buf_push_cp:
@@ -1026,8 +1025,8 @@ _buf_push_cp:
         let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(l3: u64, e0: u64), align 16
+        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(l3: u64, e0: u64), align 16
             r_s0 := a0
             r_s1 := a1
             r_s2 := a2
@@ -1044,7 +1043,7 @@ _buf_push_cp:
             invoke enc.utf8_encode_cp
             t0 := r0
             t0:32 := t0:32
-            r_s3 := t0
+            r_s2 := t0
         // @loc tokenizer.hydro:261
             a0 := r_s1
             t0 = mem64[r_s0]
@@ -1055,7 +1054,7 @@ _buf_push_cp:
             t1 = mem64[stack + frame.e0]
             t0 += t1
             a2 := t0
-            t0 := r_s3
+            t0 := r_s2
             a3 := t0
             invoke _buf_append
         .L12:
@@ -1606,7 +1605,6 @@ _peek_exact:
             t0 = mem64[r_s2 + 32]
             t0 += r_s0
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.e0]
             mem64[stack + frame.e1] = t0
             t0 := r_s2
             t0 += 8
@@ -1696,7 +1694,6 @@ _peek_ci:
             t0 = mem64[r_s2 + 32]
             t0 += r_s0
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.e0]
             mem64[stack + frame.e1] = t0
             t0 := r_s2
             t0 += 8
@@ -1739,7 +1736,6 @@ _peek_ci:
             t0 := r_s1
             t0 = zext8(t0)
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.e0]
             if t0 <u 65 then
                 goto .L50
             end
@@ -1758,7 +1754,6 @@ _peek_ci:
             mem64[stack + frame.e0] = t0
             t0 = mem8[r_s3 + r_s0]
             mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.e1]
             if t0 <u 65 then
                 goto .L52
             end
@@ -2236,11 +2231,11 @@ _emit_eof:
     end
 
 // @hydro-local _emit_doctype tok *Tok tokenizer.hydro 425 1 0 0 8 7
-// @hydro-local _emit_doctype out *Token tokenizer.hydro 425 1 4 0 8 7
+// @hydro-local _emit_doctype out *Token tokenizer.hydro 425 1 2 0 8 7
 // @hydro-local _emit_doctype cur Token tokenizer.hydro 426 0 0 0 88 2
 // @hydro-local _emit_doctype off u32 tokenizer.hydro 431 1 1 0 4 6
-// @hydro-local _emit_doctype off2 u32 tokenizer.hydro 441 1 2 0 4 6
-// @hydro-local _emit_doctype off3 u32 tokenizer.hydro 451 1 3 0 4 6
+// @hydro-local _emit_doctype off2 u32 tokenizer.hydro 441 1 1 0 4 6
+// @hydro-local _emit_doctype off3 u32 tokenizer.hydro 451 1 1 0 4 6
 // @loc tokenizer.hydro:425
 align 4
 _emit_doctype:
@@ -2248,10 +2243,10 @@ _emit_doctype:
         let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u8[88], e0: u64), align 16
+        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(l2: u8[88], e0: u64), align 16
             r_s0 := a0
-            r_s4 := a1
+            r_s2 := a1
         // @loc tokenizer.hydro:426
         // @loc tokenizer.hydro:427
             addr_stack @t0, frame.l2
@@ -2357,10 +2352,10 @@ _emit_doctype:
             invoke dom.str_alloc
             t0 := r0
             t0:32 := t0:32
-            r_s2 := t0
+            r_s1 := t0
         // @loc tokenizer.hydro:442
             movi @t0, 4294967295
-            if r_s2 == t0 then
+            if r_s1 == t0 then
         // @loc tokenizer.hydro:443
             t0 = 1
             mem8[r_s0 + 46] = t0
@@ -2372,7 +2367,7 @@ _emit_doctype:
             addr_stack @t0, frame.l2
             t0 += 52
             t1 := t0
-            t0 := r_s2
+            t0 := r_s1
             mem32[t1] = t0
         // @loc tokenizer.hydro:447
             addr_stack @t0, frame.l2
@@ -2417,10 +2412,10 @@ _emit_doctype:
             invoke dom.str_alloc
             t0 := r0
             t0:32 := t0:32
-            r_s3 := t0
+            r_s1 := t0
         // @loc tokenizer.hydro:452
             movi @t0, 4294967295
-            if r_s3 == t0 then
+            if r_s1 == t0 then
         // @loc tokenizer.hydro:453
             t0 = 1
             mem8[r_s0 + 46] = t0
@@ -2432,7 +2427,7 @@ _emit_doctype:
             addr_stack @t0, frame.l2
             t0 += 60
             t1 := t0
-            t0 := r_s3
+            t0 := r_s1
             mem32[t1] = t0
         // @loc tokenizer.hydro:457
             addr_stack @t0, frame.l2
@@ -2453,7 +2448,7 @@ _emit_doctype:
             mem32[t1] = t0
         // @loc tokenizer.hydro:460
             a0 := r_s0
-            a1 := r_s4
+            a1 := r_s2
             addr_stack @t0, frame.l2
             a2 := t0
             invoke _deliver
@@ -2632,8 +2627,8 @@ _reset_pi:
 // @hydro-local _attrs_reserve tok *Tok tokenizer.hydro 502 1 1 0 8 7
 // @hydro-local _attrs_reserve needed u32 tokenizer.hydro 502 1 2 0 4 7
 // @hydro-local _attrs_reserve new_cap u32 tokenizer.hydro 506 1 0 0 4 6
-// @hydro-local _attrs_reserve bytes u64 tokenizer.hydro 513 1 4 0 8 6
-// @hydro-local _attrs_reserve np *u8 tokenizer.hydro 514 1 3 0 8 6
+// @hydro-local _attrs_reserve bytes u64 tokenizer.hydro 513 1 2 0 8 6
+// @hydro-local _attrs_reserve np *u8 tokenizer.hydro 514 1 2 0 8 6
 // @loc tokenizer.hydro:502
 align 4
 _attrs_reserve:
@@ -2641,8 +2636,8 @@ _attrs_reserve:
         let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, e2: u64), align 16
+        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(e0: u64, e1: u64, e2: u64), align 16
             r_s1 := a0
             r_s2 := a1
             r_s2:32 := r_s2:32
@@ -2677,18 +2672,18 @@ _attrs_reserve:
         // @loc tokenizer.hydro:513
             t0 := r_s0
             t0 <<= 4
-            r_s4 := t0
+            r_s2 := t0
         // @loc tokenizer.hydro:514
             t0 = mem64[r_s1]
             mem64[stack + frame.e0] = t0
-            a0 = mem64[stack + frame.e0]
-            a1 := r_s4
+            a0 := t0
+            a1 := r_s2
             invoke dom._doc_alloc
             t0 := r0
             .L81:
-            r_s3 := t0
+            r_s2 := t0
         // @loc tokenizer.hydro:515
-            t0 := r_s3
+            t0 := r_s2
             if t0 == 0 then
         // @loc tokenizer.hydro:516
             r0 = 0
@@ -2698,7 +2693,7 @@ _attrs_reserve:
             t0 = mem32[r_s1 + 344]
             if t0 >u 0 then
         // @loc tokenizer.hydro:519
-            a0 := r_s3
+            a0 := r_s2
             t0 = mem64[r_s1 + 336]
             a1 := t0
             t0 = mem32[r_s1 + 344]
@@ -2725,7 +2720,7 @@ _attrs_reserve:
             .L82:
             end
         // @loc tokenizer.hydro:524
-            t0 := r_s3
+            t0 := r_s2
             mem64[r_s1 + 336] = t0
         // @loc tokenizer.hydro:525
             t0 := r_s0
@@ -3277,10 +3272,10 @@ _emit_comment:
     end
 
 // @hydro-local _emit_pi tok *Tok tokenizer.hydro 637 1 0 0 8 7
-// @hydro-local _emit_pi out *Token tokenizer.hydro 637 1 3 0 8 7
+// @hydro-local _emit_pi out *Token tokenizer.hydro 637 1 2 0 8 7
 // @hydro-local _emit_pi cur Token tokenizer.hydro 638 0 0 0 88 2
 // @hydro-local _emit_pi off u32 tokenizer.hydro 642 1 1 0 4 6
-// @hydro-local _emit_pi off2 u32 tokenizer.hydro 651 1 2 0 4 6
+// @hydro-local _emit_pi off2 u32 tokenizer.hydro 651 1 1 0 4 6
 // @loc tokenizer.hydro:637
 align 4
 _emit_pi:
@@ -3288,10 +3283,10 @@ _emit_pi:
         let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(l2: u8[88], e0: u64), align 16
+        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(l2: u8[88], e0: u64), align 16
             r_s0 := a0
-            r_s3 := a1
+            r_s2 := a1
         // @loc tokenizer.hydro:638
         // @loc tokenizer.hydro:639
             addr_stack @t0, frame.l2
@@ -3373,10 +3368,10 @@ _emit_pi:
             invoke dom.str_alloc
             t0 := r0
             t0:32 := t0:32
-            r_s2 := t0
+            r_s1 := t0
         // @loc tokenizer.hydro:652
             movi @t0, 4294967295
-            if r_s2 == t0 then
+            if r_s1 == t0 then
         // @loc tokenizer.hydro:653
             t0 = 1
             mem8[r_s0 + 46] = t0
@@ -3388,7 +3383,7 @@ _emit_pi:
             addr_stack @t0, frame.l2
             t0 += 76
             t1 := t0
-            t0 := r_s2
+            t0 := r_s1
             mem32[t1] = t0
         // @loc tokenizer.hydro:657
             addr_stack @t0, frame.l2
@@ -3403,7 +3398,7 @@ _emit_pi:
             end
         // @loc tokenizer.hydro:659
             a0 := r_s0
-            a1 := r_s3
+            a1 := r_s2
             addr_stack @t0, frame.l2
             a2 := t0
             invoke _deliver
@@ -3739,33 +3734,33 @@ _cr_cp:
 // @hydro-local _decode_char_ref return_state u32 tokenizer.hydro 733 0 0 0 4 3
 // @hydro-local _decode_char_ref base u64 tokenizer.hydro 735 0 0 8 8 2
 // @hydro-local _decode_char_ref b1 i32 tokenizer.hydro 736 0 0 16 4 2
-// @hydro-local _decode_char_ref b2 i32 tokenizer.hydro 749 0 0 24 4 2
-// @hydro-local _decode_char_ref is_hex bool tokenizer.hydro 761 0 0 32 1 2
+// @hydro-local _decode_char_ref b2 i32 tokenizer.hydro 749 1 1 0 4 6
+// @hydro-local _decode_char_ref is_hex bool tokenizer.hydro 761 0 0 24 1 2
 // @hydro-local _decode_char_ref p u64 tokenizer.hydro 762 1 3 0 8 6
-// @hydro-local _decode_char_ref h1 i32 tokenizer.hydro 766 0 0 40 4 2
+// @hydro-local _decode_char_ref h1 i32 tokenizer.hydro 766 1 2 0 4 6
 // @hydro-local _decode_char_ref code u64 tokenizer.hydro 790 1 2 0 8 6
 // @hydro-local _decode_char_ref b i32 tokenizer.hydro 792 1 1 0 4 6
-// @hydro-local _decode_char_ref dv u64 tokenizer.hydro 804 0 0 48 8 2
-// @hydro-local _decode_char_ref after i32 tokenizer.hydro 832 0 0 56 4 2
-// @hydro-local _decode_char_ref cp u32 tokenizer.hydro 840 0 0 64 4 2
-// @hydro-local _decode_char_ref c32 u32 tokenizer.hydro 842 0 0 72 4 2
-// @hydro-local _decode_char_ref idx u64 tokenizer.hydro 863 0 0 80 8 2
-// @hydro-local _decode_char_ref st u32 tokenizer.hydro 864 0 0 88 4 2
-// @hydro-local _decode_char_ref consumed u64 tokenizer.hydro 865 0 0 96 8 2
-// @hydro-local _decode_char_ref best_len u64 tokenizer.hydro 866 0 0 104 8 2
-// @hydro-local _decode_char_ref best_payload u32 tokenizer.hydro 867 0 0 112 4 2
-// @hydro-local _decode_char_ref best_semi bool tokenizer.hydro 868 0 0 120 1 2
-// @hydro-local _decode_char_ref stopped_eof bool tokenizer.hydro 869 0 0 128 1 2
-// @hydro-local _decode_char_ref b i32 tokenizer.hydro 871 0 0 136 4 2
-// @hydro-local _decode_char_ref nst u32 tokenizer.hydro 879 0 0 144 4 2
-// @hydro-local _decode_char_ref info u32 tokenizer.hydro 879 0 0 152 4 2
-// @hydro-local _decode_char_ref reject bool tokenizer.hydro 894 0 0 160 1 2
-// @hydro-local _decode_char_ref nb i32 tokenizer.hydro 896 0 0 168 4 2
-// @hydro-local _decode_char_ref s u64 tokenizer.hydro 908 0 0 176 8 2
-// @hydro-local _decode_char_ref pp const*u8 tokenizer.hydro 917 0 0 184 8 2
-// @hydro-local _decode_char_ref pl u64 tokenizer.hydro 917 0 0 192 8 2
-// @hydro-local _decode_char_ref ap u64 tokenizer.hydro 925 0 0 200 8 2
-// @hydro-local _decode_char_ref b i32 tokenizer.hydro 928 0 0 208 4 2
+// @hydro-local _decode_char_ref dv u64 tokenizer.hydro 804 0 0 32 8 2
+// @hydro-local _decode_char_ref after i32 tokenizer.hydro 832 1 1 0 4 6
+// @hydro-local _decode_char_ref cp u32 tokenizer.hydro 840 1 1 0 4 6
+// @hydro-local _decode_char_ref c32 u32 tokenizer.hydro 842 1 2 0 4 6
+// @hydro-local _decode_char_ref idx u64 tokenizer.hydro 863 1 2 0 8 6
+// @hydro-local _decode_char_ref st u32 tokenizer.hydro 864 0 0 40 4 2
+// @hydro-local _decode_char_ref consumed u64 tokenizer.hydro 865 1 3 0 8 6
+// @hydro-local _decode_char_ref best_len u64 tokenizer.hydro 866 0 0 48 8 2
+// @hydro-local _decode_char_ref best_payload u32 tokenizer.hydro 867 0 0 56 4 2
+// @hydro-local _decode_char_ref best_semi bool tokenizer.hydro 868 0 0 64 1 2
+// @hydro-local _decode_char_ref stopped_eof bool tokenizer.hydro 869 0 0 72 1 2
+// @hydro-local _decode_char_ref b i32 tokenizer.hydro 871 1 1 0 4 6
+// @hydro-local _decode_char_ref nst u32 tokenizer.hydro 879 0 0 80 4 2
+// @hydro-local _decode_char_ref info u32 tokenizer.hydro 879 1 1 0 4 6
+// @hydro-local _decode_char_ref reject bool tokenizer.hydro 894 1 2 0 1 6
+// @hydro-local _decode_char_ref nb i32 tokenizer.hydro 896 1 1 0 4 6
+// @hydro-local _decode_char_ref s u64 tokenizer.hydro 908 1 1 0 8 6
+// @hydro-local _decode_char_ref pp const*u8 tokenizer.hydro 917 1 1 0 8 6
+// @hydro-local _decode_char_ref pl u64 tokenizer.hydro 917 1 2 0 8 6
+// @hydro-local _decode_char_ref ap u64 tokenizer.hydro 925 1 2 0 8 6
+// @hydro-local _decode_char_ref b i32 tokenizer.hydro 928 1 1 0 4 6
 // @loc tokenizer.hydro:733
 align 4
 _decode_char_ref:
@@ -3774,7 +3769,7 @@ _decode_char_ref:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u64, l3: u64, l4: u64, l5: u64, l6: u64, l8: u64, l11: u64, l12: u64, l13: u64, l14: u64, l15: u64, l16: u64, l17: u64, l18: u64, l19: u64, l20: u64, l21: u64, l22: u64, l23: u64, l24: u64, l25: u64, l26: u64, l27: u64, l28: u64, l29: u64, l30: u64, l31: u64, e0: u64, e1: u64), align 16
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u64, l3: u64, l4: u64, l6: u64, l11: u64, l16: u64, l18: u64, l19: u64, l20: u64, l21: u64, l23: u64, e0: u64, e1: u64), align 16
             r_s0 := a0
             r_s4 := a1
             t0 := a2
@@ -3784,10 +3779,8 @@ _decode_char_ref:
             t0 = mem64[r_s0 + 32]
             mem64[stack + frame.l3] = t0
         // @loc tokenizer.hydro:736
-            t0 = mem64[stack + frame.l3]
             t0 += 1
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.e0]
             mem64[stack + frame.e1] = t0
             t0 := r_s0
             t0 += 8
@@ -3815,7 +3808,6 @@ _decode_char_ref:
             .L107:
             mem64[stack + frame.l4] = t0
         // @loc tokenizer.hydro:737
-            t0 = mem64[stack + frame.l4]
             if t0 == 257 then
         // @loc tokenizer.hydro:738
             r0 = 0
@@ -3847,7 +3839,6 @@ _decode_char_ref:
             t0 = mem64[stack + frame.l3]
             t0 += 2
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.e0]
             mem64[stack + frame.e1] = t0
             t0 := r_s0
             t0 += 8
@@ -3873,17 +3864,15 @@ _decode_char_ref:
             end
             t0 = 257
             .L108:
-            mem64[stack + frame.l5] = t0
+            r_s1 := t0
         // @loc tokenizer.hydro:750
-            t0 = mem64[stack + frame.l5]
-            if t0 == 257 then
+            if r_s1 == 257 then
         // @loc tokenizer.hydro:751
             r0 = 0
             goto .L106
             end
         // @loc tokenizer.hydro:753
-            t0 = mem64[stack + frame.l5]
-            if t0 == 256 then
+            if r_s1 == 256 then
         // @loc tokenizer.hydro:755
             a0 := r_s0
             a1 := r_s4
@@ -3913,12 +3902,10 @@ _decode_char_ref:
             t0 += 2
             r_s3 := t0
         // @loc tokenizer.hydro:763
-            t0 = mem64[stack + frame.l5]
-            if t0 == 120 then
+            if r_s1 == 120 then
                 goto .L110
             end
-            t0 = mem64[stack + frame.l5]
-            if t0 ~= 88 then
+            if r_s1 ~= 88 then
                 goto .L109
             end
             .L110:
@@ -3948,43 +3935,35 @@ _decode_char_ref:
             end
             t0 = 257
             .L111:
-            mem64[stack + frame.l8] = t0
+            r_s2 := t0
         // @loc tokenizer.hydro:767
-            t0 = mem64[stack + frame.l8]
-            if t0 == 257 then
+            if r_s2 == 257 then
         // @loc tokenizer.hydro:768
             r0 = 0
             goto .L106
             end
         // @loc tokenizer.hydro:770
-            t0 = mem64[stack + frame.l8]
-            if t0 == 256 then
+            if r_s2 == 256 then
                 goto .L113
             end
-            t0 = mem64[stack + frame.l8]
-            if t0 <s 48 then
+            if r_s2 <s 48 then
                 goto .L114
             end
-            t0 = mem64[stack + frame.l8]
-            if t0 <=s 57 then
+            if r_s2 <=s 57 then
                 goto .L112
             end
             .L114:
-            t0 = mem64[stack + frame.l8]
-            if t0 <s 65 then
+            if r_s2 <s 65 then
                 goto .L115
             end
-            t0 = mem64[stack + frame.l8]
-            if t0 <=s 70 then
+            if r_s2 <=s 70 then
                 goto .L112
             end
             .L115:
-            t0 = mem64[stack + frame.l8]
-            if t0 <s 97 then
+            if r_s2 <s 97 then
                 goto .L116
             end
-            t0 = mem64[stack + frame.l8]
-            if t0 <=s 102 then
+            if r_s2 <=s 102 then
                 goto .L112
             end
             .L116:
@@ -4002,7 +3981,7 @@ _decode_char_ref:
         // @loc tokenizer.hydro:774
             a0 := r_s0
             a1 := r_s4
-            t0 = mem64[stack + frame.l5]
+            t0 := r_s1
             t0 = zext8(t0)
             a2 := t0
             invoke _cr_byte
@@ -4020,12 +3999,10 @@ _decode_char_ref:
             goto .L117
             .L109:
         // @loc tokenizer.hydro:780
-            t0 = mem64[stack + frame.l5]
-            if t0 <s 48 then
+            if r_s1 <s 48 then
                 goto .L119
             end
-            t0 = mem64[stack + frame.l5]
-            if t0 <=s 57 then
+            if r_s1 <=s 57 then
                 goto .L118
             end
             .L119:
@@ -4228,23 +4205,20 @@ _decode_char_ref:
             end
             t0 = 257
             .L133:
-            mem64[stack + frame.l12] = t0
+            r_s1 := t0
         // @loc tokenizer.hydro:833
-            t0 = mem64[stack + frame.l12]
-            if t0 == 257 then
+            if r_s1 == 257 then
         // @loc tokenizer.hydro:834
             r0 = 0
             goto .L106
             end
         // @loc tokenizer.hydro:836
-            t0 = mem64[stack + frame.l12]
-            if t0 == 59 then
+            if r_s1 == 59 then
         // @loc tokenizer.hydro:837
             r_s3 += 1
             end
         // @loc tokenizer.hydro:840
-            t0 = 65533
-            mem64[stack + frame.l13] = t0
+            r_s1 = 65533
         // @loc tokenizer.hydro:841
             if r_s2 == 0 then
                 goto .L134
@@ -4256,39 +4230,34 @@ _decode_char_ref:
         // @loc tokenizer.hydro:842
             t0 := r_s2
             t0:32 := t0:32
-            mem64[stack + frame.l14] = t0
+            r_s2 := t0
         // @loc tokenizer.hydro:843
-            t0 = mem64[stack + frame.l14]
-            t1 = 55296
-            if t0 <u t1 then
+            t0 = 55296
+            if r_s2 <u t0 then
                 goto .L136
             end
-            t0 = mem64[stack + frame.l14]
-            t1 = 57343
-            if t0 <=u t1 then
+            t0 = 57343
+            if r_s2 <=u t0 then
                 goto .L135
             end
             .L136:
         // @loc tokenizer.hydro:844
-            t0 = mem64[stack + frame.l14]
-            mem64[stack + frame.l13] = t0
+            r_s1 := r_s2
             .L135:
             .L134:
         // @loc tokenizer.hydro:847
-            t0 = mem64[stack + frame.l13]
-            if t0 <u 128 then
+            if r_s1 <u 128 then
                 goto .L137
             end
-            t0 = mem64[stack + frame.l13]
-            if t0 >u 159 then
+            if r_s1 >u 159 then
                 goto .L137
             end
         // @loc tokenizer.hydro:848
-            a0 = mem64[stack + frame.l13]
+            a0 := r_s1
             invoke tables.win1252_c1_cp
             t0 := r0
             t0:32 := t0:32
-            mem64[stack + frame.l13] = t0
+            r_s1 := t0
             .L137:
         // @loc tokenizer.hydro:850
             t0 := r_s3
@@ -4299,7 +4268,7 @@ _decode_char_ref:
         // @loc tokenizer.hydro:852
             a0 := r_s0
             a1 := r_s4
-            a2 = mem64[stack + frame.l13]
+            a2 := r_s1
             invoke _cr_cp
         // @loc tokenizer.hydro:853
             r0 = 1
@@ -4360,13 +4329,12 @@ _decode_char_ref:
         // @loc tokenizer.hydro:863
             t0 = mem64[stack + frame.l3]
             t0 += 1
-            mem64[stack + frame.l15] = t0
+            r_s2 := t0
         // @loc tokenizer.hydro:864
             t0 = 0
             mem64[stack + frame.l16] = t0
         // @loc tokenizer.hydro:865
-            t0 = 0
-            mem64[stack + frame.l17] = t0
+            r_s3 = 0
         // @loc tokenizer.hydro:866
             t0 = 0
             mem64[stack + frame.l18] = t0
@@ -4382,22 +4350,14 @@ _decode_char_ref:
         // @loc tokenizer.hydro:870
             .L142:
         // @loc tokenizer.hydro:871
-            t0 = mem64[stack + frame.l15]
-            mem64[stack + frame.e0] = t0
             t0 := r_s0
             t0 += 8
             t0 = mem64[t0 + 8]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 <u t1 then
+            if r_s2 <u t0 then
             t0 := r_s0
             t0 += 8
             t0 = mem64[t0]
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l15]
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem8[t0]
+            t0 = mem8[t0 + r_s2]
             t0 = sext32(t0)
             goto .L144
             end
@@ -4408,17 +4368,15 @@ _decode_char_ref:
             end
             t0 = 257
             .L144:
-            mem64[stack + frame.l22] = t0
+            r_s1 := t0
         // @loc tokenizer.hydro:872
-            t0 = mem64[stack + frame.l22]
-            if t0 == 257 then
+            if r_s1 == 257 then
         // @loc tokenizer.hydro:873
             r0 = 0
             goto .L106
             end
         // @loc tokenizer.hydro:875
-            t0 = mem64[stack + frame.l22]
-            if t0 == 256 then
+            if r_s1 == 256 then
         // @loc tokenizer.hydro:876
             t0 = 1
             mem64[stack + frame.l21] = t0
@@ -4427,7 +4385,7 @@ _decode_char_ref:
             end
         // @loc tokenizer.hydro:879
             a0 = mem64[stack + frame.l16]
-            t0 = mem64[stack + frame.l22]
+            t0 := r_s1
             t0 = zext8(t0)
             a1 := t0
             invoke tables.entity_step
@@ -4436,7 +4394,7 @@ _decode_char_ref:
             mem64[stack + frame.l23] = t0
             t0 := r1
             t0:32 := t0:32
-            mem64[stack + frame.l24] = t0
+            r_s1 := t0
         // @loc tokenizer.hydro:880
             t0 = mem64[stack + frame.l23]
             if t0 == 0 then
@@ -4447,28 +4405,24 @@ _decode_char_ref:
             t0 = mem64[stack + frame.l23]
             mem64[stack + frame.l16] = t0
         // @loc tokenizer.hydro:884
-            t0 = mem64[stack + frame.l17]
-            t0 += 1
-            mem64[stack + frame.l17] = t0
+            r_s3 += 1
         // @loc tokenizer.hydro:885
-            t0 = mem64[stack + frame.l15]
-            t0 += 1
-            mem64[stack + frame.l15] = t0
+            r_s2 += 1
         // @loc tokenizer.hydro:886
-            t0 = mem64[stack + frame.l24]
+            t0 := r_s1
             movi @t1, 2147483648
             t0 &= t1
             if t0 ~= 0 then
         // @loc tokenizer.hydro:887
-            t0 = mem64[stack + frame.l24]
+            t0 := r_s1
             t0 &= 65535
             t0:32 := t0:32
             mem64[stack + frame.l19] = t0
         // @loc tokenizer.hydro:888
-            t0 = mem64[stack + frame.l17]
+            t0 := r_s3
             mem64[stack + frame.l18] = t0
         // @loc tokenizer.hydro:889
-            t0 = mem64[stack + frame.l24]
+            t0 := r_s1
             movi @t1, 1073741824
             t0 &= t1
             t1 = 0
@@ -4489,8 +4443,7 @@ _decode_char_ref:
             t1 = 65535
             if t0 ~= t1 then
         // @loc tokenizer.hydro:894
-            t0 = 0
-            mem64[stack + frame.l25] = t0
+            r_s2 = 0
         // @loc tokenizer.hydro:895
             if r_s4 == 0 then
                 goto .L145
@@ -4505,7 +4458,6 @@ _decode_char_ref:
             t1 = mem64[stack + frame.l18]
             t0 += t1
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.e0]
             mem64[stack + frame.e1] = t0
             t0 := r_s0
             t0 += 8
@@ -4531,29 +4483,26 @@ _decode_char_ref:
             end
             t0 = 257
             .L146:
-            mem64[stack + frame.l26] = t0
+            r_s1 := t0
         // @loc tokenizer.hydro:897
-            t0 = mem64[stack + frame.l26]
-            if t0 == 257 then
+            if r_s1 == 257 then
         // @loc tokenizer.hydro:898
             r0 = 0
             goto .L106
             end
         // @loc tokenizer.hydro:900
-            t0 = mem64[stack + frame.l26]
-            if t0 ~= 256 then
+            if r_s1 ~= 256 then
         // @loc tokenizer.hydro:901
-            t0 = mem64[stack + frame.l26]
-            if t0 == 61 then
+            if r_s1 == 61 then
                 goto .L148
             end
-            a0 = mem64[stack + frame.l26]
+            a0 := r_s1
             invoke _is_alpha
             t0 := r0
             if t0 ~= 0 then
                 goto .L150
             end
-            t0 = mem64[stack + frame.l26]
+            t0 := r_s1
             t1 = 48
             if_arch aarch64
                 cmp @t0, @t1
@@ -4566,7 +4515,7 @@ _decode_char_ref:
             if t0 == 0 then
                 goto .L151
             end
-            t0 = mem64[stack + frame.l26]
+            t0 := r_s1
             t1 = 57
             if_arch aarch64
                 cmp @t0, @t1
@@ -4584,27 +4533,20 @@ _decode_char_ref:
             end
             .L148:
         // @loc tokenizer.hydro:902
-            t0 = 1
-            mem64[stack + frame.l25] = t0
+            r_s2 = 1
             .L147:
             end
             .L145:
         // @loc tokenizer.hydro:906
-            t0 = mem64[stack + frame.l25]
-            if t0 ~= 0 then
+            if r_s2 ~= 0 then
         // @loc tokenizer.hydro:908
-            t0 = mem64[stack + frame.l3]
-            mem64[stack + frame.l27] = t0
+            r_s1 = mem64[stack + frame.l3]
         // @loc tokenizer.hydro:909
             .L152:
-            t0 = mem64[stack + frame.l27]
-            mem64[stack + frame.e0] = t0
             t0 = mem64[stack + frame.l3]
             t1 = mem64[stack + frame.l18]
             t0 += t1
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 >u t1 then
+            if r_s1 >u t0 then
                 goto .L153
             end
         // @loc tokenizer.hydro:910
@@ -4613,17 +4555,11 @@ _decode_char_ref:
             t0 := r_s0
             t0 += 8
             t0 = mem64[t0]
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l27]
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem8[t0]
+            t0 = mem8[t0 + r_s1]
             a2 := t0
             invoke _cr_byte
         // @loc tokenizer.hydro:911
-            t0 = mem64[stack + frame.l27]
-            t0 += 1
-            mem64[stack + frame.l27] = t0
+            r_s1 += 1
             goto .L152
             .L153:
         // @loc tokenizer.hydro:913
@@ -4642,13 +4578,13 @@ _decode_char_ref:
         // @loc tokenizer.hydro:917
             a0 = mem64[stack + frame.l19]
             invoke tables.entity_payload
-            mem64[stack + frame.l28] = r0
-            mem64[stack + frame.l29] = r1
+            r_s1 := r0
+            r_s2 := r1
         // @loc tokenizer.hydro:918
             a0 := r_s0
             a1 := r_s4
-            a2 = mem64[stack + frame.l28]
-            a3 = mem64[stack + frame.l29]
+            a2 := r_s1
+            a3 := r_s2
             invoke _cr_raw
         // @loc tokenizer.hydro:919
             t0 = mem64[stack + frame.l3]
@@ -4671,26 +4607,18 @@ _decode_char_ref:
         // @loc tokenizer.hydro:925
             t0 = mem64[stack + frame.l3]
             t0 += 1
-            mem64[stack + frame.l30] = t0
+            r_s2 := t0
         // @loc tokenizer.hydro:927
             .L154:
         // @loc tokenizer.hydro:928
-            t0 = mem64[stack + frame.l30]
-            mem64[stack + frame.e0] = t0
             t0 := r_s0
             t0 += 8
             t0 = mem64[t0 + 8]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 <u t1 then
+            if r_s2 <u t0 then
             t0 := r_s0
             t0 += 8
             t0 = mem64[t0]
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l30]
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem8[t0]
+            t0 = mem8[t0 + r_s2]
             t0 = sext32(t0)
             goto .L156
             end
@@ -4701,28 +4629,26 @@ _decode_char_ref:
             end
             t0 = 257
             .L156:
-            mem64[stack + frame.l31] = t0
+            r_s1 := t0
         // @loc tokenizer.hydro:929
-            t0 = mem64[stack + frame.l31]
-            if t0 == 257 then
+            if r_s1 == 257 then
         // @loc tokenizer.hydro:930
             r0 = 0
             goto .L106
             end
         // @loc tokenizer.hydro:932
-            t0 = mem64[stack + frame.l31]
-            if t0 == 256 then
+            if r_s1 == 256 then
         // @loc tokenizer.hydro:933
             goto .L155
             end
         // @loc tokenizer.hydro:935
-            a0 = mem64[stack + frame.l31]
+            a0 := r_s1
             invoke _is_alpha
             t0 := r0
             if t0 ~= 0 then
                 goto .L158
             end
-            t0 = mem64[stack + frame.l31]
+            t0 := r_s1
             t1 = 48
             if_arch aarch64
                 cmp @t0, @t1
@@ -4735,7 +4661,7 @@ _decode_char_ref:
             if t0 == 0 then
                 goto .L159
             end
-            t0 = mem64[stack + frame.l31]
+            t0 := r_s1
             t1 = 57
             if_arch aarch64
                 cmp @t0, @t1
@@ -4752,14 +4678,12 @@ _decode_char_ref:
         // @loc tokenizer.hydro:936
             a0 := r_s0
             a1 := r_s4
-            t0 = mem64[stack + frame.l31]
+            t0 := r_s1
             t0 = zext8(t0)
             a2 := t0
             invoke _cr_byte
         // @loc tokenizer.hydro:937
-            t0 = mem64[stack + frame.l30]
-            t0 += 1
-            mem64[stack + frame.l30] = t0
+            r_s2 += 1
             else
         // @loc tokenizer.hydro:940
             goto .L155
@@ -4767,7 +4691,7 @@ _decode_char_ref:
             goto .L154
             .L155:
         // @loc tokenizer.hydro:943
-            t0 = mem64[stack + frame.l30]
+            t0 := r_s2
             mem64[r_s0 + 32] = t0
         // @loc tokenizer.hydro:944
             t0 = mem64[stack + frame.l2]
@@ -4834,7 +4758,6 @@ tok_destroy:
             t0 := r_s0
             t0 += 8
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.e0]
             t0 = mem64[t0 + 16]
             if t0 >u 0 then
             a0 := r_s1
@@ -4866,7 +4789,6 @@ tok_destroy:
             t0 := r_s0
             t0 += 72
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.e0]
             t0 = mem64[t0 + 16]
             if t0 >u 0 then
             a0 := r_s1
@@ -4898,7 +4820,6 @@ tok_destroy:
             t0 := r_s0
             t0 += 96
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.e0]
             t0 = mem64[t0 + 16]
             if t0 >u 0 then
             a0 := r_s1
@@ -4930,7 +4851,6 @@ tok_destroy:
             t0 := r_s0
             t0 += 120
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.e0]
             t0 = mem64[t0 + 16]
             if t0 >u 0 then
             a0 := r_s1
@@ -4962,7 +4882,6 @@ tok_destroy:
             t0 := r_s0
             t0 += 144
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.e0]
             t0 = mem64[t0 + 16]
             if t0 >u 0 then
             a0 := r_s1
@@ -4994,7 +4913,6 @@ tok_destroy:
             t0 := r_s0
             t0 += 168
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.e0]
             t0 = mem64[t0 + 16]
             if t0 >u 0 then
             a0 := r_s1
@@ -5026,7 +4944,6 @@ tok_destroy:
             t0 := r_s0
             t0 += 192
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.e0]
             t0 = mem64[t0 + 16]
             if t0 >u 0 then
             a0 := r_s1
@@ -5058,7 +4975,6 @@ tok_destroy:
             t0 := r_s0
             t0 += 216
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.e0]
             t0 = mem64[t0 + 16]
             if t0 >u 0 then
             a0 := r_s1
@@ -5090,7 +5006,6 @@ tok_destroy:
             t0 := r_s0
             t0 += 240
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.e0]
             t0 = mem64[t0 + 16]
             if t0 >u 0 then
             a0 := r_s1
@@ -5122,7 +5037,6 @@ tok_destroy:
             t0 := r_s0
             t0 += 264
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.e0]
             t0 = mem64[t0 + 16]
             if t0 >u 0 then
             a0 := r_s1
@@ -5154,7 +5068,6 @@ tok_destroy:
             t0 := r_s0
             t0 += 288
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.e0]
             t0 = mem64[t0 + 16]
             if t0 >u 0 then
             a0 := r_s1
@@ -5186,7 +5099,6 @@ tok_destroy:
             t0 := r_s0
             t0 += 312
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.e0]
             t0 = mem64[t0 + 16]
             if t0 >u 0 then
             a0 := r_s1
@@ -5481,45 +5393,45 @@ tok_set_scripting:
     end
 
 // @hydro-local tok_next tok *Tok tokenizer.hydro 1047 1 0 0 8 7
-// @hydro-local tok_next out *Token tokenizer.hydro 1047 1 4 0 8 7
-// @hydro-local tok_next have bool tokenizer.hydro 1075 0 0 0 1 2
-// @hydro-local tok_next st_e u32 tokenizer.hydro 1081 1 3 0 4 6
+// @hydro-local tok_next out *Token tokenizer.hydro 1047 1 3 0 8 7
+// @hydro-local tok_next have bool tokenizer.hydro 1075 1 1 0 1 6
+// @hydro-local tok_next st_e u32 tokenizer.hydro 1081 1 1 0 4 6
 // @hydro-local tok_next b i32 tokenizer.hydro 1195 1 1 0 4 6
 // @hydro-local tok_next st u32 tokenizer.hydro 1197 1 2 0 4 6
-// @hydro-local tok_next r u32 tokenizer.hydro 1203 0 0 8 4 2
-// @hydro-local tok_next r u32 tokenizer.hydro 1223 0 0 16 4 2
-// @hydro-local tok_next low u8 tokenizer.hydro 1392 0 0 24 1 2
-// @hydro-local tok_next low u8 tokenizer.hydro 1449 0 0 32 1 2
-// @hydro-local tok_next low u8 tokenizer.hydro 1512 0 0 40 1 2
-// @hydro-local tok_next low u8 tokenizer.hydro 1661 0 0 48 1 2
-// @hydro-local tok_next low2 u8 tokenizer.hydro 1683 0 0 56 1 2
-// @hydro-local tok_next low3 u8 tokenizer.hydro 1781 0 0 64 1 2
-// @hydro-local tok_next r u32 tokenizer.hydro 1888 0 0 72 4 2
-// @hydro-local tok_next r u32 tokenizer.hydro 1909 0 0 80 4 2
-// @hydro-local tok_next r u32 tokenizer.hydro 1930 0 0 88 4 2
-// @hydro-local tok_next n1 i32 tokenizer.hydro 1993 0 0 96 4 2
-// @hydro-local tok_next r2 i32 tokenizer.hydro 1996 0 0 104 4 2
-// @hydro-local tok_next i u64 tokenizer.hydro 2014 0 0 112 8 2
-// @hydro-local tok_next need_more bool tokenizer.hydro 2015 0 0 120 1 2
-// @hydro-local tok_next matched bool tokenizer.hydro 2016 0 0 128 1 2
-// @hydro-local tok_next lit const*u8 tokenizer.hydro 2017 0 0 136 8 2
-// @hydro-local tok_next b2 i32 tokenizer.hydro 2019 0 0 144 4 2
-// @hydro-local tok_next lit const*u8 tokenizer.hydro 2047 0 0 152 8 2
-// @hydro-local tok_next i u64 tokenizer.hydro 2048 0 0 160 8 2
-// @hydro-local tok_next need_more bool tokenizer.hydro 2049 0 0 168 1 2
-// @hydro-local tok_next matched bool tokenizer.hydro 2050 0 0 176 1 2
-// @hydro-local tok_next b2 i32 tokenizer.hydro 2052 0 0 184 4 2
-// @hydro-local tok_next first_upper i32 tokenizer.hydro 2303 0 0 192 4 2
-// @hydro-local tok_next lit const*u8 tokenizer.hydro 2305 0 0 200 8 2
-// @hydro-local tok_next i u64 tokenizer.hydro 2306 0 0 208 8 2
-// @hydro-local tok_next need_more bool tokenizer.hydro 2307 0 0 216 1 2
-// @hydro-local tok_next matched bool tokenizer.hydro 2308 0 0 224 1 2
-// @hydro-local tok_next b2 i32 tokenizer.hydro 2310 0 0 232 4 2
-// @hydro-local tok_next lit const*u8 tokenizer.hydro 2331 0 0 240 8 2
-// @hydro-local tok_next i u64 tokenizer.hydro 2332 0 0 248 8 2
-// @hydro-local tok_next need_more bool tokenizer.hydro 2333 0 0 256 1 2
-// @hydro-local tok_next matched bool tokenizer.hydro 2334 0 0 264 1 2
-// @hydro-local tok_next b2 i32 tokenizer.hydro 2336 0 0 272 4 2
+// @hydro-local tok_next r u32 tokenizer.hydro 1203 1 4 0 4 6
+// @hydro-local tok_next r u32 tokenizer.hydro 1223 1 4 0 4 6
+// @hydro-local tok_next low u8 tokenizer.hydro 1392 1 4 0 1 6
+// @hydro-local tok_next low u8 tokenizer.hydro 1449 1 4 0 1 6
+// @hydro-local tok_next low u8 tokenizer.hydro 1512 1 4 0 1 6
+// @hydro-local tok_next low u8 tokenizer.hydro 1661 1 4 0 1 6
+// @hydro-local tok_next low2 u8 tokenizer.hydro 1683 1 4 0 1 6
+// @hydro-local tok_next low3 u8 tokenizer.hydro 1781 1 4 0 1 6
+// @hydro-local tok_next r u32 tokenizer.hydro 1888 1 4 0 4 6
+// @hydro-local tok_next r u32 tokenizer.hydro 1909 1 4 0 4 6
+// @hydro-local tok_next r u32 tokenizer.hydro 1930 1 4 0 4 6
+// @hydro-local tok_next n1 i32 tokenizer.hydro 1993 0 0 0 4 2
+// @hydro-local tok_next r2 i32 tokenizer.hydro 1996 1 4 0 4 6
+// @hydro-local tok_next i u64 tokenizer.hydro 2014 1 4 0 8 6
+// @hydro-local tok_next need_more bool tokenizer.hydro 2015 0 0 8 1 2
+// @hydro-local tok_next matched bool tokenizer.hydro 2016 0 0 16 1 2
+// @hydro-local tok_next lit const*u8 tokenizer.hydro 2017 0 0 24 8 2
+// @hydro-local tok_next b2 i32 tokenizer.hydro 2019 0 0 32 4 2
+// @hydro-local tok_next lit const*u8 tokenizer.hydro 2047 0 0 40 8 2
+// @hydro-local tok_next i u64 tokenizer.hydro 2048 1 4 0 8 6
+// @hydro-local tok_next need_more bool tokenizer.hydro 2049 0 0 48 1 2
+// @hydro-local tok_next matched bool tokenizer.hydro 2050 0 0 56 1 2
+// @hydro-local tok_next b2 i32 tokenizer.hydro 2052 0 0 64 4 2
+// @hydro-local tok_next first_upper i32 tokenizer.hydro 2303 0 0 72 4 2
+// @hydro-local tok_next lit const*u8 tokenizer.hydro 2305 0 0 80 8 2
+// @hydro-local tok_next i u64 tokenizer.hydro 2306 1 4 0 8 6
+// @hydro-local tok_next need_more bool tokenizer.hydro 2307 0 0 88 1 2
+// @hydro-local tok_next matched bool tokenizer.hydro 2308 0 0 96 1 2
+// @hydro-local tok_next b2 i32 tokenizer.hydro 2310 0 0 104 4 2
+// @hydro-local tok_next lit const*u8 tokenizer.hydro 2331 0 0 112 8 2
+// @hydro-local tok_next i u64 tokenizer.hydro 2332 1 4 0 8 6
+// @hydro-local tok_next need_more bool tokenizer.hydro 2333 0 0 120 1 2
+// @hydro-local tok_next matched bool tokenizer.hydro 2334 0 0 128 1 2
+// @hydro-local tok_next b2 i32 tokenizer.hydro 2336 0 0 136 4 2
 // @loc tokenizer.hydro:1047
 align 4
 tok_next:
@@ -5528,9 +5440,9 @@ tok_next:
         let r0 @ abi.ret0, r1 @ abi.ret1
         let t0 @ abi.t0, t1 @ abi.t1
         let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u64, l6: u64, l7: u64, l8: u64, l9: u64, l10: u64, l11: u64, l12: u64, l13: u64, l14: u64, l15: u64, l16: u64, l17: u64, l18: u64, l19: u64, l20: u64, l21: u64, l22: u64, l23: u64, l24: u64, l25: u64, l26: u64, l27: u64, l28: u64, l29: u64, l30: u64, l31: u64, l32: u64, l33: u64, l34: u64, l35: u64, l36: u64, l37: u64, l38: u64, l39: u64, e0: u64, e1: u64, e2: u64, e3: u64), align 16
+        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l17: u64, l20: u64, l21: u64, l22: u64, l23: u64, l24: u64, l26: u64, l27: u64, l28: u64, l29: u64, l30: u64, l32: u64, l33: u64, l34: u64, l35: u64, l37: u64, l38: u64, l39: u64, e0: u64, e1: u64, e2: u64, e3: u64), align 16
             r_s0 := a0
-            r_s4 := a1
+            r_s3 := a1
         // @loc tokenizer.hydro:1048
             t0 = mem8[r_s0 + 46]
             if t0 ~= 0 then
@@ -5542,7 +5454,7 @@ tok_next:
             t0 = mem8[r_s0 + 368]
             if t0 ~= 0 then
         // @loc tokenizer.hydro:1052
-            t0 := r_s4
+            t0 := r_s3
             a0 := t0
             t0 := r_s0
             t0 += 376
@@ -5573,7 +5485,7 @@ tok_next:
             if t0 >=u t1 then
         // @loc tokenizer.hydro:1060
             a0 := r_s0
-            a1 := r_s4
+            a1 := r_s3
             invoke _flush_chars
             goto .L184
             end
@@ -5590,7 +5502,7 @@ tok_next:
             t0 = mem8[r_s0 + 368]
             if t0 ~= 0 then
         // @loc tokenizer.hydro:1068
-            t0 := r_s4
+            t0 := r_s3
             a0 := t0
             t0 := r_s0
             t0 += 376
@@ -5614,7 +5526,7 @@ tok_next:
             if t0 >=u t1 then
         // @loc tokenizer.hydro:1073
             a0 := r_s0
-            a1 := r_s4
+            a1 := r_s3
             invoke _flush_chars
             goto .L184
             end
@@ -5634,10 +5546,9 @@ tok_next:
                 setb r10b
                 movzx @t0:32, r10b
             end
-            mem64[stack + frame.l2] = t0
+            r_s1 := t0
         // @loc tokenizer.hydro:1076
-            t0 = mem64[stack + frame.l2]
-            if t0 ~= 0 then
+            if r_s1 ~= 0 then
                 goto .L187
             end
         // @loc tokenizer.hydro:1077
@@ -5651,15 +5562,15 @@ tok_next:
             .L188:
         // @loc tokenizer.hydro:1081
             t0 = mem32[r_s0 + 48]
-            r_s3 := t0
+            r_s1 := t0
         // @loc tokenizer.hydro:1083
-            if r_s3 == 8 then
+            if r_s1 == 8 then
                 goto .L190
             end
-            if r_s3 == 11 then
+            if r_s1 == 11 then
                 goto .L190
             end
-            if r_s3 ~= 14 then
+            if r_s1 ~= 14 then
                 goto .L189
             end
             .L190:
@@ -5668,13 +5579,13 @@ tok_next:
             a1 = 60
             invoke _char_byte
         // @loc tokenizer.hydro:1085
-            if r_s3 == 8 then
+            if r_s1 == 8 then
         // @loc tokenizer.hydro:1086
             t0 = 1
             mem32[r_s0 + 48] = t0
             else
         // @loc tokenizer.hydro:1087
-            if r_s3 == 11 then
+            if r_s1 == 11 then
         // @loc tokenizer.hydro:1088
             t0 = 2
             mem32[r_s0 + 48] = t0
@@ -5689,7 +5600,7 @@ tok_next:
             goto .L191
             .L189:
         // @loc tokenizer.hydro:1093
-            if r_s3 == 5 then
+            if r_s1 == 5 then
         // @loc tokenizer.hydro:1094
             a0 := r_s0
             a1 = 60
@@ -5701,7 +5612,7 @@ tok_next:
             goto .L185
             else
         // @loc tokenizer.hydro:1097
-            if r_s3 == 6 then
+            if r_s1 == 6 then
         // @loc tokenizer.hydro:1098
             a0 := r_s0
             a1 = 60
@@ -5717,7 +5628,7 @@ tok_next:
             goto .L185
             else
         // @loc tokenizer.hydro:1102
-            if r_s3 == 9 then
+            if r_s1 == 9 then
         // @loc tokenizer.hydro:1103
             a0 := r_s0
             a1 = 60
@@ -5733,7 +5644,7 @@ tok_next:
             goto .L185
             else
         // @loc tokenizer.hydro:1107
-            if r_s3 == 12 then
+            if r_s1 == 12 then
         // @loc tokenizer.hydro:1108
             a0 := r_s0
             a1 = 60
@@ -5749,7 +5660,7 @@ tok_next:
             goto .L185
             else
         // @loc tokenizer.hydro:1112
-            if r_s3 == 15 then
+            if r_s1 == 15 then
         // @loc tokenizer.hydro:1113
             a0 := r_s0
             a1 = 60
@@ -5765,7 +5676,7 @@ tok_next:
             goto .L185
             else
         // @loc tokenizer.hydro:1117
-            if r_s3 == 10 then
+            if r_s1 == 10 then
         // @loc tokenizer.hydro:1118
             a0 := r_s0
             invoke _emit_lt_slash_tmp
@@ -5776,7 +5687,7 @@ tok_next:
             goto .L185
             else
         // @loc tokenizer.hydro:1121
-            if r_s3 == 13 then
+            if r_s1 == 13 then
         // @loc tokenizer.hydro:1122
             a0 := r_s0
             invoke _emit_lt_slash_tmp
@@ -5787,7 +5698,7 @@ tok_next:
             goto .L185
             else
         // @loc tokenizer.hydro:1125
-            if r_s3 == 16 then
+            if r_s1 == 16 then
         // @loc tokenizer.hydro:1126
             a0 := r_s0
             invoke _emit_lt_slash_tmp
@@ -5798,7 +5709,7 @@ tok_next:
             goto .L185
             else
         // @loc tokenizer.hydro:1129
-            if r_s3 == 24 then
+            if r_s1 == 24 then
         // @loc tokenizer.hydro:1130
             a0 := r_s0
             invoke _emit_lt_slash_tmp
@@ -5809,7 +5720,7 @@ tok_next:
             goto .L185
             else
         // @loc tokenizer.hydro:1133
-            if r_s3 == 22 then
+            if r_s1 == 22 then
         // @loc tokenizer.hydro:1134
             a0 := r_s0
             a1 = 60
@@ -5821,7 +5732,7 @@ tok_next:
             goto .L185
             else
         // @loc tokenizer.hydro:1137
-            if r_s3 == 23 then
+            if r_s1 == 23 then
         // @loc tokenizer.hydro:1138
             a0 := r_s0
             a1 = 60
@@ -5837,7 +5748,7 @@ tok_next:
             goto .L185
             else
         // @loc tokenizer.hydro:1142
-            if r_s3 == 70 then
+            if r_s1 == 70 then
         // @loc tokenizer.hydro:1143
             a0 := r_s0
             a1 = 93
@@ -5849,7 +5760,7 @@ tok_next:
             goto .L185
             else
         // @loc tokenizer.hydro:1146
-            if r_s3 == 71 then
+            if r_s1 == 71 then
         // @loc tokenizer.hydro:1147
             a0 := r_s0
             a1 = 93
@@ -5865,7 +5776,7 @@ tok_next:
             goto .L185
             else
         // @loc tokenizer.hydro:1151
-            if r_s3 == 42 then
+            if r_s1 == 42 then
         // @loc tokenizer.hydro:1152
             t0 := r_s0
             t0 += 168
@@ -5881,7 +5792,7 @@ tok_next:
             goto .L185
             else
         // @loc tokenizer.hydro:1155
-            if r_s3 == 43 then
+            if r_s1 == 43 then
         // @loc tokenizer.hydro:1156
             t0 = 45
             mem32[r_s0 + 48] = t0
@@ -5889,7 +5800,7 @@ tok_next:
             goto .L185
             else
         // @loc tokenizer.hydro:1158
-            if r_s3 == 46 then
+            if r_s1 == 46 then
         // @loc tokenizer.hydro:1159
             t0 = 45
             mem32[r_s0 + 48] = t0
@@ -5897,7 +5808,7 @@ tok_next:
             goto .L185
             else
         // @loc tokenizer.hydro:1161
-            if r_s3 == 47 then
+            if r_s1 == 47 then
         // @loc tokenizer.hydro:1162
             t0 = 45
             mem32[r_s0 + 48] = t0
@@ -5905,7 +5816,7 @@ tok_next:
             goto .L185
             else
         // @loc tokenizer.hydro:1164
-            if r_s3 == 48 then
+            if r_s1 == 48 then
         // @loc tokenizer.hydro:1165
             t0 = 50
             mem32[r_s0 + 48] = t0
@@ -5913,7 +5824,7 @@ tok_next:
             goto .L185
             else
         // @loc tokenizer.hydro:1167
-            if r_s3 == 49 then
+            if r_s1 == 49 then
         // @loc tokenizer.hydro:1168
             t0 = 51
             mem32[r_s0 + 48] = t0
@@ -5921,22 +5832,22 @@ tok_next:
             goto .L185
             else
         // @loc tokenizer.hydro:1170
-            if r_s3 == 44 then
+            if r_s1 == 44 then
                 goto .L194
             end
-            if r_s3 == 45 then
+            if r_s1 == 45 then
                 goto .L194
             end
-            if r_s3 == 50 then
+            if r_s1 == 50 then
                 goto .L194
             end
-            if r_s3 == 51 then
+            if r_s1 == 51 then
                 goto .L194
             end
-            if r_s3 == 52 then
+            if r_s1 == 52 then
                 goto .L194
             end
-            if r_s3 ~= 41 then
+            if r_s1 ~= 41 then
                 goto .L193
             end
             .L194:
@@ -5945,55 +5856,55 @@ tok_next:
             mem32[r_s0 + 48] = t0
         // @loc tokenizer.hydro:1174
             a0 := r_s0
-            a1 := r_s4
+            a1 := r_s3
             invoke _emit_comment
             goto .L184
             goto .L195
             .L193:
         // @loc tokenizer.hydro:1175
-            if r_s3 == 53 then
+            if r_s1 == 53 then
                 goto .L197
             end
-            if r_s3 == 54 then
+            if r_s1 == 54 then
                 goto .L197
             end
-            if r_s3 == 55 then
+            if r_s1 == 55 then
                 goto .L197
             end
-            if r_s3 == 56 then
+            if r_s1 == 56 then
                 goto .L197
             end
-            if r_s3 == 57 then
+            if r_s1 == 57 then
                 goto .L197
             end
-            if r_s3 == 58 then
+            if r_s1 == 58 then
                 goto .L197
             end
-            if r_s3 == 59 then
+            if r_s1 == 59 then
                 goto .L197
             end
-            if r_s3 == 60 then
+            if r_s1 == 60 then
                 goto .L197
             end
-            if r_s3 == 61 then
+            if r_s1 == 61 then
                 goto .L197
             end
-            if r_s3 == 62 then
+            if r_s1 == 62 then
                 goto .L197
             end
-            if r_s3 == 63 then
+            if r_s1 == 63 then
                 goto .L197
             end
-            if r_s3 == 64 then
+            if r_s1 == 64 then
                 goto .L197
             end
-            if r_s3 == 65 then
+            if r_s1 == 65 then
                 goto .L197
             end
-            if r_s3 == 66 then
+            if r_s1 == 66 then
                 goto .L197
             end
-            if r_s3 ~= 67 then
+            if r_s1 ~= 67 then
                 goto .L196
             end
             .L197:
@@ -6005,25 +5916,25 @@ tok_next:
             mem32[r_s0 + 48] = t0
         // @loc tokenizer.hydro:1185
             a0 := r_s0
-            a1 := r_s4
+            a1 := r_s3
             invoke _emit_doctype
             goto .L184
             goto .L198
             .L196:
         // @loc tokenizer.hydro:1186
-            if r_s3 == 68 then
+            if r_s1 == 68 then
         // @loc tokenizer.hydro:1187
             t0 = 100
             mem32[r_s0 + 48] = t0
         // @loc tokenizer.hydro:1188
             a0 := r_s0
-            a1 := r_s4
+            a1 := r_s3
             invoke _emit_doctype
             goto .L184
             else
         // @loc tokenizer.hydro:1191
             a0 := r_s0
-            a1 := r_s4
+            a1 := r_s3
             invoke _emit_eof
             goto .L184
             end
@@ -6083,16 +5994,14 @@ tok_next:
             invoke _decode_char_ref
             t0 := r0
             t0:32 := t0:32
-            mem64[stack + frame.l6] = t0
+            r_s4 := t0
         // @loc tokenizer.hydro:1204
-            t0 = mem64[stack + frame.l6]
-            if t0 == 0 then
+            if r_s4 == 0 then
             r0 = 0
             goto .L184
             end
         // @loc tokenizer.hydro:1205
-            t0 = mem64[stack + frame.l6]
-            if t0 == 2 then
+            if r_s4 == 2 then
             r0 = 2
             goto .L184
             end
@@ -6140,16 +6049,14 @@ tok_next:
             invoke _decode_char_ref
             t0 := r0
             t0:32 := t0:32
-            mem64[stack + frame.l7] = t0
+            r_s4 := t0
         // @loc tokenizer.hydro:1224
-            t0 = mem64[stack + frame.l7]
-            if t0 == 0 then
+            if r_s4 == 0 then
             r0 = 0
             goto .L184
             end
         // @loc tokenizer.hydro:1225
-            t0 = mem64[stack + frame.l7]
-            if t0 == 2 then
+            if r_s4 == 2 then
             r0 = 2
             goto .L184
             end
@@ -6504,7 +6411,7 @@ tok_next:
             mem32[r_s0 + 48] = t0
         // @loc tokenizer.hydro:1331
             a0 := r_s0
-            a1 := r_s4
+            a1 := r_s3
             invoke _emit_tag
             goto .L184
             end
@@ -6812,7 +6719,7 @@ tok_next:
             mem32[r_s0 + 48] = t0
         // @loc tokenizer.hydro:1382
             a0 := r_s0
-            a1 := r_s4
+            a1 := r_s3
             invoke _emit_tag
             goto .L184
             end
@@ -6852,7 +6759,6 @@ tok_next:
             t0 := r_s1
             t0 = zext8(t0)
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.e0]
             if t0 <u 65 then
                 goto .L229
             end
@@ -6868,7 +6774,7 @@ tok_next:
             .L229:
             t0 = mem64[stack + frame.e0]
             .L228:
-            mem64[stack + frame.l8] = t0
+            r_s4 := t0
         // @loc tokenizer.hydro:1393
             t0 := r_s0
             t0 += 72
@@ -6903,7 +6809,7 @@ tok_next:
             t1 = mem64[stack + frame.e2]
             t0 += t1
             t1 := t0
-            t0 = mem64[stack + frame.l8]
+            t0 := r_s4
             mem8[t1] = t0
             t0 = mem64[stack + frame.e0]
             t0 += 8
@@ -7158,7 +7064,7 @@ tok_next:
             mem32[r_s0 + 48] = t0
         // @loc tokenizer.hydro:1439
             a0 := r_s0
-            a1 := r_s4
+            a1 := r_s3
             invoke _emit_tag
             goto .L184
             end
@@ -7198,7 +7104,6 @@ tok_next:
             t0 := r_s1
             t0 = zext8(t0)
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.e0]
             if t0 <u 65 then
                 goto .L247
             end
@@ -7214,7 +7119,7 @@ tok_next:
             .L247:
             t0 = mem64[stack + frame.e0]
             .L246:
-            mem64[stack + frame.l9] = t0
+            r_s4 := t0
         // @loc tokenizer.hydro:1450
             t0 := r_s0
             t0 += 72
@@ -7249,7 +7154,7 @@ tok_next:
             t1 = mem64[stack + frame.e2]
             t0 += t1
             t1 := t0
-            t0 = mem64[stack + frame.l9]
+            t0 := r_s4
             mem8[t1] = t0
             t0 = mem64[stack + frame.e0]
             t0 += 8
@@ -7520,7 +7425,7 @@ tok_next:
             mem32[r_s0 + 48] = t0
         // @loc tokenizer.hydro:1502
             a0 := r_s0
-            a1 := r_s4
+            a1 := r_s3
             invoke _emit_tag
             goto .L184
             end
@@ -7560,7 +7465,6 @@ tok_next:
             t0 := r_s1
             t0 = zext8(t0)
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.e0]
             if t0 <u 65 then
                 goto .L265
             end
@@ -7576,7 +7480,7 @@ tok_next:
             .L265:
             t0 = mem64[stack + frame.e0]
             .L264:
-            mem64[stack + frame.l10] = t0
+            r_s4 := t0
         // @loc tokenizer.hydro:1513
             t0 := r_s0
             t0 += 72
@@ -7611,7 +7515,7 @@ tok_next:
             t1 = mem64[stack + frame.e2]
             t0 += t1
             t1 := t0
-            t0 = mem64[stack + frame.l10]
+            t0 := r_s4
             mem8[t1] = t0
             t0 = mem64[stack + frame.e0]
             t0 += 8
@@ -8091,7 +7995,7 @@ tok_next:
             mem32[r_s0 + 48] = t0
         // @loc tokenizer.hydro:1651
             a0 := r_s0
-            a1 := r_s4
+            a1 := r_s3
             invoke _emit_tag
             goto .L184
             end
@@ -8131,7 +8035,6 @@ tok_next:
             t0 := r_s1
             t0 = zext8(t0)
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.e0]
             if t0 <u 65 then
                 goto .L286
             end
@@ -8147,7 +8050,7 @@ tok_next:
             .L286:
             t0 = mem64[stack + frame.e0]
             .L285:
-            mem64[stack + frame.l11] = t0
+            r_s4 := t0
         // @loc tokenizer.hydro:1662
             t0 := r_s0
             t0 += 72
@@ -8182,7 +8085,7 @@ tok_next:
             t1 = mem64[stack + frame.e2]
             t0 += t1
             t1 := t0
-            t0 = mem64[stack + frame.l11]
+            t0 := r_s4
             mem8[t1] = t0
             t0 = mem64[stack + frame.e0]
             t0 += 8
@@ -8338,7 +8241,6 @@ tok_next:
             t0 := r_s1
             t0 = zext8(t0)
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.e0]
             if t0 <u 65 then
                 goto .L299
             end
@@ -8354,7 +8256,7 @@ tok_next:
             .L299:
             t0 = mem64[stack + frame.e0]
             .L298:
-            mem64[stack + frame.l12] = t0
+            r_s4 := t0
         // @loc tokenizer.hydro:1684
             t0 := r_s0
             t0 += 144
@@ -8389,7 +8291,7 @@ tok_next:
             t1 = mem64[stack + frame.e2]
             t0 += t1
             t1 := t0
-            t0 = mem64[stack + frame.l12]
+            t0 := r_s4
             mem8[t1] = t0
             t0 = mem64[stack + frame.e0]
             t0 += 8
@@ -8684,7 +8586,6 @@ tok_next:
             t0 := r_s1
             t0 = zext8(t0)
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.e0]
             if t0 <u 65 then
                 goto .L310
             end
@@ -8700,7 +8601,7 @@ tok_next:
             .L310:
             t0 = mem64[stack + frame.e0]
             .L309:
-            mem64[stack + frame.l13] = t0
+            r_s4 := t0
         // @loc tokenizer.hydro:1782
             t0 := r_s0
             t0 += 144
@@ -8735,7 +8636,7 @@ tok_next:
             t1 = mem64[stack + frame.e2]
             t0 += t1
             t1 := t0
-            t0 = mem64[stack + frame.l13]
+            t0 := r_s4
             mem8[t1] = t0
             t0 = mem64[stack + frame.e0]
             t0 += 8
@@ -9118,7 +9019,7 @@ tok_next:
             mem32[r_s0 + 48] = t0
         // @loc tokenizer.hydro:1851
             a0 := r_s0
-            a1 := r_s4
+            a1 := r_s3
             invoke _emit_tag
             goto .L184
             end
@@ -9193,7 +9094,7 @@ tok_next:
             mem32[r_s0 + 48] = t0
         // @loc tokenizer.hydro:1873
             a0 := r_s0
-            a1 := r_s4
+            a1 := r_s3
             invoke _emit_tag
             goto .L184
             end
@@ -9233,16 +9134,14 @@ tok_next:
             invoke _decode_char_ref
             t0 := r0
             t0:32 := t0:32
-            mem64[stack + frame.l14] = t0
+            r_s4 := t0
         // @loc tokenizer.hydro:1889
-            t0 = mem64[stack + frame.l14]
-            if t0 == 0 then
+            if r_s4 == 0 then
             r0 = 0
             goto .L184
             end
         // @loc tokenizer.hydro:1890
-            t0 = mem64[stack + frame.l14]
-            if t0 == 2 then
+            if r_s4 == 2 then
             r0 = 2
             goto .L184
             end
@@ -9293,16 +9192,14 @@ tok_next:
             invoke _decode_char_ref
             t0 := r0
             t0:32 := t0:32
-            mem64[stack + frame.l15] = t0
+            r_s4 := t0
         // @loc tokenizer.hydro:1910
-            t0 = mem64[stack + frame.l15]
-            if t0 == 0 then
+            if r_s4 == 0 then
             r0 = 0
             goto .L184
             end
         // @loc tokenizer.hydro:1911
-            t0 = mem64[stack + frame.l15]
-            if t0 == 2 then
+            if r_s4 == 2 then
             r0 = 2
             goto .L184
             end
@@ -9368,16 +9265,14 @@ tok_next:
             invoke _decode_char_ref
             t0 := r0
             t0:32 := t0:32
-            mem64[stack + frame.l16] = t0
+            r_s4 := t0
         // @loc tokenizer.hydro:1931
-            t0 = mem64[stack + frame.l16]
-            if t0 == 0 then
+            if r_s4 == 0 then
             r0 = 0
             goto .L184
             end
         // @loc tokenizer.hydro:1932
-            t0 = mem64[stack + frame.l16]
-            if t0 == 2 then
+            if r_s4 == 2 then
             r0 = 2
             goto .L184
             end
@@ -9394,7 +9289,7 @@ tok_next:
             mem32[r_s0 + 48] = t0
         // @loc tokenizer.hydro:1938
             a0 := r_s0
-            a1 := r_s4
+            a1 := r_s3
             invoke _emit_tag
             goto .L184
             end
@@ -9456,7 +9351,7 @@ tok_next:
             mem32[r_s0 + 48] = t0
         // @loc tokenizer.hydro:1959
             a0 := r_s0
-            a1 := r_s4
+            a1 := r_s3
             invoke _emit_tag
             goto .L184
             end
@@ -9482,7 +9377,7 @@ tok_next:
             mem32[r_s0 + 48] = t0
         // @loc tokenizer.hydro:1970
             a0 := r_s0
-            a1 := r_s4
+            a1 := r_s3
             invoke _emit_tag
             goto .L184
             end
@@ -9505,7 +9400,7 @@ tok_next:
             mem32[r_s0 + 48] = t0
         // @loc tokenizer.hydro:1981
             a0 := r_s0
-            a1 := r_s4
+            a1 := r_s3
             invoke _emit_comment
             goto .L184
             end
@@ -9579,7 +9474,6 @@ tok_next:
             t0 = mem64[r_s0 + 32]
             t0 -= 1
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.e0]
             mem64[stack + frame.e1] = t0
             t0 := r_s0
             t0 += 8
@@ -9607,7 +9501,6 @@ tok_next:
             .L339:
             mem64[stack + frame.l17] = t0
         // @loc tokenizer.hydro:1995
-            t0 = mem64[stack + frame.l17]
             if t0 == 45 then
         // @loc tokenizer.hydro:1996
             a0 := r_s0
@@ -9617,10 +9510,9 @@ tok_next:
             invoke _peek_exact
             t0 := r0
             t0 = sext32(t0)
-            mem64[stack + frame.l18] = t0
+            r_s4 := t0
         // @loc tokenizer.hydro:1997
-            t0 = mem64[stack + frame.l18]
-            if t0 == 2 then
+            if r_s4 == 2 then
         // @loc tokenizer.hydro:1998
             t0 = mem64[r_s0 + 32]
             t0 -= 1
@@ -9630,8 +9522,7 @@ tok_next:
             goto .L184
             end
         // @loc tokenizer.hydro:2001
-            t0 = mem64[stack + frame.l18]
-            if t0 == 1 then
+            if r_s4 == 1 then
         // @loc tokenizer.hydro:2002
             t0 = mem64[r_s0 + 32]
             t0 += 1
@@ -9679,8 +9570,7 @@ tok_next:
             end
             .L343:
         // @loc tokenizer.hydro:2014
-            t0 = 1
-            mem64[stack + frame.l19] = t0
+            r_s4 = 1
         // @loc tokenizer.hydro:2015
             t0 = 0
             mem64[stack + frame.l20] = t0
@@ -9692,20 +9582,18 @@ tok_next:
             mem64[stack + frame.l22] = t0
         // @loc tokenizer.hydro:2018
             .L344:
-            t0 = mem64[stack + frame.l19]
-            if t0 >=u 7 then
+            if r_s4 >=u 7 then
                 goto .L345
             end
         // @loc tokenizer.hydro:2019
             t0 = mem64[r_s0 + 32]
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l19]
+            t0 := r_s4
             t0 -= 1
             t1 := t0
             t0 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.e0]
             mem64[stack + frame.e1] = t0
             t0 := r_s0
             t0 += 8
@@ -9733,7 +9621,6 @@ tok_next:
             .L346:
             mem64[stack + frame.l23] = t0
         // @loc tokenizer.hydro:2020
-            t0 = mem64[stack + frame.l23]
             if t0 == 257 then
         // @loc tokenizer.hydro:2021
             t0 = 1
@@ -9749,7 +9636,6 @@ tok_next:
             t0 = mem64[stack + frame.l23]
             t0 = zext8(t0)
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.e0]
             if t0 <u 65 then
                 goto .L350
             end
@@ -9766,11 +9652,9 @@ tok_next:
             t0 = mem64[stack + frame.e0]
             .L349:
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l19]
             t1 = mem64[stack + frame.l22]
-            t0 = mem8[t1 + t0]
+            t0 = mem8[t1 + r_s4]
             mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.e1]
             if t0 <u 65 then
                 goto .L352
             end
@@ -9799,9 +9683,7 @@ tok_next:
             goto .L345
             .L347:
         // @loc tokenizer.hydro:2028
-            t0 = mem64[stack + frame.l19]
-            t0 += 1
-            mem64[stack + frame.l19] = t0
+            r_s4 += 1
             goto .L344
             .L345:
         // @loc tokenizer.hydro:2030
@@ -9823,7 +9705,6 @@ tok_next:
             t0 = mem64[stack + frame.l17]
             t0 = zext8(t0)
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.e0]
             if t0 <u 65 then
                 goto .L355
             end
@@ -9905,8 +9786,7 @@ tok_next:
             addr.near @t0, _hstr_6964
             mem64[stack + frame.l24] = t0
         // @loc tokenizer.hydro:2048
-            t0 = 1
-            mem64[stack + frame.l25] = t0
+            r_s4 = 1
         // @loc tokenizer.hydro:2049
             t0 = 0
             mem64[stack + frame.l26] = t0
@@ -9915,20 +9795,18 @@ tok_next:
             mem64[stack + frame.l27] = t0
         // @loc tokenizer.hydro:2051
             .L358:
-            t0 = mem64[stack + frame.l25]
-            if t0 >=u 7 then
+            if r_s4 >=u 7 then
                 goto .L359
             end
         // @loc tokenizer.hydro:2052
             t0 = mem64[r_s0 + 32]
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l25]
+            t0 := r_s4
             t0 -= 1
             t1 := t0
             t0 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.e0]
             mem64[stack + frame.e1] = t0
             t0 := r_s0
             t0 += 8
@@ -9956,7 +9834,6 @@ tok_next:
             .L360:
             mem64[stack + frame.l28] = t0
         // @loc tokenizer.hydro:2053
-            t0 = mem64[stack + frame.l28]
             if t0 == 257 then
         // @loc tokenizer.hydro:2054
             t0 = 1
@@ -9972,9 +9849,8 @@ tok_next:
             t0 = mem64[stack + frame.l28]
             t0 = zext8(t0)
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l25]
             t1 = mem64[stack + frame.l24]
-            t0 = mem8[t1 + t0]
+            t0 = mem8[t1 + r_s4]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
@@ -9988,9 +9864,7 @@ tok_next:
             goto .L359
             .L361:
         // @loc tokenizer.hydro:2061
-            t0 = mem64[stack + frame.l25]
-            t0 += 1
-            mem64[stack + frame.l25] = t0
+            r_s4 += 1
             goto .L358
             .L359:
         // @loc tokenizer.hydro:2063
@@ -10097,7 +9971,7 @@ tok_next:
             mem32[r_s0 + 48] = t0
         // @loc tokenizer.hydro:2097
             a0 := r_s0
-            a1 := r_s4
+            a1 := r_s3
             invoke _emit_comment
             goto .L184
             end
@@ -10128,7 +10002,7 @@ tok_next:
             mem32[r_s0 + 48] = t0
         // @loc tokenizer.hydro:2111
             a0 := r_s0
-            a1 := r_s4
+            a1 := r_s3
             invoke _emit_comment
             goto .L184
             end
@@ -10555,7 +10429,7 @@ tok_next:
             mem32[r_s0 + 48] = t0
         // @loc tokenizer.hydro:2192
             a0 := r_s0
-            a1 := r_s4
+            a1 := r_s3
             invoke _emit_comment
             goto .L184
             end
@@ -10869,7 +10743,7 @@ tok_next:
             mem32[r_s0 + 48] = t0
         // @loc tokenizer.hydro:2219
             a0 := r_s0
-            a1 := r_s4
+            a1 := r_s3
             invoke _emit_comment
             goto .L184
             end
@@ -11182,7 +11056,7 @@ tok_next:
             mem32[r_s0 + 48] = t0
         // @loc tokenizer.hydro:2264
             a0 := r_s0
-            a1 := r_s4
+            a1 := r_s3
             invoke _emit_doctype
             goto .L184
             end
@@ -11275,7 +11149,7 @@ tok_next:
             mem32[r_s0 + 48] = t0
         // @loc tokenizer.hydro:2279
             a0 := r_s0
-            a1 := r_s4
+            a1 := r_s3
             invoke _emit_doctype
             goto .L184
             end
@@ -11432,7 +11306,7 @@ tok_next:
             mem32[r_s0 + 48] = t0
         // @loc tokenizer.hydro:2299
             a0 := r_s0
-            a1 := r_s4
+            a1 := r_s3
             invoke _emit_doctype
             goto .L184
             end
@@ -11440,10 +11314,8 @@ tok_next:
             t0 := r_s1
             mem64[stack + frame.l29] = t0
         // @loc tokenizer.hydro:2304
-            t0 = mem64[stack + frame.l29]
             t0 = zext8(t0)
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.e0]
             if t0 <u 65 then
                 goto .L415
             end
@@ -11464,8 +11336,7 @@ tok_next:
             addr.near @t0, _hstr_7795
             mem64[stack + frame.l30] = t0
         // @loc tokenizer.hydro:2306
-            t0 = 1
-            mem64[stack + frame.l31] = t0
+            r_s4 = 1
         // @loc tokenizer.hydro:2307
             t0 = 0
             mem64[stack + frame.l32] = t0
@@ -11474,20 +11345,18 @@ tok_next:
             mem64[stack + frame.l33] = t0
         // @loc tokenizer.hydro:2309
             .L416:
-            t0 = mem64[stack + frame.l31]
-            if t0 >=u 6 then
+            if r_s4 >=u 6 then
                 goto .L417
             end
         // @loc tokenizer.hydro:2310
             t0 = mem64[r_s0 + 32]
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l31]
+            t0 := r_s4
             t0 -= 1
             t1 := t0
             t0 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.e0]
             mem64[stack + frame.e1] = t0
             t0 := r_s0
             t0 += 8
@@ -11515,7 +11384,6 @@ tok_next:
             .L418:
             mem64[stack + frame.l34] = t0
         // @loc tokenizer.hydro:2311
-            t0 = mem64[stack + frame.l34]
             if t0 == 257 then
         // @loc tokenizer.hydro:2312
             t0 = 1
@@ -11531,7 +11399,6 @@ tok_next:
             t0 = mem64[stack + frame.l34]
             t0 = zext8(t0)
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.e0]
             if t0 <u 65 then
                 goto .L422
             end
@@ -11548,9 +11415,8 @@ tok_next:
             t0 = mem64[stack + frame.e0]
             .L421:
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l31]
             t1 = mem64[stack + frame.l30]
-            t0 = mem8[t1 + t0]
+            t0 = mem8[t1 + r_s4]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
@@ -11564,9 +11430,7 @@ tok_next:
             goto .L417
             .L419:
         // @loc tokenizer.hydro:2319
-            t0 = mem64[stack + frame.l31]
-            t0 += 1
-            mem64[stack + frame.l31] = t0
+            r_s4 += 1
             goto .L416
             .L417:
         // @loc tokenizer.hydro:2321
@@ -11598,7 +11462,6 @@ tok_next:
             t0 = mem64[stack + frame.l29]
             t0 = zext8(t0)
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.e0]
             if t0 <u 65 then
                 goto .L424
             end
@@ -11619,8 +11482,7 @@ tok_next:
             addr.near @t0, _hstr_7887
             mem64[stack + frame.l35] = t0
         // @loc tokenizer.hydro:2332
-            t0 = 1
-            mem64[stack + frame.l36] = t0
+            r_s4 = 1
         // @loc tokenizer.hydro:2333
             t0 = 0
             mem64[stack + frame.l37] = t0
@@ -11629,20 +11491,18 @@ tok_next:
             mem64[stack + frame.l38] = t0
         // @loc tokenizer.hydro:2335
             .L425:
-            t0 = mem64[stack + frame.l36]
-            if t0 >=u 6 then
+            if r_s4 >=u 6 then
                 goto .L426
             end
         // @loc tokenizer.hydro:2336
             t0 = mem64[r_s0 + 32]
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l36]
+            t0 := r_s4
             t0 -= 1
             t1 := t0
             t0 = mem64[stack + frame.e0]
             t0 += t1
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.e0]
             mem64[stack + frame.e1] = t0
             t0 := r_s0
             t0 += 8
@@ -11670,7 +11530,6 @@ tok_next:
             .L427:
             mem64[stack + frame.l39] = t0
         // @loc tokenizer.hydro:2337
-            t0 = mem64[stack + frame.l39]
             if t0 == 257 then
         // @loc tokenizer.hydro:2338
             t0 = 1
@@ -11686,7 +11545,6 @@ tok_next:
             t0 = mem64[stack + frame.l39]
             t0 = zext8(t0)
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.e0]
             if t0 <u 65 then
                 goto .L431
             end
@@ -11703,9 +11561,8 @@ tok_next:
             t0 = mem64[stack + frame.e0]
             .L430:
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l36]
             t1 = mem64[stack + frame.l35]
-            t0 = mem8[t1 + t0]
+            t0 = mem8[t1 + r_s4]
             t1 := t0
             t0 = mem64[stack + frame.e0]
             if t0 == t1 then
@@ -11719,9 +11576,7 @@ tok_next:
             goto .L426
             .L428:
         // @loc tokenizer.hydro:2345
-            t0 = mem64[stack + frame.l36]
-            t0 += 1
-            mem64[stack + frame.l36] = t0
+            r_s4 += 1
             goto .L425
             .L426:
         // @loc tokenizer.hydro:2347
@@ -11834,7 +11689,7 @@ tok_next:
             mem32[r_s0 + 48] = t0
         // @loc tokenizer.hydro:2383
             a0 := r_s0
-            a1 := r_s4
+            a1 := r_s3
             invoke _emit_doctype
             goto .L184
             end
@@ -11919,7 +11774,7 @@ tok_next:
             mem32[r_s0 + 48] = t0
         // @loc tokenizer.hydro:2410
             a0 := r_s0
-            a1 := r_s4
+            a1 := r_s3
             invoke _emit_doctype
             goto .L184
             end
@@ -11969,7 +11824,7 @@ tok_next:
             mem32[r_s0 + 48] = t0
         // @loc tokenizer.hydro:2430
             a0 := r_s0
-            a1 := r_s4
+            a1 := r_s3
             invoke _emit_doctype
             goto .L184
             end
@@ -12057,7 +11912,7 @@ tok_next:
             mem32[r_s0 + 48] = t0
         // @loc tokenizer.hydro:2448
             a0 := r_s0
-            a1 := r_s4
+            a1 := r_s3
             invoke _emit_doctype
             goto .L184
             end
@@ -12144,7 +11999,7 @@ tok_next:
             mem32[r_s0 + 48] = t0
         // @loc tokenizer.hydro:2461
             a0 := r_s0
-            a1 := r_s4
+            a1 := r_s3
             invoke _emit_doctype
             goto .L184
             end
@@ -12226,7 +12081,7 @@ tok_next:
             mem32[r_s0 + 48] = t0
         // @loc tokenizer.hydro:2487
             a0 := r_s0
-            a1 := r_s4
+            a1 := r_s3
             invoke _emit_doctype
             goto .L184
             end
@@ -12350,7 +12205,7 @@ tok_next:
             mem32[r_s0 + 48] = t0
         // @loc tokenizer.hydro:2527
             a0 := r_s0
-            a1 := r_s4
+            a1 := r_s3
             invoke _emit_doctype
             goto .L184
             end
@@ -12435,7 +12290,7 @@ tok_next:
             mem32[r_s0 + 48] = t0
         // @loc tokenizer.hydro:2554
             a0 := r_s0
-            a1 := r_s4
+            a1 := r_s3
             invoke _emit_doctype
             goto .L184
             end
@@ -12485,7 +12340,7 @@ tok_next:
             mem32[r_s0 + 48] = t0
         // @loc tokenizer.hydro:2574
             a0 := r_s0
-            a1 := r_s4
+            a1 := r_s3
             invoke _emit_doctype
             goto .L184
             end
@@ -12573,7 +12428,7 @@ tok_next:
             mem32[r_s0 + 48] = t0
         // @loc tokenizer.hydro:2592
             a0 := r_s0
-            a1 := r_s4
+            a1 := r_s3
             invoke _emit_doctype
             goto .L184
             end
@@ -12657,7 +12512,7 @@ tok_next:
             mem32[r_s0 + 48] = t0
         // @loc tokenizer.hydro:2604
             a0 := r_s0
-            a1 := r_s4
+            a1 := r_s3
             invoke _emit_doctype
             goto .L184
             end
@@ -12680,7 +12535,7 @@ tok_next:
             mem32[r_s0 + 48] = t0
         // @loc tokenizer.hydro:2614
             a0 := r_s0
-            a1 := r_s4
+            a1 := r_s3
             invoke _emit_doctype
             goto .L184
             end
@@ -13056,7 +12911,7 @@ tok_next:
             mem32[r_s0 + 48] = t0
         // @loc tokenizer.hydro:2714
             a0 := r_s0
-            a1 := r_s4
+            a1 := r_s3
             invoke _emit_pi
             goto .L184
             end
@@ -13120,7 +12975,7 @@ tok_next:
             mem32[r_s0 + 48] = t0
         // @loc tokenizer.hydro:2723
             a0 := r_s0
-            a1 := r_s4
+            a1 := r_s3
             invoke _emit_pi
             goto .L184
             end
@@ -13217,7 +13072,6 @@ _is_disallowed_pi_target:
             t0 = mem64[t0]
             t0 = mem8[t0]
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.e0]
             if t0 <u 65 then
                 goto .L476
             end
@@ -13241,7 +13095,6 @@ _is_disallowed_pi_target:
             t0 = mem64[t0]
             t0 = mem8[t0 + 1]
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.e0]
             if t0 <u 65 then
                 goto .L478
             end
@@ -13265,7 +13118,6 @@ _is_disallowed_pi_target:
             t0 = mem64[t0]
             t0 = mem8[t0 + 2]
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.e0]
             if t0 <u 65 then
                 goto .L480
             end
@@ -13325,7 +13177,6 @@ _is_disallowed_pi_target:
             t0 = mem64[t0]
             t0 = mem8[t0 + r_s0]
             mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.e0]
             if t0 <u 65 then
                 goto .L484
             end

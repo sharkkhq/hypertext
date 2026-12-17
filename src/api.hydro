@@ -1,0 +1,96 @@
+// src/api.hydro — High-level public API helpers (parse / serialize / tree dump)
+// Thin zero-state wrappers used by both the Sapphire/Hydro umbrella API and C ABI.
+
+module_version 1, 0, 0
+
+import "dom.hydro" as dom
+import "encoding.hydro" as enc
+import "tree.hydro" as tree
+import "serialize.hydro" as ser
+
+region text
+
+export function parse_utf8(doc: *dom.Doc, src: *const u8, len: u64, scripting: u32): u32
+	local pmem = dom.alloc_raw(doc, sizeof(tree.Parser) as u64)
+	if (pmem as u64) == 0 then
+		return 0
+	end
+	local p = pmem as *tree.Parser
+	local _i = tree.parser_init(p, doc, scripting)
+	if len > 0 then
+		local _f = tree.parser_feed(p, src, len)
+	end
+	tree.parser_end(p)
+	local st = tree.parser_run(p)
+	while st == tree.PARSE_STATUS_NEED_MORE do
+		st = tree.parser_run(p)
+	end
+	local root: u32 = 0
+	if st ~= tree.PARSE_STATUS_OOM then
+		root = tree.parser_root_element(p)
+	end
+	tree.parser_destroy(p)
+	dom.free_raw(doc, pmem, sizeof(tree.Parser) as u64)
+	return root
+end
+
+export function parse_html(doc: *dom.Doc, src: *const u8, len: u64, transport_enc: u32, scripting: u32): u32
+	local di: enc.DecodedInput = { ptr = 0 as *u8, len = 0, encoding = 0, bom_len = 0, alloc_bytes = 0 }
+	if enc.decode_to_doc(doc, src, len, transport_enc, &di) ~= enc.ENC_OK then
+		return 0
+	end
+	local root = parse_utf8(doc, di.ptr as *const u8, di.len, scripting)
+	enc.free_decoded(doc, &di)
+	return root
+end
+
+export function parse_fragment_utf8(doc: *dom.Doc, context_ns: u32, context_atom: u32, src: *const u8, len: u64, scripting: u32): u32
+	local pmem = dom.alloc_raw(doc, sizeof(tree.Parser) as u64)
+	if (pmem as u64) == 0 then
+		return 0
+	end
+	local p = pmem as *tree.Parser
+	if tree.parser_fragment_init(p, doc, context_ns, context_atom, scripting) ~= 0 then
+		dom.free_raw(doc, pmem, sizeof(tree.Parser) as u64)
+		return 0
+	end
+	if len > 0 then
+		local _f = tree.parser_feed(p, src, len)
+	end
+	tree.parser_end(p)
+	local st = tree.parser_run(p)
+	while st == tree.PARSE_STATUS_NEED_MORE do
+		st = tree.parser_run(p)
+	end
+	local root: u32 = 0
+	if st ~= tree.PARSE_STATUS_OOM then
+		root = tree.parser_root_element(p)
+	end
+	tree.parser_destroy(p)
+	dom.free_raw(doc, pmem, sizeof(tree.Parser) as u64)
+	return root
+end
+
+export function serialize_html(doc: *dom.Doc, root_in: u32, buf: *u8, cap: u64, scripting: u32): u64
+	local root = root_in
+	if root == 0 then
+		root = doc.root_node
+	end
+	local out: ser.Out = { fn = 0, ctx = 0, buf = buf, len = 0, cap = cap, overflow = 0, stopped = 0, scripting = scripting as u64 }
+	ser.serialize_node(doc, root, &out)
+	return out.len
+end
+
+export function serialize_fragment(doc: *dom.Doc, target: u32, buf: *u8, cap: u64, scripting: u32): u64
+	local out: ser.Out = { fn = 0, ctx = 0, buf = buf, len = 0, cap = cap, overflow = 0, stopped = 0, scripting = scripting as u64 }
+	ser.serialize_fragment(doc, target, &out)
+	return out.len
+end
+
+export function dump_tree(doc: *dom.Doc, root: u32, buf: *u8, cap: u64): u64
+	local out: ser.Out = { fn = 0, ctx = 0, buf = buf, len = 0, cap = cap, overflow = 0, stopped = 0, scripting = 0 }
+	ser.dump_tree(doc, root, &out)
+	return out.len
+end
+
+end

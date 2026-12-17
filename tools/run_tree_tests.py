@@ -67,9 +67,9 @@ def main():
     total_ok = total_n = 0
     for path in files:
         base = os.path.basename(path)
-        if base.startswith('scripted_') or base in ('processing-instructions.dat',):
-            # scripted_* require JS execution; processing-instructions tested separately via tokenizer/tree if supported
-            pass
+        if base.startswith('scripted_'):
+            # scripted_* require JS execution; skipped (not in HTML engine scope)
+            continue
         raw = open(path, 'rb').read()
         raw_cases = parse_dat(raw)
         req_cases = []
@@ -119,6 +119,8 @@ def main():
                 print('    got=', got[:400])
         sys.stdout.flush()
     print(f'TOTAL x64: {total_ok}/{total_n}')
+    if total_ok != total_n:
+        sys.exit(1)
 
 if __name__ == '__main__':
     main()

@@ -1,0 +1,901 @@
+// src/encoding.hydro — WHATWG Encoding Sniffing, Meta Prescan & UTF-8 Transcoder
+// Implements:
+//   - BOM sniffing (UTF-8 / UTF-16LE / UTF-16BE)
+//   - WHATWG §13.2.3.2 1024-byte meta charset prescan (with comment/tag/attr skipping,
+//     http-equiv/content pragma rules, duplicate-attribute ignoring, XML encoding fallback)
+//   - WHATWG "algorithm for extracting a character encoding from a meta element"
+//   - UTF-8 / UTF-16LE / UTF-16BE / single-byte -> UTF-8 two-pass exact transcoding
+//   - Zero globals, zero libc, caller-owned Doc allocator for decoded buffers
+
+module_version 1, 0, 0
+
+import "dom.hydro" as dom
+import "encoding_defs.hydro" as encdefs
+import "hypertext/tables.asm" as tables
+import "std/mem.asm" as mem
+
+export const ENC_OK: u32 = 0
+export const ENC_ERR_OOM: u32 = 1
+
+export struct DecodedInput
+	ptr:         *u8
+	len:         u64
+	encoding:    u32
+	bom_len:     u32
+	alloc_bytes: u64
+end
+
+struct PrescanState
+	src:      *const u8
+	limit:    u64
+	pos:      u64
+	name_kind: u32   // 0=other, 1=http-equiv, 2=content, 3=charset
+	val_start: u64
+	val_len:   u64
+	aborted:   bool
+end
+
+region text
+
+// ============================================================================
+// UTF-8 Encoding Helpers (WHATWG Encoding Standard)
+// ============================================================================
+
+export function utf8_len(cp: u32): u32
+	if cp > 0x10FFFF then
+		return 3
+	end
+	if cp >= 0xD800 and cp <= 0xDFFF then
+		return 3
+	end
+	if cp < 0x80 then
+		return 1
+	end
+	if cp < 0x800 then
+		return 2
+	end
+	if cp < 0x10000 then
+		return 3
+	end
+	return 4
+end
+
+export function utf8_encode_cp(cp_in: u32, dst: *u8): u32
+	local cp: u32 = cp_in
+	if cp > 0x10FFFF or (cp >= 0xD800 and cp <= 0xDFFF) then
+		cp = 0xFFFD
+	end
+	if cp < 0x80 then
+		dst[0] = cp as u8
+		return 1
+	end
+	if cp < 0x800 then
+		dst[0] = (0xC0 | (cp >> 6)) as u8
+		dst[1] = (0x80 | (cp & 0x3F)) as u8
+		return 2
+	end
+	if cp < 0x10000 then
+		dst[0] = (0xE0 | (cp >> 12)) as u8
+		dst[1] = (0x80 | ((cp >> 6) & 0x3F)) as u8
+		dst[2] = (0x80 | (cp & 0x3F)) as u8
+		return 3
+	end
+	dst[0] = (0xF0 | (cp >> 18)) as u8
+	dst[1] = (0x80 | ((cp >> 12) & 0x3F)) as u8
+	dst[2] = (0x80 | ((cp >> 6) & 0x3F)) as u8
+	dst[3] = (0x80 | (cp & 0x3F)) as u8
+	return 4
+end
+
+// Emit one code point into dst (if dst != 0) and return byte count.
+function _emit_cp(dst: *u8, pos: u64, cp: u32): u32
+	if (dst as u64) == 0 then
+		return utf8_len(cp)
+	end
+	return utf8_encode_cp(cp, ((dst as u64) + pos) as *u8)
+end
+
+// ============================================================================
+// BOM Sniffing
+// ============================================================================
+
+export function detect_bom(src: *const u8, len: u64): (u32, u32)
+	if len >= 3 then
+		if src[0] == 0xEF and src[1] == 0xBB and src[2] == 0xBF then
+			return encdefs.ENC_UTF8, 3
+		end
+	end
+	if len >= 2 then
+		if src[0] == 0xFE and src[1] == 0xFF then
+			return encdefs.ENC_UTF16BE, 2
+		end
+		if src[0] == 0xFF and src[1] == 0xFE then
+			return encdefs.ENC_UTF16LE, 2
+		end
+	end
+	return encdefs.ENC_NONE, 0
+end
+
+// ============================================================================
+// ASCII Helpers
+// ============================================================================
+
+function _is_ws(b: u8): bool
+	return b == 0x09 or b == 0x0A or b == 0x0C or b == 0x0D or b == 0x20
+end
+
+function _lower(b: u8): u8
+	if b >= 0x41 and b <= 0x5A then
+		return (b + 0x20) as u8
+	end
+	return b
+end
+
+function _eq_ci(src: *const u8, len: u64, lit: *const u8, lit_len: u64): bool
+	if len ~= lit_len then
+		return false
+	end
+	local i: u64 = 0
+	while i < len do
+		if _lower(src[i]) ~= lit[i] then
+			return false
+		end
+		i += 1
+	end
+	return true
+end
+
+// ============================================================================
+// Extracting a Character Encoding from a Meta Element (content attr)
+// ============================================================================
+
+export function extract_meta_charset(val: *const u8, len: u64): u32
+	local pos: u64 = 0
+	while pos < len do
+		// Find next ASCII case-insensitive "charset" starting at pos
+		local found: i64 = -1
+		local i: u64 = pos
+		while (i + 7) <= len do
+			if _lower(val[i]) == 0x63 and _lower(val[i + 1]) == 0x68 and
+			   _lower(val[i + 2]) == 0x61 and _lower(val[i + 3]) == 0x72 and
+			   _lower(val[i + 4]) == 0x73 and _lower(val[i + 5]) == 0x65 and
+			   _lower(val[i + 6]) == 0x74 then
+				found = i as i64
+				break
+			end
+			i += 1
+		end
+		if found < 0 then
+			return 0
+		end
+		pos = (found as u64) + 7
+		// Skip ASCII whitespace
+		while pos < len and _is_ws(val[pos]) do
+			pos += 1
+		end
+		if pos >= len then
+			return 0
+		end
+		if val[pos] ~= 0x3D then
+			// Not '=': restart search at this character
+			continue
+		end
+		pos += 1
+		while pos < len and _is_ws(val[pos]) do
+			pos += 1
+		end
+		if pos >= len then
+			return 0
+		end
+		local c: u8 = val[pos]
+		if c == 0x22 or c == 0x27 then
+			local quote: u8 = c
+			local qend: i64 = -1
+			local j: u64 = pos + 1
+			while j < len do
+				if val[j] == quote then
+					qend = j as i64
+					break
+				end
+				j += 1
+			end
+			if qend < 0 then
+				return 0
+			end
+			return tables.encoding_lookup(((val as u64) + pos + 1) as *const u8, (qend as u64) - (pos + 1))
+		end
+		local start: u64 = pos
+		while pos < len do
+			local b: u8 = val[pos]
+			if _is_ws(b) or b == 0x3B then
+				break
+			end
+			pos += 1
+		end
+		return tables.encoding_lookup(((val as u64) + start) as *const u8, pos - start)
+	end
+	return 0
+end
+
+// ============================================================================
+// get an XML encoding (§13.2.3.2 fallback)
+// ============================================================================
+
+export function get_xml_encoding(src: *const u8, len: u64): u32
+	if len < 5 then
+		return 0
+	end
+	if src[0] ~= 0x3C or src[1] ~= 0x3F or src[2] ~= 0x78 or src[3] ~= 0x6D or src[4] ~= 0x6C then
+		return 0
+	end
+	// Find end of XML declaration '>'
+	local decl_end: i64 = -1
+	local j: u64 = 5
+	while j < len do
+		if src[j] == 0x3E then
+			decl_end = j as i64
+			break
+		end
+		j += 1
+	end
+	if decl_end < 0 then
+		return 0
+	end
+	local end_u: u64 = decl_end as u64
+	// Find lowercase subsequence "encoding" before decl_end
+	local enc_pos: i64 = -1
+	local i: u64 = 5
+	while (i + 8) <= end_u do
+		if src[i] == 0x65 and src[i + 1] == 0x6E and src[i + 2] == 0x63 and
+		   src[i + 3] == 0x6F and src[i + 4] == 0x64 and src[i + 5] == 0x69 and
+		   src[i + 6] == 0x6E and src[i + 7] == 0x67 then
+			enc_pos = i as i64
+			break
+		end
+		i += 1
+	end
+	if enc_pos < 0 then
+		return 0
+	end
+	local pos: u64 = (enc_pos as u64) + 8
+	while pos < len and src[pos] <= 0x20 do
+		pos += 1
+	end
+	if pos >= len or src[pos] ~= 0x3D then
+		return 0
+	end
+	pos += 1
+	while pos < len and src[pos] <= 0x20 do
+		pos += 1
+	end
+	if pos >= len then
+		return 0
+	end
+	local quote: u8 = src[pos]
+	if quote ~= 0x22 and quote ~= 0x27 then
+		return 0
+	end
+	pos += 1
+	local qend: i64 = -1
+	local k: u64 = pos
+	while k < len do
+		if src[k] == quote then
+			qend = k as i64
+			break
+		end
+		k += 1
+	end
+	if qend < 0 then
+		return 0
+	end
+	local vend: u64 = qend as u64
+	// Reject potentialEncoding containing any byte <= 0x20
+	local p: u64 = pos
+	while p < vend do
+		if src[p] <= 0x20 then
+			return 0
+		end
+		p += 1
+	end
+	local enc = tables.encoding_lookup(((src as u64) + pos) as *const u8, vend - pos)
+	if enc == encdefs.ENC_NONE then
+		return 0
+	end
+	if enc == encdefs.ENC_UTF16LE or enc == encdefs.ENC_UTF16BE then
+		enc = encdefs.ENC_UTF8
+	end
+	return enc
+end
+
+// ============================================================================
+// Prescan State Machine (§13.2.3.2)
+// ============================================================================
+
+// Get one attribute from prescan stream.
+// Returns: 0 = no attribute (at '>' or aborted at >), 1 = attribute found, 2 = out of bytes (abort prescan)
+function _prescan_get_attr(st: *PrescanState): u32
+	// Skip whitespace or '/'
+	while st.pos < st.limit do
+		local b0 = st.src[st.pos]
+		if _is_ws(b0) or b0 == 0x2F then
+			st.pos += 1
+		else
+			break
+		end
+	end
+	if st.pos >= st.limit then
+		st.aborted = true
+		return 2
+	end
+	if st.src[st.pos] == 0x3E then
+		return 0
+	end
+	local is_http: bool = true
+	local is_content: bool = true
+	local is_charset: bool = true
+	local name_len: u64 = 0
+	local phase: u32 = 0
+	while true do
+		if phase == 0 then
+			if st.pos >= st.limit then
+				st.aborted = true
+				return 2
+			end
+			local b = st.src[st.pos]
+			if b == 0x3D and name_len > 0 then
+				st.pos += 1
+				phase = 2
+				continue
+			end
+			if _is_ws(b) then
+				phase = 1
+				continue
+			end
+			if b == 0x2F or b == 0x3E then
+				st.val_start = st.pos
+				st.val_len = 0
+				break
+			end
+			local lb = _lower(b)
+			if is_http then
+				if name_len >= 10 or lb ~= _http_char(name_len) then
+					is_http = false
+				end
+			end
+			if is_content then
+				if name_len >= 7 or lb ~= _content_char(name_len) then
+					is_content = false
+				end
+			end
+			if is_charset then
+				if name_len >= 7 or lb ~= _charset_char(name_len) then
+					is_charset = false
+				end
+			end
+			name_len += 1
+			st.pos += 1
+			continue
+		end
+		if phase == 1 then
+			while st.pos < st.limit and _is_ws(st.src[st.pos]) do
+				st.pos += 1
+			end
+			if st.pos >= st.limit then
+				st.aborted = true
+				return 2
+			end
+			if st.src[st.pos] ~= 0x3D then
+				st.val_start = st.pos
+				st.val_len = 0
+				break
+			end
+			st.pos += 1
+			phase = 2
+			continue
+		end
+		// phase == 2: value
+		while st.pos < st.limit and _is_ws(st.src[st.pos]) do
+			st.pos += 1
+		end
+		if st.pos >= st.limit then
+			st.aborted = true
+			return 2
+		end
+		local vb = st.src[st.pos]
+		if vb == 0x22 or vb == 0x27 then
+			local quote: u8 = vb
+			st.pos += 1
+			local vstart: u64 = st.pos
+			local closed: bool = false
+			while st.pos < st.limit do
+				if st.src[st.pos] == quote then
+					st.val_start = vstart
+					st.val_len = st.pos - vstart
+					st.pos += 1
+					closed = true
+					break
+				end
+				st.pos += 1
+			end
+			if not closed then
+				st.aborted = true
+				return 2
+			end
+			break
+		end
+		// Unquoted value
+		local vstart2: u64 = st.pos
+		while st.pos < st.limit do
+			local b2 = st.src[st.pos]
+			if _is_ws(b2) or b2 == 0x3E then
+				break
+			end
+			st.pos += 1
+		end
+		st.val_start = vstart2
+		st.val_len = st.pos - vstart2
+		break
+	end
+	if name_len == 10 and is_http then
+		st.name_kind = 1
+		return 1
+	end
+	if name_len == 7 and is_content then
+		st.name_kind = 2
+		return 1
+	end
+	if name_len == 7 and is_charset then
+		st.name_kind = 3
+		return 1
+	end
+	st.name_kind = 0
+	return 1
+end
+
+function _http_char(idx: u64): u8
+	local s: *const u8 = "http-equiv" as *const u8
+	return s[idx]
+end
+
+function _content_char(idx: u64): u8
+	local s: *const u8 = "content" as *const u8
+	return s[idx]
+end
+
+function _charset_char(idx: u64): u8
+	local s: *const u8 = "charset" as *const u8
+	return s[idx]
+end
+
+export function prescan_meta(doc: *dom.Doc, src: *const u8, len: u64): u32
+	local _doc = doc
+	local limit: u64 = len
+	if limit == 0 then
+		return 0
+	end
+	// Prescan for UTF-16 XML declarations
+	if limit >= 6 then
+		if src[0] == 0x3C and src[1] == 0x00 and src[2] == 0x3F and
+		   src[3] == 0x00 and src[4] == 0x78 and src[5] == 0x00 then
+			return encdefs.ENC_UTF16LE
+		end
+		if src[0] == 0x00 and src[1] == 0x3C and src[2] == 0x00 and
+		   src[3] == 0x3F and src[4] == 0x00 and src[5] == 0x78 then
+			return encdefs.ENC_UTF16BE
+		end
+	end
+	local pos: u64 = 0
+	while pos < limit do
+		local c: u8 = src[pos]
+		if c ~= 0x3C then
+			pos += 1
+			continue
+		end
+		// Comment: <!-- ... -->
+		if (pos + 4) <= limit and src[pos + 1] == 0x21 and src[pos + 2] == 0x2D and src[pos + 3] == 0x2D then
+			// Search for --> starting at pos+2 (the two dashes may be the same as '<!--')
+			local closed: bool = false
+			local i: u64 = pos + 2
+			while (i + 3) <= limit do
+				if src[i] == 0x2D and src[i + 1] == 0x2D and src[i + 2] == 0x3E then
+					pos = i + 3
+					closed = true
+					break
+				end
+				i += 1
+			end
+			if not closed then
+				return get_xml_encoding(src, limit)
+			end
+			continue
+		end
+		// <meta followed by ASCII whitespace or '/'
+		if (pos + 6) <= limit then
+			if _lower(src[pos + 1]) == 0x6D and _lower(src[pos + 2]) == 0x65 and
+			   _lower(src[pos + 3]) == 0x74 and _lower(src[pos + 4]) == 0x61 then
+				local delim: u8 = src[pos + 5]
+				if _is_ws(delim) or delim == 0x2F then
+					pos += 5
+					local st: PrescanState = {
+						src = src, limit = limit, pos = pos,
+						name_kind = 0, val_start = 0, val_len = 0, aborted = false
+					}
+					local got_pragma: bool = false
+					local need_pragma: u32 = 0   // 0=null, 1=true, 2=false
+					local charset_id: u32 = 0
+					local seen_http: bool = false
+					local seen_content: bool = false
+					local seen_charset: bool = false
+					// Attributes loop
+					while true do
+						local r = _prescan_get_attr(&st)
+						if r == 2 then
+							return get_xml_encoding(src, limit)
+						end
+						if r == 0 then
+							break
+						end
+						local kind: u32 = st.name_kind
+						if kind ~= 0 then
+							if kind == 1 then
+								if seen_http then
+									continue
+								end
+								seen_http = true
+								local vp = ((src as u64) + st.val_start) as *const u8
+								if _eq_ci(vp, st.val_len, "content-type" as *const u8, 12) then
+									got_pragma = true
+								end
+							elseif kind == 2 then
+								if seen_content then
+									continue
+								end
+								seen_content = true
+								local vp = ((src as u64) + st.val_start) as *const u8
+								local e = extract_meta_charset(vp, st.val_len)
+								if e ~= 0 and charset_id == 0 then
+									charset_id = e
+									need_pragma = 1
+								end
+							else
+								if seen_charset then
+									continue
+								end
+								seen_charset = true
+								local vp = ((src as u64) + st.val_start) as *const u8
+								charset_id = tables.encoding_lookup(vp, st.val_len)
+								need_pragma = 2
+							end
+						end
+					end
+					// Processing step
+					if need_pragma == 0 then
+						// next byte
+					elseif need_pragma == 1 and not got_pragma then
+						// next byte
+					elseif charset_id == 0 then
+						// charset is failure -> next byte
+					else
+						if charset_id == encdefs.ENC_UTF16LE or charset_id == encdefs.ENC_UTF16BE then
+							charset_id = encdefs.ENC_UTF8
+						end
+						if charset_id == encdefs.ENC_X_USER_DEFINED then
+							charset_id = encdefs.ENC_WINDOWS_1252
+						end
+						return charset_id
+					end
+					// Advance past '>' (or whatever st.pos points at)
+					pos = st.pos
+					if pos < limit then
+						pos += 1
+					end
+					continue
+				end
+			end
+		end
+		// Tag: '<' optionally '/' then ASCII alpha
+		if (pos + 1) < limit then
+			local n1: u8 = src[pos + 1]
+			local tag_alpha: bool = false
+			local tag_pos: u64 = pos + 1
+			if n1 == 0x2F then
+				if (pos + 2) < limit then
+					tag_pos = pos + 2
+					local n2: u8 = src[pos + 2]
+					if (n2 >= 0x41 and n2 <= 0x5A) or (n2 >= 0x61 and n2 <= 0x7A) then
+						tag_alpha = true
+					end
+				end
+			else
+				if (n1 >= 0x41 and n1 <= 0x5A) or (n1 >= 0x61 and n1 <= 0x7A) then
+					tag_alpha = true
+				end
+			end
+			if tag_alpha then
+				// Advance to next whitespace or '>'
+				pos = tag_pos
+				while pos < limit do
+					local b: u8 = src[pos]
+					if _is_ws(b) or b == 0x3E then
+						break
+					end
+					pos += 1
+				end
+				if pos >= limit then
+					return get_xml_encoding(src, limit)
+				end
+				// Repeatedly get attributes until none, then next byte
+				local st2: PrescanState = {
+					src = src, limit = limit, pos = pos,
+					name_kind = 0, val_start = 0, val_len = 0, aborted = false
+				}
+				while true do
+					local r2 = _prescan_get_attr(&st2)
+					if r2 == 2 then
+						return get_xml_encoding(src, limit)
+					end
+					if r2 == 0 then
+						break
+					end
+				end
+				pos = st2.pos
+				if pos < limit then
+					pos += 1
+				end
+				continue
+			end
+		end
+		// <! / </ / <? : advance to next '>'
+		if (pos + 1) < limit then
+			local n2: u8 = src[pos + 1]
+			if n2 == 0x21 or n2 == 0x2F or n2 == 0x3F then
+				local gt: i64 = -1
+				local i2: u64 = pos + 1
+				while i2 < limit do
+					if src[i2] == 0x3E then
+						gt = i2 as i64
+						break
+					end
+					i2 += 1
+				end
+				if gt < 0 then
+					return get_xml_encoding(src, limit)
+				end
+				pos = (gt as u64) + 1
+				continue
+			end
+		end
+		// Any other byte
+		pos += 1
+	end
+	return get_xml_encoding(src, limit)
+end
+
+// ============================================================================
+// Sniffing (§13.2.3.2): BOM > transport > prescan > default windows-1252
+// ============================================================================
+
+export function sniff(doc: *dom.Doc, src: *const u8, len: u64, transport_enc: u32): (u32, u32)
+	local enc, bom = detect_bom(src, len)
+	if enc ~= 0 then
+		return enc, bom
+	end
+	if transport_enc ~= 0 then
+		return transport_enc, 0
+	end
+	local meta = prescan_meta(doc, src, len)
+	if meta ~= 0 then
+		return meta, 0
+	end
+	return encdefs.ENC_WINDOWS_1252, 0
+end
+
+// ============================================================================
+// Transcoding to UTF-8 (two-pass exact length then allocate & write)
+// ============================================================================
+
+function _decode_utf8(src: *const u8, len: u64, dst: *u8): u64
+	local i: u64 = 0
+	if len >= 3 then
+		if src[0] == 0xEF and src[1] == 0xBB and src[2] == 0xBF then
+			i = 3
+		end
+	end
+	local out: u64 = 0
+	local needed: u32 = 0
+	local seen: u32 = 0
+	local cp: u32 = 0
+	local lo: u32 = 0x80
+	local hi: u32 = 0xBF
+	while i < len do
+		local b: u32 = src[i] as u32
+		if needed == 0 then
+			i += 1
+			if b <= 0x7F then
+				out += _emit_cp(dst, out, b) as u64
+			elseif b >= 0xC2 and b <= 0xDF then
+				needed = 1
+				seen = 0
+				cp = b & 0x1F
+				lo = 0x80
+				hi = 0xBF
+			elseif b >= 0xE0 and b <= 0xEF then
+				needed = 2
+				seen = 0
+				cp = b & 0x0F
+				if b == 0xE0 then
+					lo = 0xA0
+				else
+					lo = 0x80
+				end
+				if b == 0xED then
+					hi = 0x9F
+				else
+					hi = 0xBF
+				end
+			elseif b >= 0xF0 and b <= 0xF4 then
+				needed = 3
+				seen = 0
+				cp = b & 0x07
+				if b == 0xF0 then
+					lo = 0x90
+				else
+					lo = 0x80
+				end
+				if b == 0xF4 then
+					hi = 0x8F
+				else
+					hi = 0xBF
+				end
+			else
+				out += _emit_cp(dst, out, 0xFFFD) as u64
+			end
+		else
+			if b < lo or b > hi then
+				out += _emit_cp(dst, out, 0xFFFD) as u64
+				needed = 0
+				seen = 0
+				cp = 0
+				lo = 0x80
+				hi = 0xBF
+				// Reprocess same byte without advancing i
+			else
+				i += 1
+				cp = (cp << 6) | (b & 0x3F)
+				seen += 1
+				lo = 0x80
+				hi = 0xBF
+				if seen == needed then
+					out += _emit_cp(dst, out, cp) as u64
+					needed = 0
+					seen = 0
+					cp = 0
+				end
+			end
+		end
+	end
+	if needed ~= 0 then
+		out += _emit_cp(dst, out, 0xFFFD) as u64
+	end
+	return out
+end
+
+function _decode_single_byte(enc_id: u32, src: *const u8, len: u64, dst: *u8): u64
+	local out: u64 = 0
+	local i: u64 = 0
+	while i < len do
+		local b: u32 = src[i] as u32
+		local cp: u32 = 0
+		if b < 0x80 then
+			cp = b
+		elseif enc_id == encdefs.ENC_REPLACEMENT then
+			cp = 0xFFFD
+		else
+			cp = tables.single_byte_cp(enc_id, b)
+		end
+		out += _emit_cp(dst, out, cp) as u64
+		i += 1
+	end
+	return out
+end
+
+function _decode_utf16(be: bool, src: *const u8, len: u64, dst: *u8): u64
+	local i: u64 = 0
+	if len >= 2 then
+		if be then
+			if src[0] == 0xFE and src[1] == 0xFF then
+				i = 2
+			end
+		else
+			if src[0] == 0xFF and src[1] == 0xFE then
+				i = 2
+			end
+		end
+	end
+	local out: u64 = 0
+	local lead: u32 = 0
+	while (i + 2) <= len do
+		local unit: u32 = 0
+		if be then
+			unit = ((src[i] as u32) << 8) | (src[i + 1] as u32)
+		else
+			unit = (src[i] as u32) | ((src[i + 1] as u32) << 8)
+		end
+		i += 2
+		if lead ~= 0 then
+			if unit >= 0xDC00 and unit <= 0xDFFF then
+				local cp: u32 = 0x10000 + ((lead - 0xD800) << 10) + (unit - 0xDC00)
+				out += _emit_cp(dst, out, cp) as u64
+				lead = 0
+				continue
+			end
+			out += _emit_cp(dst, out, 0xFFFD) as u64
+			lead = 0
+		end
+		if unit >= 0xD800 and unit <= 0xDBFF then
+			lead = unit
+		elseif unit >= 0xDC00 and unit <= 0xDFFF then
+			out += _emit_cp(dst, out, 0xFFFD) as u64
+		else
+			out += _emit_cp(dst, out, unit) as u64
+		end
+	end
+	if lead ~= 0 then
+		out += _emit_cp(dst, out, 0xFFFD) as u64
+	end
+	if i < len then
+		out += _emit_cp(dst, out, 0xFFFD) as u64
+	end
+	return out
+end
+
+function _transcode(enc_id: u32, src: *const u8, len: u64, dst: *u8): u64
+	if enc_id == encdefs.ENC_UTF8 then
+		return _decode_utf8(src, len, dst)
+	end
+	if enc_id == encdefs.ENC_UTF16LE then
+		return _decode_utf16(false, src, len, dst)
+	end
+	if enc_id == encdefs.ENC_UTF16BE then
+		return _decode_utf16(true, src, len, dst)
+	end
+	return _decode_single_byte(enc_id, src, len, dst)
+end
+
+export function decode_to_doc(doc: *dom.Doc, src: *const u8, len: u64, transport_enc: u32, out: *DecodedInput): u32
+	local enc_id, bom_len = sniff(doc, src, len, transport_enc)
+	local measured = _transcode(enc_id, src, len, 0 as *u8)
+	local alloc_bytes: u64 = measured + 1
+	if alloc_bytes < 16 then
+		alloc_bytes = 16
+	end
+	local buf = dom.alloc_raw(doc, alloc_bytes)
+	if (buf as u64) == 0 then
+		out.ptr = 0 as *u8
+		out.len = 0
+		out.encoding = enc_id
+		out.bom_len = bom_len
+		out.alloc_bytes = 0
+		return ENC_ERR_OOM
+	end
+	local written = _transcode(enc_id, src, len, buf)
+	out.ptr = buf
+	out.len = written
+	out.encoding = enc_id
+	out.bom_len = bom_len
+	out.alloc_bytes = alloc_bytes
+	return ENC_OK
+end
+
+export function free_decoded(doc: *dom.Doc, di: *DecodedInput)
+	if di.alloc_bytes > 0 then
+		dom.free_raw(doc, di.ptr, di.alloc_bytes)
+	end
+	di.ptr = 0 as *u8
+	di.len = 0
+	di.encoding = 0
+	di.bom_len = 0
+	di.alloc_bytes = 0
+end
+
+end

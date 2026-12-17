@@ -178,6 +178,14 @@ function _doc_free(doc: *Doc, ptr: *u8, bytes: u64)
 	end
 end
 
+export function alloc_raw(doc: *Doc, bytes: u64): *u8
+	return _doc_alloc(doc, bytes)
+end
+
+export function free_raw(doc: *Doc, ptr: *u8, bytes: u64)
+	_doc_free(doc, ptr, bytes)
+end
+
 function _pagedir_grow(dir: *PageDir, doc: *Doc): bool
 	local new_cap: u32 = 8
 	if dir.cap > 0 then

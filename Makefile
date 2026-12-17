@@ -22,11 +22,9 @@ endif
 
 HT_HYDRO_ASM := \
 	hypertext/atoms_defs.asm \
+	hypertext/encoding_defs.asm \
 	hypertext/dom.asm \
-	hypertext/encoding.asm \
-	hypertext/tokenizer.asm \
-	hypertext/tree.asm \
-	hypertext/serialize.asm
+	hypertext/encoding.asm
 
 HT_ASM_HAND := \
 	hypertext/rt.asm \
@@ -42,18 +40,21 @@ all: tables hydro check
 $(BUILD_DIR):
 	@mkdir -p $(BUILD_DIR)
 
-tables: hypertext/tables.asm src/atoms_defs.hydro
+tables: hypertext/tables.asm src/atoms_defs.hydro src/encoding_defs.hydro
 
-hypertext/tables.asm src/atoms_defs.hydro: tools/gen_tables.py
+hypertext/tables.asm src/atoms_defs.hydro src/encoding_defs.hydro: tools/gen_tables.py tools/single_byte_tables.py tools/encoding_meta.py
 	$(PYTHON) tools/gen_tables.py
 
 hypertext/atoms_defs.asm: src/atoms_defs.hydro
 	$(HYDRO) compile -t portable --reproducible $< -o $@
 
+hypertext/encoding_defs.asm: src/encoding_defs.hydro
+	$(HYDRO) compile -t portable --reproducible $< -o $@
+
 hypertext/dom.asm: src/dom.hydro hypertext/atoms_defs.asm hypertext/tables.asm hypertext/rt.asm
 	$(HYDRO) compile -t portable --reproducible $< -o $@
 
-hypertext/encoding.asm: src/encoding.hydro hypertext/tables.asm
+hypertext/encoding.asm: src/encoding.hydro hypertext/encoding_defs.asm hypertext/dom.asm hypertext/tables.asm
 	$(HYDRO) compile -t portable --reproducible $< -o $@
 
 hypertext/tokenizer.asm: src/tokenizer.hydro hypertext/atoms_defs.asm hypertext/tables.asm hypertext/scan.asm hypertext/dom.asm

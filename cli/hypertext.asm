@@ -110,7 +110,7 @@ contract _cmd_fragment
 end
 
 contract _cmd_tokenize
-	inputs    abi.arg0
+	inputs    abi.arg0, abi.arg1
 	outputs   abi.ret0
 	clobbers  abi.volatile, abi.syscall_clobbers, flags
 	stack_net 0
@@ -145,16 +145,20 @@ align 4
 _cli_alloc:
 	do
 		let a0 @ abi.arg0, a1 @ abi.arg1
-		let r0 @ abi.ret0, t0 @ abi.t0, t1 @ abi.t1
-		frame save abi.lr, align 16
-			t0 := a0
-			if t0 ~= 0 then
-				t1 = mem64[t0]
-				t1 += a1
-				mem64[t0] = t1
-			end
-			a0 := a1
+		let r0 @ abi.ret0, t0 @ abi.t0
+		let sv0 @ abi.s0, sv1 @ abi.s1
+		frame save abi.lr, abi.s0, abi.s1, align 16
+			sv0 := a0
+			sv1 := a1
+			a0 := sv1
 			invoke vm.alloc_rw
+			if r0 ~= 0 then
+				if sv0 ~= 0 then
+					t0 = mem64[sv0]
+					t0 += sv1
+					mem64[sv0] = t0
+				end
+			end
 		end
 		ret
 	end
@@ -349,12 +353,15 @@ _read_input:
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
 		let sv0 @ abi.s0, sv1 @ abi.s1, sv2 @ abi.s2, sv3 @ abi.s3, sv4 @ abi.s4
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(fd: u64, is_file_fd: u64), align 16
 			sv0 := a0
 			sv1 := a1
 			sv2 = 0
 			sv3 = 0
 			sv4 = 0
+			t0 = 0
+			mem64[stack + frame.fd] = t0
+			mem64[stack + frame.is_file_fd] = t0
 			// stdin if path == 0 or path == "-"
 			if sv0 == 0 then
 				goto .ri_stdin
@@ -372,6 +379,9 @@ _read_input:
 			invoke osfs.file_size
 			if r0 <s 0 then
 				goto .ri_fail
+			end
+			if r0 == 0 then
+				goto .ri_file_stream
 			end
 			sv3 := r0
 			sv3 += 1
@@ -396,16 +406,30 @@ _read_input:
 			r0 := sv2
 			r1 := sv4
 			goto .ri_done
+			.ri_file_stream:
+			a0 := sv0
+			invoke osfs.open_ro
+			if r0 <s 0 then
+				goto .ri_fail
+			end
+			mem64[stack + frame.fd] = r0
+			t0 = 1
+			mem64[stack + frame.is_file_fd] = t0
+			goto .ri_stream
 			.ri_stdin:
+			t0 = 0
+			mem64[stack + frame.fd] = t0
+			mem64[stack + frame.is_file_fd] = t0
+			.ri_stream:
 			movi @sv3, 65536
 			a0 := sv3
 			invoke vm.alloc_rw
 			if r0 == 0 then
-				goto .ri_fail
+				goto .ri_free_fail
 			end
 			sv2 := r0
 			sv4 = 0
-			.ri_stdin_loop:
+			.ri_stream_loop:
 			if sv4 >=u sv3 then
 				t0 := sv3
 				t0 += t0
@@ -424,26 +448,41 @@ _read_input:
 				t0 += t0
 				sv3 := t0
 			end
-			a0 = 0
+			a0 = mem64[stack + frame.fd]
 			a1 := sv2
 			a1 += sv4
 			a2 := sv3
 			a2 -= sv4
-			invoke io.read
+			t0 = mem64[stack + frame.is_file_fd]
+			if t0 ~= 0 then
+				invoke osfs.read
+			else
+				invoke io.read
+			end
 			if r0 <s 0 then
 				goto .ri_free_fail
 			end
 			if r0 == 0 then
-				goto .ri_stdin_eof
+				goto .ri_stream_eof
 			end
 			sv4 += r0
-			goto .ri_stdin_loop
-			.ri_stdin_eof:
+			goto .ri_stream_loop
+			.ri_stream_eof:
+			t0 = mem64[stack + frame.is_file_fd]
+			if t0 ~= 0 then
+				a0 = mem64[stack + frame.fd]
+				invoke osfs.close
+			end
 			mem64[sv1] = sv3
 			r0 := sv2
 			r1 := sv4
 			goto .ri_done
 			.ri_free_fail:
+			t0 = mem64[stack + frame.is_file_fd]
+			if t0 ~= 0 then
+				a0 = mem64[stack + frame.fd]
+				invoke osfs.close
+			end
 			if sv2 ~= 0 then
 				a0 := sv2
 				a1 := sv3
@@ -619,6 +658,9 @@ _cmd_parse:
 			a0 := sv0
 			invoke _read_input
 			if r0 == 0 then
+				addr.near @a0, lit_err_read
+				a1 = 28
+				invoke _err
 				goto .cp_done
 			end
 			mem64[stack + frame.inptr] = r0
@@ -676,7 +718,7 @@ _cmd_fragment:
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
 		let sv0 @ abi.s0, sv1 @ abi.s1, sv2 @ abi.s2, sv3 @ abi.s3, sv4 @ abi.s4
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(tagptr: u64, taglen: u64, ns: u64, atom: u64, docp: u64, inptr: u64, inlen: u64, incap: u64, docok: u64, result: u64), align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(tagptr: u64, taglen: u64, ns: u64, atom: u64, docp: u64, inptr: u64, inlen: u64, incap: u64, docok: u64, result: u64, lbuf: u8[128]), align 16
 			sv0 := a0
 			sv1 := a1
 			sv2 := a2
@@ -750,6 +792,33 @@ _cmd_fragment:
 			end
 			t0 = 1
 			mem64[stack + frame.docok] = t0
+			// ASCII-lowercase HTML namespace context tag names (<= 128 bytes)
+			t0 = mem64[stack + frame.ns]
+			if t0 == 0 then
+				t1 = mem64[stack + frame.taglen]
+				if t1 >u 0 then
+					if t1 <=u 128 then
+						sv3 = mem64[stack + frame.tagptr]
+						addr_stack @a0, frame.lbuf
+						t0 = 0
+						while t0 <u t1 do
+							a2 := sv3
+							a2 += t0
+							a1 = mem8[a2]
+							if a1 >=u 'A' then
+								if a1 <=u 'Z' then
+									a1 += 32
+								end
+							end
+							a2 := a0
+							a2 += t0
+							mem8[a2] = a1
+							t0 += 1
+						end
+						mem64[stack + frame.tagptr] = a0
+					end
+				end
+			end
 			a2 = mem64[stack + frame.taglen]
 			a1 = mem64[stack + frame.tagptr]
 			a0 := sv4
@@ -762,6 +831,9 @@ _cmd_fragment:
 			a0 := sv1
 			invoke _read_input
 			if r0 == 0 then
+				addr.near @a0, lit_err_read
+				a1 = 28
+				invoke _err
 				goto .cf_done
 			end
 			mem64[stack + frame.inptr] = r0
@@ -976,22 +1048,21 @@ _print_token:
 align 4
 _cmd_tokenize:
 	do
-		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3, a4 @ abi.arg4
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
 		let sv0 @ abi.s0, sv1 @ abi.s1, sv2 @ abi.s2, sv3 @ abi.s3, sv4 @ abi.s4
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(path: u64, docp: u64, tokp: u64, inptr: u64, inlen: u64, incap: u64, docok: u64, result: u64), align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(path: u64, script: u64, docp: u64, tokp: u64, inptr: u64, inlen: u64, incap: u64, docok: u64, tokok: u64, diok: u64, result: u64, di: u8[32]), align 16
 			mem64[stack + frame.path] = a0
+			mem64[stack + frame.script] = a1
 			t0 = 0
 			mem64[stack + frame.docp] = t0
-			t0 = 0
 			mem64[stack + frame.tokp] = t0
-			t0 = 0
 			mem64[stack + frame.inptr] = t0
-			t0 = 0
 			mem64[stack + frame.incap] = t0
-			t0 = 0
 			mem64[stack + frame.docok] = t0
+			mem64[stack + frame.tokok] = t0
+			mem64[stack + frame.diok] = t0
 			t0 = 1
 			mem64[stack + frame.result] = t0
 			a0 = 1024
@@ -1015,10 +1086,25 @@ _cmd_tokenize:
 			a0 = mem64[stack + frame.path]
 			invoke _read_input
 			if r0 == 0 then
+				addr.near @a0, lit_err_read
+				a1 = 28
+				invoke _err
 				goto .ct_done
 			end
 			mem64[stack + frame.inptr] = r0
 			mem64[stack + frame.inlen] = r1
+			// decode input with WHATWG encoding sniff (BOM / UTF-16 / <meta charset>)
+			addr_stack @a4, frame.di
+			a3 = 0
+			a2 = mem64[stack + frame.inlen]
+			a1 = mem64[stack + frame.inptr]
+			a0 := sv0
+			invoke ht.decode_to_doc
+			if r0 ~= 0 then
+				goto .ct_done
+			end
+			t0 = 1
+			mem64[stack + frame.diok] = t0
 			a0 = 1024
 			invoke vm.alloc_rw
 			if r0 == 0 then
@@ -1032,10 +1118,19 @@ _cmd_tokenize:
 			if r0 ~= 0 then
 				goto .ct_done
 			end
-			a2 = mem64[stack + frame.inlen]
-			a1 = mem64[stack + frame.inptr]
+			t0 = 1
+			mem64[stack + frame.tokok] = t0
+			a0 := sv1
+			a1 = mem64[stack + frame.script]
+			invoke ht.tokenizer_set_scripting
+			addr_stack @t0, frame.di
+			a1 = mem64[t0]
+			a2 = mem64[t0 + 8]
 			a0 := sv1
 			invoke ht.tokenizer_feed
+			if r0 ~= 0 then
+				goto .ct_done
+			end
 			a0 := sv1
 			invoke ht.tokenizer_end
 			.ct_loop:
@@ -1062,13 +1157,22 @@ _cmd_tokenize:
 			t0 = 0
 			mem64[stack + frame.result] = t0
 			.ct_done:
-			t0 = mem64[stack + frame.tokp]
+			t0 = mem64[stack + frame.tokok]
 			if t0 ~= 0 then
 				a0 = mem64[stack + frame.tokp]
 				invoke ht.tokenizer_destroy
+			end
+			t0 = mem64[stack + frame.tokp]
+			if t0 ~= 0 then
 				a0 = mem64[stack + frame.tokp]
 				a1 = 1024
 				invoke vm.free
+			end
+			t0 = mem64[stack + frame.diok]
+			if t0 ~= 0 then
+				a0 = mem64[stack + frame.docp]
+				addr_stack @a1, frame.di
+				invoke ht.free_decoded
 			end
 			t0 = mem64[stack + frame.inptr]
 			if t0 ~= 0 then
@@ -1132,6 +1236,9 @@ _cmd_bench:
 			a0 = mem64[stack + frame.path]
 			invoke _read_input
 			if r0 == 0 then
+				addr.near @a0, lit_err_read
+				a1 = 28
+				invoke _err
 				goto .cb_done
 			end
 			mem64[stack + frame.inptr] = r0
@@ -1220,11 +1327,42 @@ _cmd_bench:
 			a3 = 10
 			t1 *= a3
 			mem64[stack + frame.total] = t1
-			movi @a3, 100000
-			t1 *= a3
-			a1 := t0
-			a0 := t1
-			invoke _udiv
+			// prevent u64 overflow in total * 100000 for huge inputs
+			movi @a3, 1000000
+			if t0 >=u a3 then
+				a0 := t0
+				movi @a1, 1000
+				invoke _udiv
+				sv1 := r0
+				t1 = mem64[stack + frame.total]
+				sv2 := t1
+				movi @a3, 100000000000
+				if sv2 >u a3 then
+					a0 := sv2
+					movi @a1, 1000
+					invoke _udiv
+					sv2 := r0
+					a0 := sv1
+					movi @a1, 1000
+					invoke _udiv
+					if r0 == 0 then
+						r0 = 1
+					end
+					sv1 := r0
+				end
+				t1 := sv2
+				a3 = 100
+				t1 *= a3
+				a0 := t1
+				a1 := sv1
+				invoke _udiv
+			else
+				movi @a3, 100000
+				t1 *= a3
+				a1 := t0
+				a0 := t1
+				invoke _udiv
+			end
 			mem64[stack + frame.mbs100] = r0
 			addr.near @a0, lit_bench_out
 			a1 = 7
@@ -1329,6 +1467,48 @@ main:
 				goto .mn_done
 			end
 			sv0 := a1
+			// Recognize --help and -h anywhere in argv -> stdout, exit 0
+			t0 = 1
+			mem64[stack + frame.idx] = t0
+			.mn_help_loop:
+			t0 = mem64[stack + frame.idx]
+			t1 = mem64[stack + frame.argc]
+			if t0 >=u t1 then
+				goto .mn_help_done
+			end
+			a3 := t0
+			a3 <<= 3
+			t1 = sv0
+			t1 += a3
+			sv2 = mem64[t1]
+			t0 += 1
+			mem64[stack + frame.idx] = t0
+			a0 := sv2
+			addr.near @a1, lit_help
+			a2 = 6
+			invoke _streq
+			if r0 ~= 0 then
+				addr.near @a0, lit_usage
+				a1 = 99
+				invoke _out
+				t0 = 0
+				mem64[stack + frame.result] = t0
+				goto .mn_done
+			end
+			a0 := sv2
+			addr.near @a1, lit_h
+			a2 = 2
+			invoke _streq
+			if r0 ~= 0 then
+				addr.near @a0, lit_usage
+				a1 = 99
+				invoke _out
+				t0 = 0
+				mem64[stack + frame.result] = t0
+				goto .mn_done
+			end
+			goto .mn_help_loop
+			.mn_help_done:
 			sv1 = mem64[sv0 + 8]
 			mem64[stack + frame.cmd] = sv1
 			t0 = 99
@@ -1391,6 +1571,13 @@ main:
 				goto .mn_done
 			end
 			t0 = mem64[sv0 + 16]
+			t1 = mem8[t0]
+			if t1 == '-' then
+				addr.near @a0, lit_usage
+				a1 = 99
+				invoke _err
+				goto .mn_done
+			end
 			mem64[stack + frame.context] = t0
 			t0 = 3
 			mem64[stack + frame.idx] = t0
@@ -1421,6 +1608,16 @@ main:
 				mem64[stack + frame.script] = t0
 				goto .mn_opts_loop
 			end
+			t0 = mem8[sv2]
+			if t0 == '-' then
+				t1 = mem8[sv2 + 1]
+				if t1 ~= 0 then
+					addr.near @a0, lit_usage
+					a1 = 99
+					invoke _err
+					goto .mn_done
+				end
+			end
 			t0 = mem64[stack + frame.path]
 			if t0 == 0 then
 				mem64[stack + frame.path] = sv2
@@ -1442,6 +1639,7 @@ main:
 					invoke _cmd_parse
 					mem64[stack + frame.result] = r0
 				when 2 then
+					a1 = mem64[stack + frame.script]
 					a0 = mem64[stack + frame.path]
 					invoke _cmd_tokenize
 					mem64[stack + frame.result] = r0
@@ -1468,6 +1666,9 @@ main:
 // ============================================================================
 
 lit_usage:      byte "usage: hypertext <parse|tree|tokenize|fragment <ctx>|bench> [--no-script] [file] (use - for stdin)\n"
+lit_err_read:   byte "error: failed to read input\n"
+lit_help:       byte "--help"
+lit_h:          byte "-h"
 lit_parse:      byte "parse"
 lit_tree:       byte "tree"
 lit_tokenize:   byte "tokenize"

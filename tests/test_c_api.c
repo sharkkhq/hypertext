@@ -39,6 +39,39 @@ static int eq_bytes(const char *got, uint64_t got_len, const char *exp) {
     return got_len == n && memcmp(got, exp, n) == 0;
 }
 
+typedef struct {
+    char buf[4096];
+    uint64_t len;
+    uint64_t calls;
+} cb_sink_t;
+
+static uint64_t test_write_cb(void *ctx, const uint8_t *ptr, uint64_t len) {
+    cb_sink_t *s = (cb_sink_t *)ctx;
+    s->calls++;
+    if (s->len + len < sizeof s->buf) {
+        memcpy(s->buf + s->len, ptr, (size_t)len);
+    }
+    s->len += len;
+    return 0;
+}
+
+typedef struct {
+    uint32_t inserts;
+    uint32_t removes;
+    uint32_t attrs;
+    uint32_t texts;
+    uint32_t last_node;
+} mut_log_t;
+
+static void test_mut_cb(void *ctx, uint32_t event_kind, uint32_t node_id) {
+    mut_log_t *m = (mut_log_t *)ctx;
+    m->last_node = node_id;
+    if (event_kind == HT_MUT_INSERT) m->inserts++;
+    else if (event_kind == HT_MUT_REMOVE) m->removes++;
+    else if (event_kind == HT_MUT_ATTR) m->attrs++;
+    else if (event_kind == HT_MUT_TEXT) m->texts++;
+}
+
 int main(void) {
     CHECK(sizeof(ht_node_t) == 32, "sizeof ht_node_t");
     CHECK(sizeof(ht_attr_t) == 16, "sizeof ht_attr_t");
@@ -312,6 +345,127 @@ int main(void) {
         CHECK(ht_dom_next_sibling_of(&doc, t1) == t2, "t1 next sibling is t2");
         ht_dom_reset(&doc);
         CHECK(stats.live == 0, "dom_reset frees all after M6 regressions");
+    }
+
+    /* 8. Extended C ABI: doc accessors, get_attr, node_text, mutation hooks,
+     * encoding lookup/name/sniff, streaming serializer callbacks, dom_destroy */
+    {
+        CHECK(sizeof(ht_mutation_hooks_t) == 16, "sizeof ht_mutation_hooks_t");
+        CHECK(sizeof(ht_sniff_result_t) == 16, "sizeof ht_sniff_result_t");
+
+        /* Quirks mode: no doctype -> HT_QUIRKS_FULL */
+        const char *quirky = "<p>q</p>";
+        CHECK(ht_parse_utf8(&doc, (const uint8_t *)quirky, strlen(quirky), 1) != 0, "parse quirky");
+        CHECK(ht_dom_root(&doc) != 0, "dom_root non-zero");
+        CHECK(ht_dom_doctype(&doc) == 0, "dom_doctype == 0 without doctype");
+        CHECK(ht_dom_quirks_mode(&doc) == HT_QUIRKS_FULL, "quirks mode full");
+        CHECK(ht_dom_node_count(&doc) >= 5, "node_count >= 5");
+        ht_dom_destroy(&doc);
+        CHECK(stats.live == 0, "dom_destroy frees all");
+        CHECK(ht_dom_root(&doc) == 0 && ht_dom_node_count(&doc) == 0, "after destroy root/count 0");
+
+        /* Standards mode: doctype + attrs + text/comment/PI + callback serializers */
+        const char *std_html =
+            "<!doctype html><div id=\"main\" data-empty=\"\">hello<!--cmt--><?pi body?></div>";
+        uint32_t sroot = ht_parse_utf8(&doc, (const uint8_t *)std_html, strlen(std_html), 1);
+        CHECK(sroot != 0, "parse std_html");
+        CHECK(ht_dom_root(&doc) != 0, "dom_root set");
+        CHECK(ht_dom_doctype(&doc) != 0, "dom_doctype set");
+        CHECK(ht_dom_quirks_mode(&doc) == HT_QUIRKS_NONE, "quirks mode none");
+        CHECK(ht_dom_node_count(&doc) >= 8, "std_html node_count");
+
+        uint32_t div_atom = ht_dom_intern_atom(&doc, (const uint8_t *)"div", 3);
+        uint32_t id_atom = ht_dom_intern_atom(&doc, (const uint8_t *)"id", 2);
+        uint32_t empty_atom = ht_dom_intern_atom(&doc, (const uint8_t *)"data-empty", 10);
+        uint32_t miss_atom = ht_dom_intern_atom(&doc, (const uint8_t *)"missing", 7);
+        uint32_t div_id = ht_dom_find_element(&doc, sroot, HT_NS_HTML, div_atom);
+        CHECK(div_id != 0, "find div");
+
+        /* ht_dom_get_attr: hit, empty, miss */
+        ht_str_view_t av_hit = ht_dom_get_attr(&doc, div_id, id_atom, HT_NS_HTML);
+        CHECK(av_hit.len == 4 && memcmp(av_hit.ptr, "main", 4) == 0, "get_attr hit");
+        ht_str_view_t av_empty = ht_dom_get_attr(&doc, div_id, empty_atom, HT_NS_HTML);
+        CHECK(av_empty.len == 0, "get_attr empty value");
+        ht_str_view_t av_miss = ht_dom_get_attr(&doc, div_id, miss_atom, HT_NS_HTML);
+        CHECK(av_miss.len == HT_ATTR_NOT_FOUND && av_miss.ptr == NULL, "get_attr miss");
+
+        /* ht_dom_node_text: text, comment, PI, and non-text element */
+        ht_str_view_t el_txt = ht_dom_node_text(&doc, div_id);
+        CHECK(el_txt.ptr == NULL && el_txt.len == 0, "node_text on element is empty");
+        uint32_t c1 = ht_dom_first_child_of(&doc, div_id);
+        uint32_t c2 = ht_dom_next_sibling_of(&doc, c1);
+        uint32_t c3 = ht_dom_next_sibling_of(&doc, c2);
+        ht_str_view_t t1v = ht_dom_node_text(&doc, c1);
+        CHECK(t1v.len == 5 && memcmp(t1v.ptr, "hello", 5) == 0, "node_text on text");
+        ht_str_view_t t2v = ht_dom_node_text(&doc, c2);
+        CHECK(t2v.len == 3 && memcmp(t2v.ptr, "cmt", 3) == 0, "node_text on comment");
+        ht_str_view_t t3v = ht_dom_node_text(&doc, c3);
+        CHECK(t3v.len == 4 && memcmp(t3v.ptr, "body", 4) == 0, "node_text on PI");
+
+        /* Callback serializers match buffer serializers */
+        cb_sink_t sink;
+        memset(&sink, 0, sizeof sink);
+        uint64_t cb_hlen = ht_serialize_html_cb(&doc, 0, test_write_cb, &sink, 1);
+        uint64_t buf_hlen = ht_serialize_html(&doc, 0, out, sizeof out - 1, 1);
+        CHECK(cb_hlen == buf_hlen && sink.len == buf_hlen && sink.calls > 0, "serialize_html_cb len");
+        CHECK(memcmp(sink.buf, out, (size_t)buf_hlen) == 0, "serialize_html_cb matches buffer");
+
+        memset(&sink, 0, sizeof sink);
+        uint64_t cb_flen = ht_serialize_fragment_cb(&doc, div_id, test_write_cb, &sink, 1);
+        uint64_t buf_flen = ht_serialize_fragment(&doc, div_id, out, sizeof out - 1, 1);
+        CHECK(cb_flen == buf_flen && sink.len == buf_flen, "serialize_fragment_cb len");
+        CHECK(memcmp(sink.buf, out, (size_t)buf_flen) == 0, "serialize_fragment_cb matches buffer");
+
+        memset(&sink, 0, sizeof sink);
+        uint64_t cb_tlen = ht_dump_tree_cb(&doc, 0, test_write_cb, &sink);
+        uint64_t buf_tlen = ht_dump_tree(&doc, 0, out, sizeof out - 1);
+        CHECK(cb_tlen == buf_tlen && sink.len == buf_tlen, "dump_tree_cb len");
+        CHECK(memcmp(sink.buf, out, (size_t)buf_tlen) == 0, "dump_tree_cb matches buffer");
+
+        /* Mutation hooks */
+        mut_log_t mlog;
+        memset(&mlog, 0, sizeof mlog);
+        ht_mutation_hooks_t mhooks = { test_mut_cb, &mlog };
+        ht_dom_set_mutation_hooks(&doc, &mhooks);
+        uint32_t span_atom = ht_dom_intern_atom(&doc, (const uint8_t *)"span", 4);
+        uint32_t span_id = ht_dom_create_element(&doc, HT_NS_HTML, span_atom);
+        CHECK(ht_dom_append_child(&doc, div_id, span_id) != 0, "mut append_child");
+        CHECK(mlog.inserts == 1 && mlog.last_node == span_id, "mut insert fired");
+        CHECK(ht_dom_set_attr(&doc, span_id, id_atom, HT_NS_HTML, (const uint8_t *)"s", 1) != 0, "mut set_attr");
+        CHECK(mlog.attrs == 1 && mlog.last_node == span_id, "mut attr fired");
+        CHECK(ht_dom_remove_child(&doc, div_id, span_id) != 0, "mut remove_child");
+        CHECK(mlog.removes == 1 && mlog.last_node == span_id, "mut remove fired");
+        ht_dom_set_mutation_hooks(&doc, NULL);
+
+        /* Encoding lookup, name, and sniff */
+        CHECK(ht_enc_lookup((const uint8_t *)"UTF-8", 5) == HT_ENC_UTF8, "enc_lookup utf-8");
+        CHECK(ht_enc_lookup((const uint8_t *)"  latin1 ", 9) == HT_ENC_WINDOWS_1252, "enc_lookup latin1");
+        CHECK(ht_enc_lookup((const uint8_t *)"nope-enc", 8) == HT_ENC_NONE, "enc_lookup unknown");
+
+        ht_str_view_t en_u8 = ht_enc_name(HT_ENC_UTF8);
+        CHECK(en_u8.len == 5 && memcmp(en_u8.ptr, "UTF-8", 5) == 0, "enc_name UTF-8");
+        ht_str_view_t en_w = ht_enc_name(HT_ENC_WINDOWS_1252);
+        CHECK(en_w.len == 12 && memcmp(en_w.ptr, "windows-1252", 12) == 0, "enc_name windows-1252");
+        ht_str_view_t en_bad = ht_enc_name(999);
+        CHECK(en_bad.len == 0, "enc_name unknown");
+
+        const uint8_t bom_u8[] = { 0xEF, 0xBB, 0xBF, '<', 'p', '>' };
+        ht_sniff_result_t sr1 = ht_enc_sniff(&doc, bom_u8, sizeof bom_u8, 0);
+        CHECK(sr1.encoding == HT_ENC_UTF8 && sr1.bom_len == 3, "enc_sniff utf-8 BOM");
+
+        const uint8_t bom_u16le[] = { 0xFF, 0xFE, '<', 0x00 };
+        ht_sniff_result_t sr2 = ht_enc_sniff(&doc, bom_u16le, sizeof bom_u16le, 0);
+        CHECK(sr2.encoding == HT_ENC_UTF16LE && sr2.bom_len == 2, "enc_sniff utf-16le BOM");
+
+        const uint8_t meta_koi[] = "<meta charset=koi8-r><p>x</p>";
+        ht_sniff_result_t sr3 = ht_enc_sniff(&doc, meta_koi, sizeof meta_koi - 1, 0);
+        CHECK(sr3.encoding == HT_ENC_KOI8_R && sr3.bom_len == 0, "enc_sniff meta koi8-r");
+
+        ht_sniff_result_t sr4 = ht_enc_sniff(&doc, meta_koi, sizeof meta_koi - 1, HT_ENC_UTF8);
+        CHECK(sr4.encoding == HT_ENC_UTF8 && sr4.bom_len == 0, "enc_sniff transport override");
+
+        ht_dom_destroy(&doc);
+        CHECK(stats.live == 0, "dom_destroy frees all after extended C ABI tests");
     }
 
     printf("test_c_api: PASS\n");

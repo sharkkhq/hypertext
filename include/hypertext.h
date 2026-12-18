@@ -77,6 +77,17 @@ enum {
     HT_QUIRKS_LIMITED = 2u
 };
 
+/* Returned in ht_str_view_t.len by ht_dom_get_attr() when attribute is absent. */
+#define HT_ATTR_NOT_FOUND 0xFFFFFFFFULL
+
+/* DOM mutation event kinds delivered to ht_mutation_hooks_t.on_mutation. */
+enum {
+    HT_MUT_INSERT = 1u,
+    HT_MUT_REMOVE = 2u,
+    HT_MUT_ATTR   = 3u,
+    HT_MUT_TEXT   = 4u
+};
+
 /* Tokenizer token kinds. */
 enum {
     HT_TOK_EOF                   = 0u,
@@ -182,6 +193,19 @@ typedef struct ht_atom_view {
     uint64_t len;
 } ht_atom_view_t;
 
+typedef ht_atom_view_t ht_str_view_t;
+
+/* Returned by ht_enc_sniff(); 16 bytes so ret0/ret1 carry encoding/bom_len on SysV x64 & AAPCS64. */
+typedef struct ht_sniff_result {
+    uint64_t encoding;
+    uint64_t bom_len;
+} ht_sniff_result_t;
+
+typedef struct ht_mutation_hooks {
+    void (*on_mutation)(void *ctx, uint32_t event_kind, uint32_t node_id);
+    void *ctx;
+} ht_mutation_hooks_t;
+
 typedef struct ht_decoded_input {
     uint8_t *ptr;
     uint64_t len;
@@ -233,13 +257,18 @@ HT_STATIC_ASSERT(sizeof(ht_doc_t) == HT_DOC_SIZE, "ht_doc_t must be 168 bytes");
 HT_STATIC_ASSERT(sizeof(ht_tok_t) == HT_TOK_SIZE, "ht_tok_t must be 464 bytes");
 HT_STATIC_ASSERT(sizeof(ht_parser_t) == HT_PARSER_SIZE, "ht_parser_t must be 704 bytes");
 HT_STATIC_ASSERT(sizeof(ht_decoded_input_t) == 32, "ht_decoded_input_t must be 32 bytes");
+HT_STATIC_ASSERT(sizeof(ht_mutation_hooks_t) == 16, "ht_mutation_hooks_t must be 16 bytes");
+HT_STATIC_ASSERT(sizeof(ht_sniff_result_t) == 16, "ht_sniff_result_t must be 16 bytes");
 
 /* ------------------------------------------------------------------------- */
-/* Caller allocation hooks (used for all paged arenas and string storage)     */
+/* Caller allocation & serializer sink hooks                                  */
 /* ------------------------------------------------------------------------- */
 
 typedef void *(*ht_alloc_fn)(void *ctx, uint64_t bytes);
 typedef void  (*ht_free_fn)(void *ctx, void *ptr, uint64_t bytes);
+
+/* Streaming serializer write callback. Return 0 to continue, non-zero to stop. */
+typedef uint64_t (*ht_write_fn)(void *ctx, const uint8_t *ptr, uint64_t len);
 
 /* ------------------------------------------------------------------------- */
 /* High-level parse / serialize / dump                                        */
@@ -250,8 +279,11 @@ typedef void  (*ht_free_fn)(void *ctx, void *ptr, uint64_t bytes);
 uint32_t ht_dom_init(ht_doc_t *doc, ht_alloc_fn alloc_fn, ht_free_fn free_fn, void *ctx);
 
 /* Free all arenas owned by Doc. Does not free the Doc storage itself.
- * Call ht_dom_init() again before reusing the Doc. */
+ * After reset, the Doc may be reused directly or re-initialized via ht_dom_init(). */
 void ht_dom_reset(ht_doc_t *doc);
+
+/* Alias of ht_dom_reset(): release all arenas owned by Doc. */
+void ht_dom_destroy(ht_doc_t *doc);
 
 /* Parse UTF-8 HTML (no encoding sniff/transcode). Creates a temporary parser,
  * parses the complete input, and returns the document root element id
@@ -283,9 +315,35 @@ uint64_t ht_serialize_fragment(ht_doc_t *doc, uint32_t target, uint8_t *buf, uin
  * (root == 0 uses the Document root). Returns the required byte count. */
 uint64_t ht_dump_tree(ht_doc_t *doc, uint32_t root, uint8_t *buf, uint64_t cap);
 
+/* Streaming HTML serialization to a caller write callback (root == 0 uses Document root).
+ * Returns total bytes emitted. */
+uint64_t ht_serialize_html_cb(ht_doc_t *doc, uint32_t root, ht_write_fn write_fn,
+                              void *ctx, uint32_t scripting);
+
+/* Streaming WHATWG HTML fragment serialization of target's children to write_fn.
+ * Returns total bytes emitted. */
+uint64_t ht_serialize_fragment_cb(ht_doc_t *doc, uint32_t target, ht_write_fn write_fn,
+                                  void *ctx, uint32_t scripting);
+
+/* Streaming WPT / html5lib #document tree dump to write_fn (root == 0 uses Document root).
+ * Returns total bytes emitted. */
+uint64_t ht_dump_tree_cb(ht_doc_t *doc, uint32_t root, ht_write_fn write_fn, void *ctx);
+
 /* ------------------------------------------------------------------------- */
 /* DOM core                                                                   */
 /* ------------------------------------------------------------------------- */
+
+/* Return the Document root node id (0 if none allocated yet). */
+uint32_t ht_dom_root(const ht_doc_t *doc);
+
+/* Return the Document's DOCTYPE node id (0 if none). */
+uint32_t ht_dom_doctype(const ht_doc_t *doc);
+
+/* Return the Document's quirks mode (HT_QUIRKS_NONE / FULL / LIMITED). */
+uint32_t ht_dom_quirks_mode(const ht_doc_t *doc);
+
+/* Return the number of allocated nodes in the Document. */
+uint32_t ht_dom_node_count(const ht_doc_t *doc);
 
 ht_node_t *ht_dom_node(const ht_doc_t *doc, uint32_t id);
 ht_attr_t *ht_dom_attr_at(const ht_doc_t *doc, uint32_t el_id, uint32_t i);
@@ -315,11 +373,23 @@ uint32_t ht_dom_prev_sibling_of(const ht_doc_t *doc, uint32_t id);
 uint32_t ht_dom_last_child_of(const ht_doc_t *doc, uint32_t id);
 uint32_t ht_dom_find_element(const ht_doc_t *doc, uint32_t root_id,
                              uint32_t ns, uint32_t name_atom);
+/* Look up an attribute value by (name_atom, ns). Returns len == HT_ATTR_NOT_FOUND
+ * when the attribute is absent, or (ptr, len) when present. */
+ht_str_view_t ht_dom_get_attr(const ht_doc_t *doc, uint32_t el_id,
+                              uint32_t name_atom, uint32_t ns);
+
 uint32_t ht_dom_set_attr(ht_doc_t *doc, uint32_t el_id, uint32_t name_atom, uint32_t ns,
                          const uint8_t *val_ptr, uint32_t val_len);
 uint32_t ht_dom_set_attr_raw(ht_doc_t *doc, uint32_t el_id, uint32_t name_atom, uint32_t ns,
                              const uint8_t *val_ptr, uint32_t val_len);
 uint32_t ht_dom_remove_attr(ht_doc_t *doc, uint32_t el_id, uint32_t name_atom, uint32_t ns);
+
+/* Return UTF-8 text payload of a Text, Comment, or ProcessingInstruction node
+ * (returns { NULL, 0 } for other node kinds or empty payloads). */
+ht_str_view_t ht_dom_node_text(const ht_doc_t *doc, uint32_t id);
+
+/* Install (or clear with NULL) mutation notification hooks on Doc. */
+void ht_dom_set_mutation_hooks(ht_doc_t *doc, ht_mutation_hooks_t *hooks);
 
 uint32_t ht_dom_node_kind(const ht_node_t *node);
 uint32_t ht_dom_node_ns(const ht_node_t *node);
@@ -335,6 +405,18 @@ uint32_t ht_dom_node_attr_count(const ht_node_t *node);
 uint32_t ht_decode_to_doc(ht_doc_t *doc, const uint8_t *src, uint64_t len,
                           uint32_t transport_enc, ht_decoded_input_t *out);
 void ht_free_decoded(ht_doc_t *doc, ht_decoded_input_t *di);
+
+/* Look up a WHATWG encoding label (case-insensitive, trims ASCII whitespace).
+ * Returns canonical HT_ENC_* id, or HT_ENC_NONE (0) if unknown. */
+uint32_t ht_enc_lookup(const uint8_t *ptr, uint64_t len);
+
+/* Return the canonical WHATWG name for enc_id (empty view if unknown). */
+ht_str_view_t ht_enc_name(uint32_t enc_id);
+
+/* Sniff encoding (BOM > transport_enc > <meta charset> prescan > windows-1252).
+ * Returns { encoding, bom_len }. */
+ht_sniff_result_t ht_enc_sniff(ht_doc_t *doc, const uint8_t *src, uint64_t len,
+                               uint32_t transport_enc);
 
 /* ------------------------------------------------------------------------- */
 /* Streaming tokenizer                                                        */

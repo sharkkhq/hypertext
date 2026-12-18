@@ -143,7 +143,8 @@ enum {
 enum {
     HT_PARSE_STATUS_NEED_MORE = 0u,
     HT_PARSE_STATUS_DONE      = 1u,
-    HT_PARSE_STATUS_OOM       = 2u
+    HT_PARSE_STATUS_OOM       = 2u,
+    HT_PARSE_STATUS_SCRIPT    = 3u
 };
 
 /* WHATWG encoding canonical IDs (same numeric IDs as src/encoding_defs.hydro). */
@@ -425,6 +426,7 @@ ht_sniff_result_t ht_enc_sniff(ht_doc_t *doc, const uint8_t *src, uint64_t len,
 uint32_t ht_tok_init(ht_tok_t *tok, ht_doc_t *doc);
 void ht_tok_destroy(ht_tok_t *tok);
 uint32_t ht_tok_feed(ht_tok_t *tok, const uint8_t *src, uint64_t len);
+uint32_t ht_tok_insert_input(ht_tok_t *tok, const uint8_t *src, uint64_t len);
 void ht_tok_end(ht_tok_t *tok);
 void ht_tok_set_state(ht_tok_t *tok, uint32_t state);
 void ht_tok_set_cdata_allowed(ht_tok_t *tok, uint32_t allowed);
@@ -445,6 +447,9 @@ uint32_t ht_tree_fragment_init(ht_parser_t *parser, ht_doc_t *doc,
                                uint32_t context_ns, uint32_t context_atom,
                                uint32_t scripting);
 uint32_t ht_tree_root(const ht_parser_t *parser);
+void ht_tree_set_pause_on_script(ht_parser_t *parser, uint32_t on);
+uint32_t ht_tree_script_node(const ht_parser_t *parser);
+uint32_t ht_tree_insert_input(ht_parser_t *parser, const uint8_t *src, uint64_t len);
 
 #ifdef __cplusplus
 }

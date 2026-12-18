@@ -1270,7 +1270,7 @@ end
 // @hydro-tool ver=0.1.0 commit=dev blake3=5abb370a78a4aa33746612c852d2134ac341ed4f0044608e4f542262660ee4b0 target=portable
 // @hydro-input kind=hydro path=api.hydro ver=1.0.0 blake3=6c7e3ffd3444f419f75d1379041d759b8b6d17b23a8aab61a00a72cbcd29450e
 // @hydro-input kind=hydro path=atoms_defs.hydro ver=1.0.0 blake3=74e1146a0b7f6b948345aef8bcb1261c67d4c3bebb3565fe82d225f5fb80de5f
-// @hydro-input kind=hydro path=dom.hydro ver=1.0.0 blake3=bf1acf34ecbe12e5be7ef3fe8e005faed7adddc6b32fa4f3ecd312807043ea78
+// @hydro-input kind=hydro path=dom.hydro ver=1.0.0 blake3=cfad8617c89f647e361606ccbceef6d22522f2f42280162075fe35bc3a9aa385
 // @hydro-input kind=hydro path=encoding.hydro ver=1.0.0 blake3=cb89daa866cc7fc5d62122d89010fb112a8f3409b7b9f4c9382a909a978d0b50
 // @hydro-input kind=hydro path=encoding_defs.hydro ver=1.0.0 blake3=5bc805058eea34bf888530c11dd847803b654ea0a67571c22fac8dfc78f77529
 // @hydro-input kind=asm path=hypertext/rt.asm ver=1.0.0 blake3=ac52fce7aaadd8d91379d064fe37b4bf3b795d28e2b69e98c8184f4ce99ca6d5
@@ -1278,6 +1278,6 @@ end
 // @hydro-input kind=asm path=hypertext/tables.asm ver=1.0.0 blake3=9b75c4ec1d67e5d9732b6d2cb23fed868dcfdb527342badb9163071b45b9336a
 // @hydro-input kind=hydro path=serialize.hydro ver=1.0.0 blake3=791d3c1a432e9fb1c46a5a74ee3f3cfcb69fdd5fe963612e42585fa514de4c7a
 // @hydro-input kind=asm path=std/mem.asm ver=1.0.0 blake3=fd1f6813a4ebc53f61a3d3b344443c6f9a4699fafd712cd1757ffbb641b735e3
-// @hydro-input kind=hydro path=tokenizer.hydro ver=1.0.0 blake3=c390ae6a0d437ebc1a24ac760f83397e1a8f88e0e68bd9a701f30de7c3970f78
-// @hydro-input kind=hydro path=tree.hydro ver=1.0.0 blake3=497e27e17e0b5163800ccf0aca9fbeda7c7b227d786cb09053a6b3f1c5f18619
+// @hydro-input kind=hydro path=tokenizer.hydro ver=1.0.0 blake3=116303d877a009f2f22427ae2e4e5e1e966fe568cb0e66fb690e801f880a98a3
+// @hydro-input kind=hydro path=tree.hydro ver=1.0.0 blake3=1e07c8ef34aeab753706b6834447d540e436f72435ca5564bb632e9c9d05d681
 // @hydro-provenance-end

@@ -61,6 +61,7 @@
 // hydro: function tokenizer_destroy(tok: *tok.Tok)
 // hydro: function tokenizer_feed(tok: *tok.Tok, src: *const u8, len: u64): u32
 // hydro: function tokenizer_feed_borrowed(tok: *tok.Tok, src: *const u8, len: u64): u32
+// hydro: function tokenizer_insert_input(tok: *tok.Tok, src: *const u8, len: u64): u32
 // hydro: function tokenizer_end(tok: *tok.Tok)
 // hydro: function tokenizer_next(tok: *tok.Tok, out: *tok.Token): u32
 // hydro: function tokenizer_set_state(tok: *tok.Tok, st: u32)
@@ -74,6 +75,9 @@
 // hydro: function parser_run(p: *tree.Parser): u32
 // hydro: function parser_destroy(p: *tree.Parser)
 // hydro: function parser_root_element(p: *const tree.Parser): u32
+// hydro: function parser_set_pause_on_script(p: *tree.Parser, on: u32)
+// hydro: function parser_script_node(p: *const tree.Parser): u32
+// hydro: function parser_insert_input(p: *tree.Parser, src: *const u8, len: u64): u32
 
 module_version 1, 0, 0
 
@@ -156,6 +160,7 @@ alias tokenizer_init            = tok.tok_init
 alias tokenizer_destroy         = tok.tok_destroy
 alias tokenizer_feed            = tok.tok_feed
 alias tokenizer_feed_borrowed   = tok.tok_feed_borrowed
+alias tokenizer_insert_input    = tok.tok_insert_input
 alias tokenizer_end             = tok.tok_end
 alias tokenizer_next            = tok.tok_next
 alias tokenizer_set_state       = tok.tok_set_state
@@ -171,6 +176,9 @@ alias parser_end                = tree.parser_end
 alias parser_run                = tree.parser_run
 alias parser_fragment_init      = tree.parser_fragment_init
 alias parser_root_element       = tree.parser_root_element
+alias parser_set_pause_on_script = tree.parser_set_pause_on_script
+alias parser_script_node        = tree.parser_script_node
+alias parser_insert_input       = tree.parser_insert_input
 
 region rodata, align=16
 	emit tables.rodata

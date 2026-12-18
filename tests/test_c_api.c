@@ -468,6 +468,283 @@ int main(void) {
         CHECK(stats.live == 0, "dom_destroy frees all after extended C ABI tests");
     }
 
+    /* 9. M11b: WPT scripted_*.dat conformance (all 6 cases across 4 files) */
+    {
+        /* 9a. scripted_adoption01.dat */
+        {
+            const char *src =
+                "<p><b id=\"A\"><script>document.getElementById(\"A\").id = \"B\"</script></p>TEXT</b>";
+            ht_parser_t p;
+            memset(&p, 0, sizeof p);
+            CHECK(ht_dom_init(&doc, test_alloc, test_free, &stats) == 0, "m11b_adopt dom_init");
+            CHECK(ht_tree_init(&p, &doc, 1) == 0, "m11b_adopt tree_init");
+            ht_tree_set_pause_on_script(&p, 1);
+            CHECK(ht_tree_feed(&p, (const uint8_t *)src, strlen(src)) == 0, "m11b_adopt feed");
+            ht_tree_end(&p);
+            int pauses = 0;
+            uint32_t s;
+            while ((s = ht_tree_run(&p)) == HT_PARSE_STATUS_SCRIPT) {
+                pauses++;
+                uint32_t sc = ht_tree_script_node(&p);
+                CHECK(sc != 0, "m11b_adopt script node");
+                uint32_t b_el = ht_dom_parent_of(&doc, sc);
+                uint32_t id_atom = ht_dom_intern_atom(&doc, (const uint8_t *)"id", 2);
+                CHECK(ht_dom_set_attr(&doc, b_el, id_atom, HT_NS_HTML, (const uint8_t *)"B", 1) != 0,
+                      "m11b_adopt set id=B");
+            }
+            CHECK(s == HT_PARSE_STATUS_DONE && pauses == 1, "m11b_adopt done");
+            uint64_t n = ht_dump_tree(&doc, 0, out, sizeof out - 1);
+            out[n] = 0;
+            const char *exp =
+                "#document\n"
+                "| <html>\n"
+                "|   <head>\n"
+                "|   <body>\n"
+                "|     <p>\n"
+                "|       <b>\n"
+                "|         id=\"B\"\n"
+                "|         <script>\n"
+                "|           \"document.getElementById(\"A\").id = \"B\"\"\n"
+                "|     <b>\n"
+                "|       id=\"A\"\n"
+                "|       \"TEXT\"\n";
+            CHECK(eq_bytes((const char *)out, n, exp), "scripted_adoption01.dat");
+            ht_tree_destroy(&p);
+            ht_dom_destroy(&doc);
+            CHECK(stats.live == 0, "m11b_adopt zero leaks");
+        }
+
+        /* 9b. scripted_ark.dat */
+        {
+            const char *src =
+                "<p><font size=4><font size=4><font size=4><script>"
+                "document.getElementsByTagName(\"font\")[2].setAttribute(\"size\", \"5\");"
+                "</script><font size=4><p>X";
+            ht_parser_t p;
+            memset(&p, 0, sizeof p);
+            CHECK(ht_dom_init(&doc, test_alloc, test_free, &stats) == 0, "m11b_ark dom_init");
+            CHECK(ht_tree_init(&p, &doc, 1) == 0, "m11b_ark tree_init");
+            ht_tree_set_pause_on_script(&p, 1);
+            CHECK(ht_tree_feed(&p, (const uint8_t *)src, strlen(src)) == 0, "m11b_ark feed");
+            ht_tree_end(&p);
+            int pauses = 0;
+            uint32_t s;
+            while ((s = ht_tree_run(&p)) == HT_PARSE_STATUS_SCRIPT) {
+                pauses++;
+                uint32_t sc = ht_tree_script_node(&p);
+                CHECK(sc != 0, "m11b_ark script node");
+                uint32_t font2 = ht_dom_parent_of(&doc, sc);
+                uint32_t size_atom = ht_dom_intern_atom(&doc, (const uint8_t *)"size", 4);
+                CHECK(ht_dom_set_attr(&doc, font2, size_atom, HT_NS_HTML, (const uint8_t *)"5", 1) != 0,
+                      "m11b_ark set size=5");
+            }
+            CHECK(s == HT_PARSE_STATUS_DONE && pauses == 1, "m11b_ark done");
+            uint64_t n = ht_dump_tree(&doc, 0, out, sizeof out - 1);
+            out[n] = 0;
+            const char *exp =
+                "#document\n"
+                "| <html>\n"
+                "|   <head>\n"
+                "|   <body>\n"
+                "|     <p>\n"
+                "|       <font>\n"
+                "|         size=\"4\"\n"
+                "|         <font>\n"
+                "|           size=\"4\"\n"
+                "|           <font>\n"
+                "|             size=\"5\"\n"
+                "|             <script>\n"
+                "|               \"document.getElementsByTagName(\"font\")[2].setAttribute(\"size\", \"5\");\"\n"
+                "|             <font>\n"
+                "|               size=\"4\"\n"
+                "|     <p>\n"
+                "|       <font>\n"
+                "|         size=\"4\"\n"
+                "|         <font>\n"
+                "|           size=\"4\"\n"
+                "|           <font>\n"
+                "|             size=\"4\"\n"
+                "|             \"X\"\n";
+            CHECK(eq_bytes((const char *)out, n, exp), "scripted_ark.dat");
+            ht_tree_destroy(&p);
+            ht_dom_destroy(&doc);
+            CHECK(stats.live == 0, "m11b_ark zero leaks");
+        }
+
+        /* 9c. scripted_foster01.dat case 1 (element) & case 2 (text) */
+        {
+            const char *foster_cases[2] = {
+                "<table><tr><script>var t=document.querySelector('table');"
+                "document.documentElement.remove();document.appendChild(t)</script><b>",
+                "<table><tr><script>var t=document.querySelector('table');"
+                "document.documentElement.remove();document.appendChild(t)</script>FOSTERTEXT"
+            };
+            const char *exp =
+                "#document\n"
+                "| <table>\n"
+                "|   <tbody>\n"
+                "|     <tr>\n"
+                "|       <script>\n"
+                "|         \"var t=document.querySelector('table');document.documentElement.remove();document.appendChild(t)\"\n";
+            for (int ci = 0; ci < 2; ci++) {
+                ht_parser_t p;
+                memset(&p, 0, sizeof p);
+                CHECK(ht_dom_init(&doc, test_alloc, test_free, &stats) == 0, "m11b_foster dom_init");
+                CHECK(ht_tree_init(&p, &doc, 1) == 0, "m11b_foster tree_init");
+                ht_tree_set_pause_on_script(&p, 1);
+                CHECK(ht_tree_feed(&p, (const uint8_t *)foster_cases[ci], strlen(foster_cases[ci])) == 0,
+                      "m11b_foster feed");
+                ht_tree_end(&p);
+                int pauses = 0;
+                uint32_t s;
+                while ((s = ht_tree_run(&p)) == HT_PARSE_STATUS_SCRIPT) {
+                    pauses++;
+                    uint32_t sc = ht_tree_script_node(&p);
+                    CHECK(sc != 0, "m11b_foster script node");
+                    uint32_t doc_root = ht_dom_root(&doc);
+                    uint32_t html_el = ht_tree_root(&p);
+                    uint32_t table_atom = ht_dom_intern_atom(&doc, (const uint8_t *)"table", 5);
+                    uint32_t tbl = ht_dom_find_element(&doc, html_el, HT_NS_HTML, table_atom);
+                    CHECK(tbl != 0, "m11b_foster find table");
+                    CHECK(ht_dom_remove_child(&doc, doc_root, html_el) != 0, "m11b_foster remove html");
+                    CHECK(ht_dom_append_child(&doc, doc_root, tbl) != 0, "m11b_foster append table");
+                }
+                CHECK(s == HT_PARSE_STATUS_DONE && pauses == 1, "m11b_foster done");
+                uint64_t n = ht_dump_tree(&doc, 0, out, sizeof out - 1);
+                out[n] = 0;
+                CHECK(eq_bytes((const char *)out, n, exp),
+                      ci == 0 ? "scripted_foster01.dat case 1" : "scripted_foster01.dat case 2");
+                ht_tree_destroy(&p);
+                ht_dom_destroy(&doc);
+                CHECK(stats.live == 0, "m11b_foster zero leaks");
+            }
+        }
+
+        /* 9d. scripted_webkit01.dat case 1 (single document.write) */
+        {
+            const char *src = "1<script>document.write(\"2\")</script>3";
+            ht_parser_t p;
+            memset(&p, 0, sizeof p);
+            CHECK(ht_dom_init(&doc, test_alloc, test_free, &stats) == 0, "m11b_wk1 dom_init");
+            CHECK(ht_tree_init(&p, &doc, 1) == 0, "m11b_wk1 tree_init");
+            ht_tree_set_pause_on_script(&p, 1);
+            CHECK(ht_tree_feed(&p, (const uint8_t *)src, strlen(src)) == 0, "m11b_wk1 feed");
+            ht_tree_end(&p);
+            int pauses = 0;
+            uint32_t s;
+            while ((s = ht_tree_run(&p)) == HT_PARSE_STATUS_SCRIPT) {
+                pauses++;
+                CHECK(ht_tree_script_node(&p) != 0, "m11b_wk1 script node");
+                CHECK(ht_tree_insert_input(&p, (const uint8_t *)"2", 1) == 0, "m11b_wk1 insert");
+            }
+            CHECK(s == HT_PARSE_STATUS_DONE && pauses == 1, "m11b_wk1 done");
+            uint64_t n = ht_dump_tree(&doc, 0, out, sizeof out - 1);
+            out[n] = 0;
+            const char *exp =
+                "#document\n"
+                "| <html>\n"
+                "|   <head>\n"
+                "|   <body>\n"
+                "|     \"1\"\n"
+                "|     <script>\n"
+                "|       \"document.write(\"2\")\"\n"
+                "|     \"23\"\n";
+            CHECK(eq_bytes((const char *)out, n, exp), "scripted_webkit01.dat case 1");
+            ht_tree_destroy(&p);
+            ht_dom_destroy(&doc);
+            CHECK(stats.live == 0, "m11b_wk1 zero leaks");
+        }
+
+        /* 9e. scripted_webkit01.dat case 2 (nested document.write) */
+        {
+            const char *src =
+                "1<script>document.write(\"<script>document.write('2')</scr\"+ \"ipt>"
+                "<script>document.write('3')</scr\" + \"ipt>\")</script>4";
+            ht_parser_t p;
+            memset(&p, 0, sizeof p);
+            CHECK(ht_dom_init(&doc, test_alloc, test_free, &stats) == 0, "m11b_wk2 dom_init");
+            CHECK(ht_tree_init(&p, &doc, 1) == 0, "m11b_wk2 tree_init");
+            ht_tree_set_pause_on_script(&p, 1);
+            CHECK(ht_tree_feed(&p, (const uint8_t *)src, strlen(src)) == 0, "m11b_wk2 feed");
+            ht_tree_end(&p);
+            int pauses = 0;
+            uint32_t s;
+            while ((s = ht_tree_run(&p)) == HT_PARSE_STATUS_SCRIPT) {
+                pauses++;
+                CHECK(ht_tree_script_node(&p) != 0, "m11b_wk2 script node");
+                if (pauses == 1) {
+                    const char *ins =
+                        "<script>document.write('2')</script><script>document.write('3')</script>";
+                    CHECK(ht_tree_insert_input(&p, (const uint8_t *)ins, strlen(ins)) == 0, "m11b_wk2 ins1");
+                } else if (pauses == 2) {
+                    CHECK(ht_tree_insert_input(&p, (const uint8_t *)"2", 1) == 0, "m11b_wk2 ins2");
+                } else if (pauses == 3) {
+                    CHECK(ht_tree_insert_input(&p, (const uint8_t *)"3", 1) == 0, "m11b_wk2 ins3");
+                }
+            }
+            CHECK(s == HT_PARSE_STATUS_DONE && pauses == 3, "m11b_wk2 done");
+            uint64_t n = ht_dump_tree(&doc, 0, out, sizeof out - 1);
+            out[n] = 0;
+            const char *exp =
+                "#document\n"
+                "| <html>\n"
+                "|   <head>\n"
+                "|   <body>\n"
+                "|     \"1\"\n"
+                "|     <script>\n"
+                "|       \"document.write(\"<script>document.write('2')</scr\"+ \"ipt><script>document.write('3')</scr\" + \"ipt>\")\"\n"
+                "|     <script>\n"
+                "|       \"document.write('2')\"\n"
+                "|     \"2\"\n"
+                "|     <script>\n"
+                "|       \"document.write('3')\"\n"
+                "|     \"34\"\n";
+            CHECK(eq_bytes((const char *)out, n, exp), "scripted_webkit01.dat case 2");
+            ht_tree_destroy(&p);
+            ht_dom_destroy(&doc);
+            CHECK(stats.live == 0, "m11b_wk2 zero leaks");
+        }
+        /* 9g. Sequential document.write("A"); document.write("B") preserves order "AB" + CR/LF seam */
+        {
+            ht_parser_t p;
+            CHECK(ht_dom_init(&doc, test_alloc, test_free, &stats) == 0, "m11b_seq init");
+            CHECK(ht_tree_init(&p, &doc, 1) == 0, "m11b_seq pinit");
+            ht_tree_set_pause_on_script(&p, 1);
+            const char *src = "<script>x</script>";
+            CHECK(ht_tree_feed(&p, (const uint8_t *)src, strlen(src)) == 0, "m11b_seq feed1");
+            uint32_t s = ht_tree_run(&p);
+            CHECK(s == HT_PARSE_STATUS_SCRIPT, "m11b_seq pause");
+            CHECK(ht_tree_insert_input(&p, (const uint8_t *)"A", 1) == 0, "m11b_seq ins A");
+            CHECK(ht_tree_insert_input(&p, (const uint8_t *)"B\r", 2) == 0, "m11b_seq ins B\\r");
+            CHECK(ht_tree_feed(&p, (const uint8_t *)"\nC", 2) == 0, "m11b_seq feed \\nC");
+            ht_tree_end(&p);
+            do { s = ht_tree_run(&p); } while (s == HT_PARSE_STATUS_NEED_MORE);
+            CHECK(s == HT_PARSE_STATUS_DONE, "m11b_seq done");
+            uint64_t n = ht_serialize_html(&doc, 0, out, sizeof out - 1, 1);
+            out[n] = 0;
+            CHECK(strstr((const char *)out, "<body>AB\nC</body>") != NULL, "sequential insert_input preserves AB\\nC");
+            ht_tree_destroy(&p);
+            ht_dom_destroy(&doc);
+            CHECK(stats.live == 0, "m11b_seq zero leaks");
+        }
+        /* 9h. Fragment parsing with pause_on_script=1 does NOT pause on <script> (WHATWG §13.4) */
+        {
+            ht_parser_t p;
+            CHECK(ht_dom_init(&doc, test_alloc, test_free, &stats) == 0, "m11b_frag init");
+            uint32_t div_a = ht_dom_intern_atom(&doc, (const uint8_t *)"div", 3);
+            CHECK(ht_tree_fragment_init(&p, &doc, HT_NS_HTML, div_a, 1) == 0, "m11b_frag finit");
+            ht_tree_set_pause_on_script(&p, 1);
+            const char *src = "<script>x</script>Y";
+            CHECK(ht_tree_feed(&p, (const uint8_t *)src, strlen(src)) == 0, "m11b_frag feed");
+            ht_tree_end(&p);
+            uint32_t s = ht_tree_run(&p);
+            CHECK(s == HT_PARSE_STATUS_DONE && ht_tree_script_node(&p) == 0, "fragment script must not pause");
+            ht_tree_destroy(&p);
+            ht_dom_destroy(&doc);
+            CHECK(stats.live == 0, "m11b_frag zero leaks");
+        }
+    }
+
     printf("test_c_api: PASS\n");
     return 0;
 }

@@ -582,6 +582,41 @@ export function attr_at(doc: *const Doc, el_id: u32, i: u32): *Attr
 	return _attr_at(doc, n.payload_a + i)
 end
 
+export function attr_raw(doc: *const Doc, idx: u32): *Attr
+	if idx >= doc.attr_next then
+		return 0 as *Attr
+	end
+	return _attr_at(doc, idx)
+end
+
+export function snapshot_attrs(doc: *Doc, el_id: u32): (u32, u32)
+	local n = node(doc, el_id)
+	if (n as u64) == 0 or node_kind(n) ~= atoms.NODE_ELEMENT then
+		return 0, 0
+	end
+	local cnt: u32 = n.payload_b & 0xFFFF
+	if cnt == 0 then
+		return 0, 0
+	end
+	local dst_start = _attr_alloc(doc, cnt)
+	if dst_start == ATTR_NONE then
+		return ATTR_NONE, 0
+	end
+	n = _node_at(doc, el_id)
+	local i: u32 = 0
+	while i < cnt do
+		local src = _attr_at(doc, n.payload_a + i)
+		local dst = _attr_at(doc, dst_start + i)
+		dst.name_atom = src.name_atom
+		dst.ns = src.ns
+		dst.val_off = src.val_off
+		dst.val_len = src.val_len
+		dst.extra = src.extra
+		i += 1
+	end
+	return dst_start, cnt
+end
+
 function _attr_ensure_page_for(doc: *Doc, slot_idx: u32): bool
 	local page: u32 = slot_idx >> 12
 	if page == 0 then

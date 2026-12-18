@@ -176,14 +176,15 @@ export struct Tok
 	attrs: *dom.Attr
 	attrs_count: u32
 	attrs_cap: u32
-	// DOCTYPE flags
-	dt_has_name: u32
-	dt_has_pub: u32
-	dt_has_sys: u32
-	dt_force_quirks: u32
-	// Pending token stash (when char_buf needs flushing first)
+	// DOCTYPE flags & pending token stash (layout-preserving: sizeof(Tok) == 464)
+	dt_has_name: u8
+	dt_has_pub: u8
+	dt_has_sys: u8
+	dt_force_quirks: u8
 	has_pending: bool
 	char_buf_borrowed: bool
+	insert_end: u64
+	_pad_tok: u64
 	pending: Token
 end
 
@@ -450,7 +451,7 @@ function _emit_doctype(tok: *Tok, out: *Token): u32
 	local cur: Token
 	mem.zero(&cur as *u8, sizeof(Token) as usize)
 	cur.kind = TOK_DOCTYPE
-	cur.has_name = tok.dt_has_name
+	cur.has_name = tok.dt_has_name as u32
 	if tok.dt_has_name ~= 0 and tok.doctype_name.len > 0 then
 		local off = dom.str_alloc(tok.doc, tok.doctype_name.ptr as *const u8, tok.doctype_name.len as u32)
 		if off == dom.STR_NONE then
@@ -460,7 +461,7 @@ function _emit_doctype(tok: *Tok, out: *Token): u32
 		cur.name_off = off
 		cur.name_len = tok.doctype_name.len as u32
 	end
-	cur.has_pub = tok.dt_has_pub
+	cur.has_pub = tok.dt_has_pub as u32
 	if tok.dt_has_pub ~= 0 and tok.doctype_pub.len > 0 then
 		local off2 = dom.str_alloc(tok.doc, tok.doctype_pub.ptr as *const u8, tok.doctype_pub.len as u32)
 		if off2 == dom.STR_NONE then
@@ -470,7 +471,7 @@ function _emit_doctype(tok: *Tok, out: *Token): u32
 		cur.pub_off = off2
 		cur.pub_len = tok.doctype_pub.len as u32
 	end
-	cur.has_sys = tok.dt_has_sys
+	cur.has_sys = tok.dt_has_sys as u32
 	if tok.dt_has_sys ~= 0 and tok.doctype_sys.len > 0 then
 		local off3 = dom.str_alloc(tok.doc, tok.doctype_sys.ptr as *const u8, tok.doctype_sys.len as u32)
 		if off3 == dom.STR_NONE then
@@ -480,7 +481,7 @@ function _emit_doctype(tok: *Tok, out: *Token): u32
 		cur.sys_off = off3
 		cur.sys_len = tok.doctype_sys.len as u32
 	end
-	cur.force_quirks = tok.dt_force_quirks
+	cur.force_quirks = tok.dt_force_quirks as u32
 	return _deliver(tok, out, &cur)
 end
 
@@ -1152,6 +1153,151 @@ export function tok_feed_borrowed(tok: *Tok, src: *const u8, len: u64): u32
 	return tok_feed(tok, src, len)
 end
 
+function _copy_norm(dst: *u8, src: *const u8, len: u64)
+	local i: u64 = 0
+	local w: u64 = 0
+	while i < len do
+		local b: u8 = src[i]
+		if b == 0x0D then
+			dst[w] = 0x0A
+			w += 1
+			if (i + 1) < len and src[i + 1] == 0x0A then
+				i += 1
+			end
+		else
+			dst[w] = b
+			w += 1
+		end
+		i += 1
+	end
+end
+
+export function tok_insert_input(tok: *Tok, src: *const u8, len: u64): u32
+	if tok.oom then
+		return TOK_STATUS_OOM
+	end
+	if len == 0 then
+		return 0
+	end
+	local rem_all: u64 = 0
+	if tok.in_buf.len > tok.in_pos then
+		rem_all = tok.in_buf.len - tok.in_pos
+	end
+	local prefix_len: u64 = tok.insert_end
+	if prefix_len > rem_all then
+		prefix_len = rem_all
+	end
+	local tail_len: u64 = rem_all - prefix_len
+	local had_tail: bool = tail_len > 0
+
+	// Handle pending_cr seam when appending at end-of-buffer (no original tail)
+	local sptr = src
+	local slen = len
+	if not had_tail and tok.pending_cr ~= 0 then
+		tok.pending_cr = 0
+		if slen > 0 and sptr[0] == 0x0A then
+			sptr = ((sptr as u64) + 1) as *const u8
+			slen -= 1
+		end
+	end
+	if slen == 0 then
+		return 0
+	end
+
+	local no_cr = _has_no_cr(sptr, slen)
+	local nlen: u64 = 0
+	if no_cr then
+		nlen = slen
+	else
+		local i: u64 = 0
+		while i < slen do
+			local b: u8 = sptr[i]
+			if b == 0x0D then
+				nlen += 1
+				if (i + 1) < slen and sptr[i + 1] == 0x0A then
+					i += 1
+				end
+			else
+				nlen += 1
+			end
+			i += 1
+		end
+	end
+	local tail_skip: u64 = 0
+	if sptr[slen - 1] == 0x0D and tail_len > 0 then
+		local first_tail = tok.in_buf.ptr[tok.in_pos + prefix_len]
+		if first_tail == 0x0A then
+			tail_skip = 1
+			tail_len -= 1
+		end
+	end
+	local total_len: u64 = prefix_len + nlen + tail_len
+	if tok.in_buf.cap > 0 and tok.in_buf.cap >= total_len then
+		if tok.in_pos > 0 and prefix_len > 0 then
+			mem.move(tok.in_buf.ptr, ((tok.in_buf.ptr as u64) + tok.in_pos) as *const u8, prefix_len as usize)
+		end
+		if tail_len > 0 then
+			mem.move(((tok.in_buf.ptr as u64) + prefix_len + nlen) as *u8, ((tok.in_buf.ptr as u64) + tok.in_pos + prefix_len + tail_skip) as *const u8, tail_len as usize)
+		end
+		local dst_mid = ((tok.in_buf.ptr as u64) + prefix_len) as *u8
+		if no_cr then
+			mem.copy(dst_mid, sptr, nlen as usize)
+		else
+			_copy_norm(dst_mid, sptr, slen)
+		end
+		tok.in_buf.len = total_len
+		tok.in_pos = 0
+	else
+		local new_cap: u64 = 256
+		if tok.in_buf.cap > new_cap then
+			new_cap = tok.in_buf.cap
+		end
+		while new_cap < total_len do
+			new_cap *= 2
+		end
+		local np = dom.alloc_raw(tok.doc, new_cap)
+		if (np as u64) == 0 then
+			tok.oom = true
+			return TOK_STATUS_OOM
+		end
+		if prefix_len > 0 then
+			mem.copy(np, ((tok.in_buf.ptr as u64) + tok.in_pos) as *const u8, prefix_len as usize)
+		end
+		local dst_mid2 = ((np as u64) + prefix_len) as *u8
+		if no_cr then
+			mem.copy(dst_mid2, sptr, nlen as usize)
+		else
+			_copy_norm(dst_mid2, sptr, slen)
+		end
+		if tail_len > 0 then
+			mem.copy(((np as u64) + prefix_len + nlen) as *u8, ((tok.in_buf.ptr as u64) + tok.in_pos + prefix_len + tail_skip) as *const u8, tail_len as usize)
+		end
+		if tok.in_buf.cap > 0 then
+			dom.free_raw(tok.doc, tok.in_buf.ptr, tok.in_buf.cap)
+		end
+		tok.in_buf.ptr = np
+		tok.in_buf.len = total_len
+		tok.in_buf.cap = new_cap
+		tok.in_pos = 0
+	end
+	if not had_tail then
+		if sptr[slen - 1] == 0x0D then
+			tok.pending_cr = 1
+		else
+			tok.pending_cr = 0
+		end
+	end
+	tok.insert_end = prefix_len + nlen
+	tok.done = false
+	if tok.has_pending and tok.pending.kind == TOK_EOF then
+		tok.has_pending = false
+	end
+	if tok.state == TS_EOF_EMIT then
+		tok.state = TS_DATA
+	end
+	return 0
+end
+
 export function tok_end(tok: *Tok)
 	tok.eof = true
 end
@@ -1185,6 +1331,7 @@ end
 // ============================================================================
 
 export function tok_next(tok: *Tok, out: *Token): u32
+	tok.insert_end = 0
 	if tok.char_buf_borrowed then
 		tok.char_buf.len = 0
 		tok.char_buf_borrowed = false

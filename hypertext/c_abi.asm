@@ -71,6 +71,7 @@ alias ht_enc_sniff             = lib.sniff_encoding
 alias ht_tok_init              = lib.tokenizer_init
 alias ht_tok_destroy           = lib.tokenizer_destroy
 alias ht_tok_feed              = lib.tokenizer_feed
+alias ht_tok_insert_input      = lib.tokenizer_insert_input
 alias ht_tok_end               = lib.tokenizer_end
 alias ht_tok_set_state         = lib.tokenizer_set_state
 alias ht_tok_set_cdata_allowed = tok.tok_set_cdata_allowed
@@ -86,6 +87,9 @@ alias ht_tree_end              = lib.parser_end
 alias ht_tree_run              = lib.parser_run
 alias ht_tree_fragment_init    = lib.parser_fragment_init
 alias ht_tree_root             = lib.parser_root_element
+alias ht_tree_set_pause_on_script = lib.parser_set_pause_on_script
+alias ht_tree_script_node      = lib.parser_script_node
+alias ht_tree_insert_input     = lib.parser_insert_input
 
 // Low-level DOM field accessors (take *const DomNode)
 alias ht_dom_node_kind         = dom.node_kind
@@ -149,6 +153,7 @@ export ht_enc_sniff, function
 export ht_tok_init, function
 export ht_tok_destroy, function
 export ht_tok_feed, function
+export ht_tok_insert_input, function
 export ht_tok_end, function
 export ht_tok_set_state, function
 export ht_tok_set_cdata_allowed, function
@@ -162,6 +167,9 @@ export ht_tree_end, function
 export ht_tree_run, function
 export ht_tree_fragment_init, function
 export ht_tree_root, function
+export ht_tree_set_pause_on_script, function
+export ht_tree_script_node, function
+export ht_tree_insert_input, function
 
 region rodata, alloc, align=16
 	emit lib.rodata

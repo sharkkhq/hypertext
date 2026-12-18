@@ -15,29 +15,30 @@ import "std/mem.asm" as mem
 export const PARSE_STATUS_NEED_MORE: u32 = 0
 export const PARSE_STATUS_DONE: u32 = 1
 export const PARSE_STATUS_OOM: u32 = 2
+export const PARSE_STATUS_SCRIPT: u32 = 3
 
 // Insertion modes (spec §13.2.6.4.1 .. .21)
-export const MODE_INITIAL: u32 = 0
-export const MODE_BEFORE_HTML: u32 = 1
-export const MODE_BEFORE_HEAD: u32 = 2
-export const MODE_IN_HEAD: u32 = 3
-export const MODE_IN_HEAD_NOSCRIPT: u32 = 4
-export const MODE_AFTER_HEAD: u32 = 5
-export const MODE_IN_BODY: u32 = 6
-export const MODE_TEXT: u32 = 7
-export const MODE_IN_TABLE: u32 = 8
-export const MODE_IN_TABLE_TEXT: u32 = 9
-export const MODE_IN_CAPTION: u32 = 10
-export const MODE_IN_COLUMN_GROUP: u32 = 11
-export const MODE_IN_TABLE_BODY: u32 = 12
-export const MODE_IN_ROW: u32 = 13
-export const MODE_IN_CELL: u32 = 14
-export const MODE_IN_TEMPLATE: u32 = 15
-export const MODE_AFTER_BODY: u32 = 16
-export const MODE_IN_FRAMESET: u32 = 17
-export const MODE_AFTER_FRAMESET: u32 = 18
-export const MODE_AFTER_AFTER_BODY: u32 = 19
-export const MODE_AFTER_AFTER_FRAMESET: u32 = 20
+export const MODE_INITIAL: u16 = 0
+export const MODE_BEFORE_HTML: u16 = 1
+export const MODE_BEFORE_HEAD: u16 = 2
+export const MODE_IN_HEAD: u16 = 3
+export const MODE_IN_HEAD_NOSCRIPT: u16 = 4
+export const MODE_AFTER_HEAD: u16 = 5
+export const MODE_IN_BODY: u16 = 6
+export const MODE_TEXT: u16 = 7
+export const MODE_IN_TABLE: u16 = 8
+export const MODE_IN_TABLE_TEXT: u16 = 9
+export const MODE_IN_CAPTION: u16 = 10
+export const MODE_IN_COLUMN_GROUP: u16 = 11
+export const MODE_IN_TABLE_BODY: u16 = 12
+export const MODE_IN_ROW: u16 = 13
+export const MODE_IN_CELL: u16 = 14
+export const MODE_IN_TEMPLATE: u16 = 15
+export const MODE_AFTER_BODY: u16 = 16
+export const MODE_IN_FRAMESET: u16 = 17
+export const MODE_AFTER_FRAMESET: u16 = 18
+export const MODE_AFTER_AFTER_BODY: u16 = 19
+export const MODE_AFTER_AFTER_FRAMESET: u16 = 20
 
 export const AFE_MARKER: u32 = 0xFFFFFFFF
 export const NO_NODE: u32 = 0
@@ -65,16 +66,26 @@ struct CloneTask
 	dst: u32
 end
 
+export struct AfeEntry
+	node:        u32
+	tag_ns_atom: u32
+	attrs_start: u32
+	attrs_count: u32
+end
+
+const assert(sizeof(AfeEntry) == 16)
+
 export struct Parser
 	doc: *dom.Doc
 	tok: tk.Tok
-	mode: u32
-	orig_mode: u32
+	mode: u16
+	orig_mode: u16
+	script_node: u32
 	token: tk.Token
 	oe: *OE
 	oe_len: u32
 	oe_cap: u32
-	afe: *u32
+	afe: *AfeEntry
 	afe_len: u32
 	afe_cap: u32
 	tmpl_modes: *u32
@@ -99,6 +110,7 @@ export struct Parser
 	oom: bool
 	has_selectedcontent: bool
 	context_is_foreign: bool
+	pause_on_script: bool
 	quirks: u32
 	cptr: *const u8
 	clen: u32
@@ -199,18 +211,18 @@ function _afe_reserve(p: *Parser, needed: u32): bool
 	while nc < needed do
 		nc *= 2
 	end
-	local bytes: u64 = (nc as u64) * 4
+	local bytes: u64 = (nc as u64) * 16
 	local np = dom.alloc_raw(p.doc, bytes)
 	if (np as u64) == 0 then
 		return false
 	end
 	if p.afe_len > 0 then
-		mem.copy(np, p.afe as *const u8, ((p.afe_len as u64) * 4) as usize)
+		mem.copy(np, p.afe as *const u8, ((p.afe_len as u64) * 16) as usize)
 	end
 	if p.afe_cap > 0 then
-		dom.free_raw(p.doc, p.afe as *u8, (p.afe_cap as u64) * 4)
+		dom.free_raw(p.doc, p.afe as *u8, (p.afe_cap as u64) * 16)
 	end
-	p.afe = np as *u32
+	p.afe = np as *AfeEntry
 	p.afe_cap = nc
 	return true
 end
@@ -443,12 +455,12 @@ function _current_ns(p: *const Parser): u32
 	return p.oe[(p.oe_len - 1) as u64].meta >> 16
 end
 
-function _tmpl_push(p: *Parser, mode: u32)
+function _tmpl_push(p: *Parser, mode: u16)
 	if not _tmpl_reserve(p, p.tmpl_len + 1) then
 		p.oom = true
 		return
 	end
-	p.tmpl_modes[p.tmpl_len as u64] = mode
+	p.tmpl_modes[p.tmpl_len as u64] = mode as u32
 	p.tmpl_len += 1
 end
 
@@ -458,36 +470,45 @@ function _tmpl_pop(p: *Parser)
 	end
 end
 
-function _tmpl_top(p: *const Parser): u32
+function _tmpl_top(p: *const Parser): u16
 	if p.tmpl_len == 0 then
 		return MODE_IN_TEMPLATE
 	end
-	return p.tmpl_modes[(p.tmpl_len - 1) as u64]
+	return p.tmpl_modes[(p.tmpl_len - 1) as u64] as u16
 end
 
 // ============================================================================
 // Active formatting elements list
 // ============================================================================
 
-function _afe_push_raw(p: *Parser, node_id: u32): bool
+function _afe_push_raw(p: *Parser, node_id: u32, tag_ns_atom: u32, attrs_start: u32, attrs_count: u32): bool
 	if not _afe_reserve(p, p.afe_len + 1) then
 		p.oom = true
 		return false
 	end
-	p.afe[p.afe_len as u64] = node_id
+	local idx = p.afe_len as u64
+	p.afe[idx].node = node_id
+	p.afe[idx].tag_ns_atom = tag_ns_atom
+	p.afe[idx].attrs_start = attrs_start
+	p.afe[idx].attrs_count = attrs_count
 	p.afe_len += 1
 	return true
 end
 
 function _afe_insert_marker(p: *Parser)
-	local _ = _afe_push_raw(p, AFE_MARKER)
+	local _ = _afe_push_raw(p, AFE_MARKER, 0, 0, 0)
 end
 
 function _afe_remove_index(p: *Parser, idx: u32)
 	local i: u32 = idx
 	local last: u32 = p.afe_len - 1
 	while i < last do
-		p.afe[i as u64] = p.afe[(i + 1) as u64]
+		local dst = i as u64
+		local src = (i + 1) as u64
+		p.afe[dst].node = p.afe[src].node
+		p.afe[dst].tag_ns_atom = p.afe[src].tag_ns_atom
+		p.afe[dst].attrs_start = p.afe[src].attrs_start
+		p.afe[dst].attrs_count = p.afe[src].attrs_count
 		i += 1
 	end
 	if p.afe_len > 0 then
@@ -498,7 +519,7 @@ end
 function _afe_index_of(p: *const Parser, node_id: u32): i32
 	local i: i32 = p.afe_len as i32 - 1
 	while i >= 0 do
-		if p.afe[i as u64] == node_id then
+		if p.afe[i as u64].node == node_id then
 			return i
 		end
 		i -= 1
@@ -512,17 +533,15 @@ end
 
 function _afe_find_last_before_marker(p: *const Parser, atom: u32): i32
 	// Find last AFE entry after last marker with tag atom (HTML namespace)
+	local target_tag: u32 = (atoms.NS_HTML << 16) | atom
 	local i: i32 = p.afe_len as i32 - 1
 	while i >= 0 do
-		local e = p.afe[i as u64]
-		if e == AFE_MARKER then
+		local idx = i as u64
+		if p.afe[idx].node == AFE_MARKER then
 			return -1
 		end
-		local n = dom.node(p.doc, e)
-		if (n as u64) ~= 0 then
-			if dom.node_ns(n) == atoms.NS_HTML and dom.node_name_atom(n) == atom then
-				return i
-			end
+		if p.afe[idx].tag_ns_atom == target_tag then
+			return i
 		end
 		i -= 1
 	end
@@ -531,7 +550,7 @@ end
 
 function _clear_afe_to_marker(p: *Parser)
 	while p.afe_len > 0 do
-		local e = p.afe[(p.afe_len - 1) as u64]
+		local e = p.afe[(p.afe_len - 1) as u64].node
 		p.afe_len -= 1
 		if e == AFE_MARKER then
 			return
@@ -539,23 +558,14 @@ function _clear_afe_to_marker(p: *Parser)
 	end
 end
 
-// Compare two elements' attribute sets (order-independent, names/ns/values)
-function _attrs_equal_nodes(doc: *const dom.Doc, el_a: u32, el_b: u32): bool
-	local na = dom.node(doc, el_a)
-	local nb = dom.node(doc, el_b)
-	if (na as u64) == 0 or (nb as u64) == 0 then
-		return false
-	end
-	local ca = dom.node_attr_count(na)
-	local cb = dom.node_attr_count(nb)
+// Compare two immutable attribute snapshots (order-independent, names/ns/values)
+function _attrs_equal_raw(doc: *const dom.Doc, sa: u32, ca: u32, sb: u32, cb: u32): bool
 	if ca ~= cb then
 		return false
 	end
-	local sa = dom.node_attr_start(na)
-	local sb = dom.node_attr_start(nb)
 	local i: u32 = 0
 	while i < ca do
-		local aa = dom.attr_at(doc, el_a, i)
+		local aa = dom.attr_raw(doc, sa + i)
 		local aname = aa.name_atom as u32
 		local ans = aa.ns as u32
 		local alen = aa.val_len
@@ -566,7 +576,7 @@ function _attrs_equal_nodes(doc: *const dom.Doc, el_a: u32, el_b: u32): bool
 		local found: bool = false
 		local j: u32 = 0
 		while j < cb do
-			local ab = dom.attr_at(doc, el_b, j)
+			local ab = dom.attr_raw(doc, sb + j)
 			if (ab.name_atom as u32) == aname and (ab.ns as u32) == ans and ab.val_len == alen then
 				if alen == 0 then
 					found = true
@@ -593,21 +603,24 @@ function _afe_push(p: *Parser, el_id: u32)
 	local n = dom.node(p.doc, el_id)
 	local atom = dom.node_name_atom(n)
 	local ns = dom.node_ns(n)
+	local new_tag_ns_atom: u32 = (ns << 16) | atom
+	local astart, acnt = dom.snapshot_attrs(p.doc, el_id)
+	if astart == dom.ATTR_NONE then
+		p.oom = true
+		return
+	end
 	local matches = 0
 	local earliest: i32 = -1
 	local i: i32 = p.afe_len as i32 - 1
 	while i >= 0 do
-		local e = p.afe[i as u64]
-		if e == AFE_MARKER then
+		local idx = i as u64
+		if p.afe[idx].node == AFE_MARKER then
 			break
 		end
-		local en = dom.node(p.doc, e)
-		if (en as u64) ~= 0 then
-			if dom.node_name_atom(en) == atom and dom.node_ns(en) == ns then
-				if _attrs_equal_nodes(p.doc, e, el_id) then
-					matches += 1
-					earliest = i
-				end
+		if p.afe[idx].tag_ns_atom == new_tag_ns_atom then
+			if _attrs_equal_raw(p.doc, p.afe[idx].attrs_start, p.afe[idx].attrs_count, astart, acnt) then
+				matches += 1
+				earliest = i
 			end
 		end
 		i -= 1
@@ -615,7 +628,7 @@ function _afe_push(p: *Parser, el_id: u32)
 	if matches >= 3 and earliest >= 0 then
 		_afe_remove_index(p, earliest as u32)
 	end
-	local _ = _afe_push_raw(p, el_id)
+	local _ = _afe_push_raw(p, el_id, new_tag_ns_atom, astart, acnt)
 end
 
 // ============================================================================
@@ -865,26 +878,23 @@ function _create_el(p: *Parser, name_atom: u32, ns: u32, use_attrs: bool): u32
 	return el
 end
 
-// Create a detached clone element (same tag/ns/attrs) from existing element node
-function _clone_element_shell(p: *Parser, src_id: u32): u32
-	local sn = dom.node(p.doc, src_id)
-	local atom = dom.node_name_atom(sn)
-	local ns = dom.node_ns(sn)
+// Create a detached clone element from an immutable AFE snapshot
+function _clone_element_from_afe(p: *Parser, tag_ns_atom: u32, attrs_start: u32, attrs_count: u32): u32
+	local ns: u32 = tag_ns_atom >> 16
+	local atom: u32 = tag_ns_atom & 0xFFFF
 	local el = dom.create_element(p.doc, ns, atom)
 	if el == 0 then
 		p.oom = true
 		return 0
 	end
-	local cnt = dom.node_attr_count(sn)
-	if cnt > 0 then
-		local start = dom.node_attr_start(sn)
-		if not _adj_reserve(p, cnt) then
+	if attrs_count > 0 then
+		if not _adj_reserve(p, attrs_count) then
 			p.oom = true
 			return 0
 		end
 		local i: u32 = 0
-		while i < cnt do
-			local a = dom.attr_at(p.doc, src_id, i)
+		while i < attrs_count do
+			local a = dom.attr_raw(p.doc, attrs_start + i)
 			p.adj_attrs[i as u64].name_atom = a.name_atom
 			p.adj_attrs[i as u64].ns = a.ns
 			p.adj_attrs[i as u64].val_off = a.val_off
@@ -892,7 +902,7 @@ function _clone_element_shell(p: *Parser, src_id: u32): u32
 			p.adj_attrs[i as u64].extra = 0
 			i += 1
 		end
-		if not dom.attach_attrs(p.doc, el, p.adj_attrs, cnt) then
+		if not dom.attach_attrs(p.doc, el, p.adj_attrs, attrs_count) then
 			p.oom = true
 			return 0
 		end
@@ -967,9 +977,7 @@ function _appropriate_place(p: *Parser, override: u32): (u32, u32)
 				if last_idx > 0 then
 					target = p.oe[(last_idx - 1) as u64].node
 				else
-					if p.oe_len > 0 then
-						target = p.oe[0].node
-					end
+					target = 0
 				end
 			end
 		end
@@ -987,6 +995,29 @@ end
 function _insert_node_at(p: *Parser, parent: u32, node_id: u32, ref: u32)
 	if parent == 0 then
 		return
+	end
+	local pn = dom.node(p.doc, parent)
+	local cn = dom.node(p.doc, node_id)
+	if (pn as u64) ~= 0 and dom.node_kind(pn) == atoms.NODE_DOCUMENT then
+		if (cn as u64) ~= 0 then
+			local ck = dom.node_kind(cn)
+			if ck == atoms.NODE_TEXT then
+				return
+			end
+			if ck == atoms.NODE_ELEMENT then
+				local c = pn.first_child
+				while c ~= 0 do
+					local ch = dom.node(p.doc, c)
+					if (ch as u64) == 0 then
+						break
+					end
+					if dom.node_kind(ch) == atoms.NODE_ELEMENT then
+						return
+					end
+					c = ch.next_sib
+				end
+			end
+		end
 	end
 	local ok = dom.tb_insert_node(p.doc, parent, node_id, ref)
 	local _ = ok
@@ -1416,17 +1447,26 @@ function _oe_prev_of(p: *const Parser, node_id: u32): u32
 	return p.oe[(idx - 1) as u64].node
 end
 
-function _afe_insert_at(p: *Parser, idx: u32, node_id: u32): bool
+function _afe_insert_at(p: *Parser, idx: u32, node_id: u32, tag_ns_atom: u32, attrs_start: u32, attrs_count: u32): bool
 	if not _afe_reserve(p, p.afe_len + 1) then
 		p.oom = true
 		return false
 	end
 	local i: u32 = p.afe_len
 	while i > idx do
-		p.afe[i as u64] = p.afe[(i - 1) as u64]
+		local dst = i as u64
+		local src = (i - 1) as u64
+		p.afe[dst].node = p.afe[src].node
+		p.afe[dst].tag_ns_atom = p.afe[src].tag_ns_atom
+		p.afe[dst].attrs_start = p.afe[src].attrs_start
+		p.afe[dst].attrs_count = p.afe[src].attrs_count
 		i -= 1
 	end
-	p.afe[idx as u64] = node_id
+	local pos = idx as u64
+	p.afe[pos].node = node_id
+	p.afe[pos].tag_ns_atom = tag_ns_atom
+	p.afe[pos].attrs_start = attrs_start
+	p.afe[pos].attrs_count = attrs_count
 	p.afe_len += 1
 	return true
 end
@@ -1435,7 +1475,7 @@ function _reconstruct_afe(p: *Parser)
 	if p.afe_len == 0 then
 		return
 	end
-	local last = p.afe[(p.afe_len - 1) as u64]
+	local last = p.afe[(p.afe_len - 1) as u64].node
 	if last == AFE_MARKER then
 		return
 	end
@@ -1446,7 +1486,7 @@ function _reconstruct_afe(p: *Parser)
 	local start: i32 = 0
 	local i: i32 = p.afe_len as i32 - 2
 	while i >= 0 do
-		local e = p.afe[i as u64]
+		local e = p.afe[i as u64].node
 		if e == AFE_MARKER or _oe_index(p, e) >= 0 then
 			start = i + 1
 			break
@@ -1456,15 +1496,15 @@ function _reconstruct_afe(p: *Parser)
 	local j: i32 = start
 	local total: i32 = p.afe_len as i32
 	while j < total do
-		local old_el = p.afe[j as u64]
-		local new_el = _clone_element_shell(p, old_el)
+		local jidx = j as u64
+		local new_el = _clone_element_from_afe(p, p.afe[jidx].tag_ns_atom, p.afe[jidx].attrs_start, p.afe[jidx].attrs_count)
 		if new_el == 0 then
 			return
 		end
 		local parent, ref = _appropriate_place(p, 0)
 		_insert_node_at(p, parent, new_el, ref)
 		local _ = _oe_push(p, new_el)
-		p.afe[j as u64] = new_el
+		p.afe[jidx].node = new_el
 		j += 1
 	end
 end
@@ -1512,7 +1552,11 @@ function _aaa(p: *Parser, subject: u32)
 			_any_other_end_tag(p, subject)
 			return
 		end
-		local fe = p.afe[fi as u64]
+		local fe_idx = fi as u64
+		local fe = p.afe[fe_idx].node
+		local fe_tag = p.afe[fe_idx].tag_ns_atom
+		local fe_as = p.afe[fe_idx].attrs_start
+		local fe_ac = p.afe[fe_idx].attrs_count
 		local fe_oe = _oe_index(p, fe)
 		if fe_oe < 0 then
 			_afe_remove_index(p, fi as u32)
@@ -1573,19 +1617,18 @@ function _aaa(p: *Parser, subject: u32)
 					_afe_remove_index(p, ai as u32)
 				end
 			end
-			if not _afe_in_list(p, node_id) then
+			local ai2 = _afe_index_of(p, node_id)
+			if ai2 < 0 then
 				local _ = _oe_remove_node(p, node_id)
 				node_above = above_next
 				continue
 			end
-			local new_el = _clone_element_shell(p, node_id)
+			local aidx = ai2 as u64
+			local new_el = _clone_element_from_afe(p, p.afe[aidx].tag_ns_atom, p.afe[aidx].attrs_start, p.afe[aidx].attrs_count)
 			if new_el == 0 then
 				return
 			end
-			local ai2 = _afe_index_of(p, node_id)
-			if ai2 >= 0 then
-				p.afe[ai2 as u64] = new_el
-			end
+			p.afe[aidx].node = new_el
 			local _ = _oe_replace_node(p, node_id, new_el)
 			if not bookmark_moved then
 				local ni = _afe_index_of(p, new_el)
@@ -1616,7 +1659,7 @@ function _aaa(p: *Parser, subject: u32)
 				end
 			end
 		end
-		local new_fe = _clone_element_shell(p, fe)
+		local new_fe = _clone_element_from_afe(p, fe_tag, fe_as, fe_ac)
 		if new_fe == 0 then
 			return
 		end
@@ -1630,7 +1673,7 @@ function _aaa(p: *Parser, subject: u32)
 		if bookmark > p.afe_len then
 			bookmark = p.afe_len
 		end
-		local _i = _afe_insert_at(p, bookmark, new_fe)
+		local _i = _afe_insert_at(p, bookmark, new_fe, fe_tag, fe_as, fe_ac)
 		local _r = _oe_remove_node(p, fe)
 		local _b = _oe_insert_below(p, new_fe, fb)
 		dom.tb_reparent_children(p.doc, fb, new_fe)
@@ -2325,8 +2368,11 @@ function _mode_text(p: *Parser)
 	end
 	if k == tk.TOK_END_TAG then
 		// Any end tag (including script) pops the current node and returns to orig mode
-		local _ = _oe_pop(p)
+		local popped = _oe_pop(p)
 		p.mode = p.orig_mode
+		if p.pause_on_script and p.scripting and not p.fragment and popped ~= 0 and _node_is_html_el(p.doc, popped, atoms.ATOM_SCRIPT) and not _is_parsing_template_contents(p) then
+			p.script_node = popped
+		end
 		return
 	end
 	// EOF
@@ -4118,7 +4164,7 @@ function _mode_in_body(p: *Parser)
 		if a == atoms.ATOM_A then
 			local fi = _afe_find_last_before_marker(p, atoms.ATOM_A)
 			if fi >= 0 then
-				local existing_a = p.afe[fi as u64]
+				local existing_a = p.afe[fi as u64].node
 				_aaa(p, atoms.ATOM_A)
 				local ai = _afe_index_of(p, existing_a)
 				if ai >= 0 then
@@ -4595,7 +4641,7 @@ export function parser_destroy(p: *Parser)
 		dom.free_raw(p.doc, p.oe as *u8, (p.oe_cap as u64) * 8)
 	end
 	if p.afe_cap > 0 then
-		dom.free_raw(p.doc, p.afe as *u8, (p.afe_cap as u64) * 4)
+		dom.free_raw(p.doc, p.afe as *u8, (p.afe_cap as u64) * 16)
 	end
 	if p.tmpl_cap > 0 then
 		dom.free_raw(p.doc, p.tmpl_modes as *u8, (p.tmpl_cap as u64) * 4)
@@ -4617,6 +4663,18 @@ end
 
 export function parser_end(p: *Parser)
 	tk.tok_end(&p.tok)
+end
+
+export function parser_set_pause_on_script(p: *Parser, on: u32)
+	p.pause_on_script = on ~= 0
+end
+
+export function parser_script_node(p: *const Parser): u32
+	return p.script_node
+end
+
+export function parser_insert_input(p: *Parser, src: *const u8, len: u64): u32
+	return tk.tok_insert_input(&p.tok, src, len)
 end
 
 export function parser_fragment_init(p: *Parser, doc: *dom.Doc, context_ns: u32, context_atom: u32, scripting: u32): u32
@@ -4716,6 +4774,7 @@ function _process_one_token_pass(p: *Parser)
 end
 
 export function parser_run(p: *Parser): u32
+	p.script_node = 0
 	while true do
 		if p.oom then
 			return PARSE_STATUS_OOM
@@ -4823,6 +4882,9 @@ export function parser_run(p: *Parser): u32
 					if p.done then
 						return PARSE_STATUS_DONE
 					end
+					if p.script_node ~= 0 then
+						return PARSE_STATUS_SCRIPT
+					end
 					if not p.reprocess then
 						chunk_done = true
 					end
@@ -4844,6 +4906,9 @@ export function parser_run(p: *Parser): u32
 			end
 			if p.done then
 				return PARSE_STATUS_DONE
+			end
+			if p.script_node ~= 0 then
+				return PARSE_STATUS_SCRIPT
 			end
 			if not p.reprocess then
 				tok_done = true

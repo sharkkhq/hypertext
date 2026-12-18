@@ -9,6 +9,7 @@ import "std/os/proc.asm" as osproc
 import "std/mem.asm" as mem
 import "hypertext/rt.asm" as rt
 import "hypertext/tables.asm" as tables
+import "hypertext/cjk_tables.asm" as cjk
 import "hypertext/dom.asm" as dom
 import "hypertext/encoding.asm" as enc
 
@@ -145,7 +146,9 @@ main:
 	end
 
 emit tables.rodata
+emit cjk.rodata
 emit tables.text
+emit cjk.text
 emit rt.text
 emit mem.text
 emit dom.text

@@ -12,6 +12,7 @@ module_version 1, 0, 0
 import "dom.hydro" as dom
 import "encoding_defs.hydro" as encdefs
 import "hypertext/tables.asm" as tables
+import "hypertext/cjk_tables.asm" as cjk
 import "std/mem.asm" as mem
 
 export const ENC_OK: u32 = 0
@@ -979,6 +980,546 @@ function _decode_utf16(be: bool, src: *const u8, len: u64, dst: *u8): u64
 	return out
 end
 
+// ============================================================================
+// Legacy Multi-Byte CJK Decoders (WHATWG Encoding Standard)
+// ============================================================================
+
+// gb18030 decoder (also used for GBK per WHATWG §10.1/§10.2)
+function _decode_gb18030(src: *const u8, len: u64, dst: *u8): u64
+	local out: u64 = 0
+	local i: u64 = 0
+	local first: u32 = 0
+	local second: u32 = 0
+	local third: u32 = 0
+	local first_pos: u64 = 0
+	while i < len do
+		local b: u32 = src[i] as u32
+		if third ~= 0 then
+			if b >= 0x30 and b <= 0x39 then
+				local ptr: u32 = (((first - 0x81) * 10 + (second - 0x30)) * 126 + (third - 0x81)) * 10 + (b - 0x30)
+				first = 0
+				second = 0
+				third = 0
+				local cp = cjk.gb18030_range_cp(ptr)
+				if cp == 0xFFFFFFFF then
+					out += _emit_cp(dst, out, 0xFFFD) as u64
+				else
+					out += _emit_cp(dst, out, cp) as u64
+				end
+				i += 1
+			else
+				first = 0
+				second = 0
+				third = 0
+				out += _emit_cp(dst, out, 0xFFFD) as u64
+				i = first_pos + 1
+			end
+			continue
+		end
+		if second ~= 0 then
+			if b >= 0x81 and b <= 0xFE then
+				third = b
+				i += 1
+			else
+				first = 0
+				second = 0
+				out += _emit_cp(dst, out, 0xFFFD) as u64
+				i = first_pos + 1
+			end
+			continue
+		end
+		if first ~= 0 then
+			if b >= 0x30 and b <= 0x39 then
+				second = b
+				i += 1
+				continue
+			end
+			local lead: u32 = first
+			first = 0
+			local cp: u32 = 0
+			if (b >= 0x40 and b <= 0x7E) or (b >= 0x80 and b <= 0xFE) then
+				local offset: u32 = 0x40
+				if b >= 0x7F then
+					offset = 0x41
+				end
+				local ptr = (lead - 0x81) * 190 + (b - offset)
+				cp = cjk.gb18030_cp(ptr)
+			end
+			if cp ~= 0 then
+				out += _emit_cp(dst, out, cp) as u64
+				i += 1
+			else
+				out += _emit_cp(dst, out, 0xFFFD) as u64
+				if b >= 0x80 then
+					i += 1
+				end
+			end
+			continue
+		end
+		if b < 0x80 then
+			if (dst as u64) ~= 0 then
+				dst[out] = b as u8
+			end
+			out += 1
+			i += 1
+		elseif b == 0x80 then
+			out += _emit_cp(dst, out, 0x20AC) as u64
+			i += 1
+		elseif b >= 0x81 and b <= 0xFE then
+			first = b
+			first_pos = i
+			i += 1
+		else
+			out += _emit_cp(dst, out, 0xFFFD) as u64
+			i += 1
+		end
+	end
+	if first ~= 0 or second ~= 0 or third ~= 0 then
+		out += _emit_cp(dst, out, 0xFFFD) as u64
+	end
+	return out
+end
+
+// Big5 decoder (§11.1.1)
+function _decode_big5(src: *const u8, len: u64, dst: *u8): u64
+	local out: u64 = 0
+	local i: u64 = 0
+	local lead: u32 = 0
+	while i < len do
+		local b: u32 = src[i] as u32
+		if lead ~= 0 then
+			local l: u32 = lead
+			lead = 0
+			local offset: u32 = 0x40
+			if b >= 0x7F then
+				offset = 0x62
+			end
+			if (b >= 0x40 and b <= 0x7E) or (b >= 0xA1 and b <= 0xFE) then
+				local ptr: u32 = (l - 0x81) * 157 + (b - offset)
+				if ptr == 1133 then
+					out += _emit_cp(dst, out, 0x00CA) as u64
+					out += _emit_cp(dst, out, 0x0304) as u64
+					i += 1
+				elseif ptr == 1135 then
+					out += _emit_cp(dst, out, 0x00CA) as u64
+					out += _emit_cp(dst, out, 0x030C) as u64
+					i += 1
+				elseif ptr == 1164 then
+					out += _emit_cp(dst, out, 0x00EA) as u64
+					out += _emit_cp(dst, out, 0x0304) as u64
+					i += 1
+				elseif ptr == 1166 then
+					out += _emit_cp(dst, out, 0x00EA) as u64
+					out += _emit_cp(dst, out, 0x030C) as u64
+					i += 1
+				else
+					local cp = cjk.big5_cp(ptr)
+					if cp ~= 0 then
+						out += _emit_cp(dst, out, cp) as u64
+						i += 1
+					else
+						out += _emit_cp(dst, out, 0xFFFD) as u64
+						if b >= 0x80 then
+							i += 1
+						end
+					end
+				end
+			else
+				out += _emit_cp(dst, out, 0xFFFD) as u64
+				if b >= 0x80 then
+					i += 1
+				end
+			end
+			continue
+		end
+		if b < 0x80 then
+			if (dst as u64) ~= 0 then
+				dst[out] = b as u8
+			end
+			out += 1
+			i += 1
+		elseif b >= 0x81 and b <= 0xFE then
+			lead = b
+			i += 1
+		else
+			out += _emit_cp(dst, out, 0xFFFD) as u64
+			i += 1
+		end
+	end
+	if lead ~= 0 then
+		out += _emit_cp(dst, out, 0xFFFD) as u64
+	end
+	return out
+end
+
+// EUC-JP decoder (§12.1.1)
+function _decode_euc_jp(src: *const u8, len: u64, dst: *u8): u64
+	local out: u64 = 0
+	local i: u64 = 0
+	local jis0212: bool = false
+	local lead: u32 = 0
+	while i < len do
+		local b: u32 = src[i] as u32
+		if lead == 0x8E and b >= 0xA1 and b <= 0xDF then
+			lead = 0
+			out += _emit_cp(dst, out, 0xFF61 - 0xA1 + b) as u64
+			i += 1
+			continue
+		end
+		if lead == 0x8F and b >= 0xA1 and b <= 0xFE then
+			jis0212 = true
+			lead = b
+			i += 1
+			continue
+		end
+		if lead ~= 0 then
+			local l: u32 = lead
+			lead = 0
+			local cp: u32 = 0
+			if l >= 0xA1 and l <= 0xFE and b >= 0xA1 and b <= 0xFE then
+				local ptr: u32 = (l - 0xA1) * 94 + (b - 0xA1)
+				if jis0212 then
+					cp = cjk.jis0212_cp(ptr)
+				else
+					cp = cjk.jis0208_cp(ptr)
+				end
+			end
+			jis0212 = false
+			if cp ~= 0 then
+				out += _emit_cp(dst, out, cp) as u64
+				i += 1
+			else
+				out += _emit_cp(dst, out, 0xFFFD) as u64
+				if b >= 0x80 then
+					i += 1
+				end
+			end
+			continue
+		end
+		if b < 0x80 then
+			if (dst as u64) ~= 0 then
+				dst[out] = b as u8
+			end
+			out += 1
+			i += 1
+		elseif b == 0x8E or b == 0x8F or (b >= 0xA1 and b <= 0xFE) then
+			lead = b
+			i += 1
+		else
+			out += _emit_cp(dst, out, 0xFFFD) as u64
+			i += 1
+		end
+	end
+	if lead ~= 0 then
+		out += _emit_cp(dst, out, 0xFFFD) as u64
+	end
+	return out
+end
+
+// Shift_JIS decoder (§12.3.1)
+function _decode_shift_jis(src: *const u8, len: u64, dst: *u8): u64
+	local out: u64 = 0
+	local i: u64 = 0
+	local lead: u32 = 0
+	while i < len do
+		local b: u32 = src[i] as u32
+		if lead ~= 0 then
+			local l: u32 = lead
+			lead = 0
+			local offset: u32 = 0x40
+			if b >= 0x7F then
+				offset = 0x41
+			end
+			local lead_off: u32 = 0x81
+			if l >= 0xA0 then
+				lead_off = 0xC1
+			end
+			if (b >= 0x40 and b <= 0x7E) or (b >= 0x80 and b <= 0xFC) then
+				local ptr: u32 = (l - lead_off) * 188 + b - offset
+				if ptr >= 8836 and ptr <= 10715 then
+					out += _emit_cp(dst, out, 0xE000 - 8836 + ptr) as u64
+					i += 1
+				else
+					local cp = cjk.jis0208_cp(ptr)
+					if cp ~= 0 then
+						out += _emit_cp(dst, out, cp) as u64
+						i += 1
+					else
+						out += _emit_cp(dst, out, 0xFFFD) as u64
+						if b >= 0x80 then
+							i += 1
+						end
+					end
+				end
+			else
+				out += _emit_cp(dst, out, 0xFFFD) as u64
+				if b >= 0x80 then
+					i += 1
+				end
+			end
+			continue
+		end
+		if b < 0x80 then
+			if (dst as u64) ~= 0 then
+				dst[out] = b as u8
+			end
+			out += 1
+			i += 1
+		elseif b == 0x80 then
+			out += _emit_cp(dst, out, 0x80) as u64
+			i += 1
+		elseif b >= 0xA1 and b <= 0xDF then
+			out += _emit_cp(dst, out, 0xFF61 - 0xA1 + b) as u64
+			i += 1
+		elseif (b >= 0x81 and b <= 0x9F) or (b >= 0xE0 and b <= 0xFC) then
+			lead = b
+			i += 1
+		else
+			out += _emit_cp(dst, out, 0xFFFD) as u64
+			i += 1
+		end
+	end
+	if lead ~= 0 then
+		out += _emit_cp(dst, out, 0xFFFD) as u64
+	end
+	return out
+end
+
+// ISO-2022-JP decoder (§12.2.1)
+function _decode_iso_2022_jp(src: *const u8, len: u64, dst: *u8): u64
+	local out: u64 = 0
+	local i: u64 = 0
+	local state: u32 = 0
+	local out_state: u32 = 0
+	local lead: u32 = 0
+	local out_flag: bool = false
+	local lead_pos: u64 = 0
+	while true do
+		if i >= len then
+			if state == 4 then
+				// trailing byte: state = leading byte, error
+				out += _emit_cp(dst, out, 0xFFFD) as u64
+				state = 3
+				continue
+			end
+			if state == 5 then
+				// escape start: output = false, state = output state, error
+				out_flag = false
+				state = out_state
+				out += _emit_cp(dst, out, 0xFFFD) as u64
+				continue
+			end
+			if state == 6 then
+				// escape: restore leading, output = false, state = output state, error
+				local had_lead: u32 = lead
+				lead = 0
+				out_flag = false
+				state = out_state
+				out += _emit_cp(dst, out, 0xFFFD) as u64
+				if had_lead ~= 0 then
+					i = lead_pos
+				end
+				continue
+			end
+			break
+		end
+		local b: u32 = src[i] as u32
+		if state == 0 then
+			// ASCII
+			if b == 0x1B then
+				state = 5
+				i += 1
+			elseif b <= 0x7F and b ~= 0x0E and b ~= 0x0F then
+				out_flag = false
+				if (dst as u64) ~= 0 then
+					dst[out] = b as u8
+				end
+				out += 1
+				i += 1
+			else
+				out_flag = false
+				out += _emit_cp(dst, out, 0xFFFD) as u64
+				i += 1
+			end
+			continue
+		end
+		if state == 1 then
+			// Roman
+			if b == 0x1B then
+				state = 5
+				i += 1
+			elseif b == 0x5C then
+				out_flag = false
+				out += _emit_cp(dst, out, 0x00A5) as u64
+				i += 1
+			elseif b == 0x7E then
+				out_flag = false
+				out += _emit_cp(dst, out, 0x203E) as u64
+				i += 1
+			elseif b <= 0x7F and b ~= 0x0E and b ~= 0x0F then
+				out_flag = false
+				if (dst as u64) ~= 0 then
+					dst[out] = b as u8
+				end
+				out += 1
+				i += 1
+			else
+				out_flag = false
+				out += _emit_cp(dst, out, 0xFFFD) as u64
+				i += 1
+			end
+			continue
+		end
+		if state == 2 then
+			// katakana
+			if b == 0x1B then
+				state = 5
+				i += 1
+			elseif b >= 0x21 and b <= 0x5F then
+				out_flag = false
+				out += _emit_cp(dst, out, 0xFF61 - 0x21 + b) as u64
+				i += 1
+			else
+				out_flag = false
+				out += _emit_cp(dst, out, 0xFFFD) as u64
+				i += 1
+			end
+			continue
+		end
+		if state == 3 then
+			// leading byte
+			if b == 0x1B then
+				state = 5
+				i += 1
+			elseif b >= 0x21 and b <= 0x7E then
+				out_flag = false
+				lead = b
+				state = 4
+				i += 1
+			else
+				out_flag = false
+				out += _emit_cp(dst, out, 0xFFFD) as u64
+				i += 1
+			end
+			continue
+		end
+		if state == 4 then
+			// trailing byte
+			if b == 0x1B then
+				state = 5
+				out += _emit_cp(dst, out, 0xFFFD) as u64
+				i += 1
+			elseif b >= 0x21 and b <= 0x7E then
+				state = 3
+				local ptr: u32 = (lead - 0x21) * 94 + (b - 0x21)
+				local cp = cjk.jis0208_cp(ptr)
+				if cp ~= 0 then
+					out += _emit_cp(dst, out, cp) as u64
+				else
+					out += _emit_cp(dst, out, 0xFFFD) as u64
+				end
+				i += 1
+			else
+				state = 3
+				out += _emit_cp(dst, out, 0xFFFD) as u64
+				i += 1
+			end
+			continue
+		end
+		if state == 5 then
+			// escape start
+			if b == 0x24 or b == 0x28 then
+				lead = b
+				lead_pos = i
+				state = 6
+				i += 1
+			else
+				out_flag = false
+				state = out_state
+				out += _emit_cp(dst, out, 0xFFFD) as u64
+				// restore byte: reprocess without advancing i
+			end
+			continue
+		end
+		// state == 6: escape
+		local l: u32 = lead
+		lead = 0
+		local new_state: i64 = -1
+		if l == 0x28 and b == 0x42 then
+			new_state = 0
+		elseif l == 0x28 and b == 0x4A then
+			new_state = 1
+		elseif l == 0x28 and b == 0x49 then
+			new_state = 2
+		elseif l == 0x24 and (b == 0x40 or b == 0x42) then
+			new_state = 3
+		end
+		if new_state >= 0 then
+			local ns: u32 = new_state as u32
+			state = ns
+			out_state = ns
+			local prev_flag: bool = out_flag
+			out_flag = true
+			if prev_flag then
+				out += _emit_cp(dst, out, 0xFFFD) as u64
+			end
+			i += 1
+		else
+			out_flag = false
+			state = out_state
+			out += _emit_cp(dst, out, 0xFFFD) as u64
+			i = lead_pos
+		end
+	end
+	return out
+end
+
+// EUC-KR decoder (§13.1.1)
+function _decode_euc_kr(src: *const u8, len: u64, dst: *u8): u64
+	local out: u64 = 0
+	local i: u64 = 0
+	local lead: u32 = 0
+	while i < len do
+		local b: u32 = src[i] as u32
+		if lead ~= 0 then
+			local l: u32 = lead
+			lead = 0
+			local cp: u32 = 0
+			if b >= 0x41 and b <= 0xFE then
+				local ptr: u32 = (l - 0x81) * 190 + (b - 0x41)
+				cp = cjk.euckr_cp(ptr)
+			end
+			if cp ~= 0 then
+				out += _emit_cp(dst, out, cp) as u64
+				i += 1
+			else
+				out += _emit_cp(dst, out, 0xFFFD) as u64
+				if b >= 0x80 then
+					i += 1
+				end
+			end
+			continue
+		end
+		if b < 0x80 then
+			if (dst as u64) ~= 0 then
+				dst[out] = b as u8
+			end
+			out += 1
+			i += 1
+		elseif b >= 0x81 and b <= 0xFE then
+			lead = b
+			i += 1
+		else
+			out += _emit_cp(dst, out, 0xFFFD) as u64
+			i += 1
+		end
+	end
+	if lead ~= 0 then
+		out += _emit_cp(dst, out, 0xFFFD) as u64
+	end
+	return out
+end
+
 function _transcode(enc_id: u32, src: *const u8, len: u64, dst: *u8): u64
 	if enc_id == encdefs.ENC_REPLACEMENT then
 		if len == 0 then
@@ -995,6 +1536,24 @@ function _transcode(enc_id: u32, src: *const u8, len: u64, dst: *u8): u64
 	if enc_id == encdefs.ENC_UTF16BE then
 		return _decode_utf16(true, src, len, dst)
 	end
+	if enc_id == encdefs.ENC_GBK or enc_id == encdefs.ENC_GB18030 then
+		return _decode_gb18030(src, len, dst)
+	end
+	if enc_id == encdefs.ENC_BIG5 then
+		return _decode_big5(src, len, dst)
+	end
+	if enc_id == encdefs.ENC_EUC_JP then
+		return _decode_euc_jp(src, len, dst)
+	end
+	if enc_id == encdefs.ENC_ISO_2022_JP then
+		return _decode_iso_2022_jp(src, len, dst)
+	end
+	if enc_id == encdefs.ENC_SHIFT_JIS then
+		return _decode_shift_jis(src, len, dst)
+	end
+	if enc_id == encdefs.ENC_EUC_KR then
+		return _decode_euc_kr(src, len, dst)
+	end
 	return _decode_single_byte(enc_id, src, len, dst)
 end
 
@@ -1010,13 +1569,18 @@ export function decode_to_doc(doc: *dom.Doc, src: *const u8, len: u64, transport
 		out.alloc_bytes = 0
 		return ENC_OK
 	end
-	if enc_id >= encdefs.ENC_X_USER_DEFINED and enc_id <= encdefs.ENC_SINGLE_BYTE_LAST and _is_all_ascii(body_ptr, body_len) then
-		out.ptr = body_ptr as *u8
-		out.len = body_len
-		out.encoding = enc_id
-		out.bom_len = bom_len
-		out.alloc_bytes = 0
-		return ENC_OK
+	if (enc_id >= encdefs.ENC_X_USER_DEFINED and enc_id <= encdefs.ENC_SINGLE_BYTE_LAST) or
+	   enc_id == encdefs.ENC_GBK or enc_id == encdefs.ENC_GB18030 or
+	   enc_id == encdefs.ENC_BIG5 or enc_id == encdefs.ENC_EUC_JP or
+	   enc_id == encdefs.ENC_SHIFT_JIS or enc_id == encdefs.ENC_EUC_KR then
+		if _is_all_ascii(body_ptr, body_len) then
+			out.ptr = body_ptr as *u8
+			out.len = body_len
+			out.encoding = enc_id
+			out.bom_len = bom_len
+			out.alloc_bytes = 0
+			return ENC_OK
+		end
 	end
 	local measured = _transcode(enc_id, src, len, 0 as *u8)
 	local alloc_bytes: u64 = measured + 1

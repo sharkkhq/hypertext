@@ -4,6 +4,7 @@
 import "std/mem.asm" as mem
 import "hypertext/rt.asm" as rt
 import "hypertext/tables.asm" as tables
+import "hypertext/cjk_tables.asm" as cjk
 import "hypertext/scan.asm" as scan
 import "hypertext/dom.asm" as dom
 import "hypertext/encoding.asm" as enc
@@ -78,6 +79,7 @@ alias ht_dump_tree            = api.dump_tree
 
 region rodata, alloc, align=16
 	emit tables.rodata
+	emit cjk.rodata
 	emit enc.rodata
 	emit tok.rodata
 	emit tree.rodata
@@ -89,6 +91,7 @@ region text, alloc, exec, align=16
 	emit rt.text
 	emit mem.text
 	emit tables.text
+	emit cjk.text
 	emit dom.text
 	emit enc.text
 	emit tok.text

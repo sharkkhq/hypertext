@@ -39,6 +39,22 @@ static int eq_bytes(const char *got, uint64_t got_len, const char *exp) {
     return got_len == n && memcmp(got, exp, n) == 0;
 }
 
+static int check_decode(ht_doc_t *doc, uint32_t enc, const uint8_t *src, uint64_t len,
+                        const char *exp, int line) {
+    ht_decoded_input_t di;
+    memset(&di, 0, sizeof di);
+    if (ht_decode_to_doc(doc, src, len, enc, &di) != 0) return fail("decode_to_doc failed", line);
+    if (!eq_bytes((const char *)di.ptr, di.len, exp)) {
+        ht_free_decoded(doc, &di);
+        return fail("decoded output mismatch", line);
+    }
+    ht_free_decoded(doc, &di);
+    return 0;
+}
+#define CHECK_DECODE(enc, arr, exp) do { \
+    if (check_decode(&doc, enc, arr, sizeof arr, exp, __LINE__)) return 1; \
+} while (0)
+
 typedef struct {
     char buf[4096];
     uint64_t len;
@@ -743,6 +759,136 @@ int main(void) {
             ht_dom_destroy(&doc);
             CHECK(stats.live == 0, "m11b_frag zero leaks");
         }
+    }
+
+    /* 10. WHATWG CJK multi-byte decoders + HTML parsing with CJK meta charsets */
+    {
+        memset(&doc, 0, sizeof doc);
+        CHECK(ht_dom_init(&doc, test_alloc, test_free, &stats) == 0, "cjk dom_init");
+
+        /* GBK / gb18030 (same decoder): Euro, 2-byte Chinese, 4-byte U+20000,
+         * 4-byte U+0080, malformed 4-byte pushback. */
+        static const uint8_t gb_euro[] = { 0x80 };
+        CHECK_DECODE(HT_ENC_GBK, gb_euro, "\xE2\x82\xAC");
+        CHECK_DECODE(HT_ENC_GB18030, gb_euro, "\xE2\x82\xAC");
+
+        static const uint8_t gb_zhongwen[] = { 0xD6, 0xD0, 0xCE, 0xC4 };
+        CHECK_DECODE(HT_ENC_GBK, gb_zhongwen, "\xE4\xB8\xAD\xE6\x96\x87");
+        CHECK_DECODE(HT_ENC_GB18030, gb_zhongwen, "\xE4\xB8\xAD\xE6\x96\x87");
+
+        static const uint8_t gb_supp[] = { 0x95, 0x32, 0x82, 0x36 };
+        CHECK_DECODE(HT_ENC_GB18030, gb_supp, "\xF0\xA0\x80\x80");
+
+        static const uint8_t gb_u80[] = { 0x81, 0x30, 0x81, 0x30 };
+        CHECK_DECODE(HT_ENC_GB18030, gb_u80, "\xC2\x80");
+
+        static const uint8_t gb_bad4[] = { 0x81, 0x30, 0x41 };
+        CHECK_DECODE(HT_ENC_GB18030, gb_bad4, "\xEF\xBF\xBD" "0A");
+
+        /* Big5: Traditional Chinese, 2-codepoint pointer 1133, supplementary CJK */
+        static const uint8_t big5_zhongwen[] = { 0xA4, 0xA4, 0xA4, 0xE5 };
+        CHECK_DECODE(HT_ENC_BIG5, big5_zhongwen, "\xE4\xB8\xAD\xE6\x96\x87");
+
+        static const uint8_t big5_special[] = { 0x88, 0x62 };
+        CHECK_DECODE(HT_ENC_BIG5, big5_special, "\xC3\x8A\xCC\x84");
+
+        static const uint8_t big5_supp[] = { 0x87, 0x45 };
+        CHECK_DECODE(HT_ENC_BIG5, big5_supp, "\xF0\xA7\x89\xA7");
+
+        /* EUC-JP: JIS X 0208, half-width katakana, JIS X 0212 */
+        static const uint8_t eucjp_kyo[] = { 0xB5, 0xFE };
+        CHECK_DECODE(HT_ENC_EUC_JP, eucjp_kyo, "\xE4\xBA\xAC");
+
+        static const uint8_t eucjp_kata[] = { 0x8E, 0xB1 };
+        CHECK_DECODE(HT_ENC_EUC_JP, eucjp_kata, "\xEF\xBD\xB1");
+
+        static const uint8_t eucjp_jis0212[] = { 0x8F, 0xB0, 0xA1 };
+        CHECK_DECODE(HT_ENC_EUC_JP, eucjp_jis0212, "\xE4\xB8\x82");
+
+        /* Shift_JIS: Japanese, half-width katakana, PUA, U+0080 */
+        static const uint8_t sjis_nihongo[] = { 0x93, 0xFA, 0x96, 0x7B, 0x8C, 0xEA };
+        CHECK_DECODE(HT_ENC_SHIFT_JIS, sjis_nihongo, "\xE6\x97\xA5\xE6\x9C\xAC\xE8\xAA\x9E");
+
+        static const uint8_t sjis_kata[] = { 0xB1 };
+        CHECK_DECODE(HT_ENC_SHIFT_JIS, sjis_kata, "\xEF\xBD\xB1");
+
+        static const uint8_t sjis_pua[] = { 0xF0, 0x40 };
+        CHECK_DECODE(HT_ENC_SHIFT_JIS, sjis_pua, "\xEE\x80\x80");
+
+        static const uint8_t sjis_80[] = { 0x80 };
+        CHECK_DECODE(HT_ENC_SHIFT_JIS, sjis_80, "\xC2\x80");
+
+        /* ISO-2022-JP: JIS X 0208 escape, Roman, Katakana, ASCII, double-escape error */
+        static const uint8_t iso_nihongo[] = {
+            0x1B, 0x24, 0x42, 0x46, 0x7C, 0x4B, 0x5C, 0x38, 0x6C, 0x1B, 0x28, 0x42
+        };
+        CHECK_DECODE(HT_ENC_ISO_2022_JP, iso_nihongo, "\xE6\x97\xA5\xE6\x9C\xAC\xE8\xAA\x9E");
+
+        static const uint8_t iso_roman[] = {
+            0x1B, 0x28, 0x4A, 0x5C, 0x7E, 0x1B, 0x28, 0x42
+        };
+        CHECK_DECODE(HT_ENC_ISO_2022_JP, iso_roman, "\xC2\xA5\xE2\x80\xBE");
+
+        static const uint8_t iso_kata[] = { 0x1B, 0x28, 0x49, 0x31, 0x1B, 0x28, 0x42 };
+        CHECK_DECODE(HT_ENC_ISO_2022_JP, iso_kata, "\xEF\xBD\xB1");
+
+        static const uint8_t iso_ascii[] = { 'a', 'b', 'c' };
+        CHECK_DECODE(HT_ENC_ISO_2022_JP, iso_ascii, "abc");
+
+        static const uint8_t iso_double_esc[] = { 0x1B, 0x28, 0x42, 0x1B, 0x28, 0x42 };
+        CHECK_DECODE(HT_ENC_ISO_2022_JP, iso_double_esc, "\xEF\xBF\xBD");
+
+        /* EUC-KR: Korean */
+        static const uint8_t euckr_hangul[] = { 0xC7, 0xD1, 0xB1, 0xDB };
+        CHECK_DECODE(HT_ENC_EUC_KR, euckr_hangul, "\xED\x95\x9C\xEA\xB8\x80");
+
+        /* Full ht_parse_html with <meta charset=shift_jis> */
+        {
+            const uint8_t sjis_html[] = {
+                '<', 'm', 'e', 't', 'a', ' ', 'c', 'h', 'a', 'r', 's', 'e', 't', '=',
+                's', 'h', 'i', 'f', 't', '_', 'j', 'i', 's', '>', '<', 'p', '>',
+                0x93, 0xFA, 0x96, 0x7B, 0x8C, 0xEA, '<', '/', 'p', '>'
+            };
+            uint32_t hroot = ht_parse_html(&doc, sjis_html, sizeof sjis_html, 0, 1);
+            CHECK(hroot != 0, "parse shift_jis html");
+            uint32_t p_atom2 = ht_dom_intern_atom(&doc, (const uint8_t *)"p", 1);
+            uint32_t p_el = ht_dom_find_element(&doc, hroot, HT_NS_HTML, p_atom2);
+            CHECK(p_el != 0, "find p in shift_jis html");
+            uint32_t txt = ht_dom_first_child_of(&doc, p_el);
+            ht_str_view_t tv = ht_dom_node_text(&doc, txt);
+            CHECK(tv.len == 9 && memcmp(tv.ptr, "\xE6\x97\xA5\xE6\x9C\xAC\xE8\xAA\x9E", 9) == 0,
+                  "shift_jis html text");
+            uint64_t hlen = ht_serialize_html(&doc, 0, out, sizeof out - 1, 1);
+            CHECK(hlen < sizeof out, "serialize shift_jis html len");
+            out[hlen] = 0;
+            CHECK(strstr((const char *)out, "<p>\xE6\x97\xA5\xE6\x9C\xAC\xE8\xAA\x9E</p>") != NULL,
+                  "serialize shift_jis html");
+            ht_dom_reset(&doc);
+        }
+
+        /* Full ht_parse_html with <meta charset=euc-jp> */
+        {
+            const uint8_t eucjp_html[] = {
+                '<', 'm', 'e', 't', 'a', ' ', 'c', 'h', 'a', 'r', 's', 'e', 't', '=',
+                'e', 'u', 'c', '-', 'j', 'p', '>', '<', 'p', '>',
+                0xB5, 0xFE, '<', '/', 'p', '>'
+            };
+            uint32_t hroot = ht_parse_html(&doc, eucjp_html, sizeof eucjp_html, 0, 1);
+            CHECK(hroot != 0, "parse euc-jp html");
+            uint32_t p_atom2 = ht_dom_intern_atom(&doc, (const uint8_t *)"p", 1);
+            uint32_t p_el = ht_dom_find_element(&doc, hroot, HT_NS_HTML, p_atom2);
+            CHECK(p_el != 0, "find p in euc-jp html");
+            uint32_t txt = ht_dom_first_child_of(&doc, p_el);
+            ht_str_view_t tv = ht_dom_node_text(&doc, txt);
+            CHECK(tv.len == 3 && memcmp(tv.ptr, "\xE4\xBA\xAC", 3) == 0, "euc-jp html text");
+            uint64_t hlen = ht_serialize_html(&doc, 0, out, sizeof out - 1, 1);
+            CHECK(hlen < sizeof out, "serialize euc-jp html len");
+            out[hlen] = 0;
+            CHECK(strstr((const char *)out, "<p>\xE4\xBA\xAC</p>") != NULL,
+                  "serialize euc-jp html");
+            ht_dom_reset(&doc);
+        }
+        CHECK(stats.live == 0, "cjk tests zero leaks");
     }
 
     printf("test_c_api: PASS\n");

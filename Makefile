@@ -1,9 +1,10 @@
 # Hypertext — Freestanding Dual-Arch WHATWG HTML Living Standard Engine
 # Written in Hydro & contract-proven portable Sapphire Assembly (x86_64 + AArch64, 6-ABI)
 
-SAPPHIRE  ?= $(HOME)/Projects/sapphire/sapphire
-HYDRO     ?= $(HOME)/Projects/sapphire/hydro
-BUILD_DIR ?= build
+SAPPHIRE     ?= $(HOME)/Projects/sapphire/sapphire
+HYDRO        ?= $(HOME)/Projects/sapphire/hydro
+ESPRESSO_DIR ?= /home/sky/Projects/espresso
+BUILD_DIR    ?= build
 QEMU_A64  ?= qemu-aarch64
 QEMU_X64  ?= qemu-x86_64
 PYTHON    ?= python3
@@ -45,7 +46,7 @@ HT_ALL_ASM := $(HT_ASM_HAND) $(HT_HYDRO_ASM) hypertext/c_abi.asm
 
 CHECK_FLAGS := --target sysv_x64,aapcs64 --check-unemitted --std-pin --pin-safe --lint --fmt
 
-.PHONY: all tables hydro check check-hand check-cabi cli c-api test bench clean
+.PHONY: all tables hydro check check-hand check-cabi cli c-api test test-espresso bench clean
 
 all: tables hydro check cli c-api
 
@@ -182,6 +183,38 @@ $(BUILD_DIR)/test_fuzz_stress_x64: tests/test_fuzz_stress.c $(BUILD_DIR)/libhype
 $(BUILD_DIR)/test_fuzz_stress_a64: tests/test_fuzz_stress.c $(BUILD_DIR)/c_abi_a64.o include/hypertext.h
 	$(CC_A64) -std=c99 -O2 -Wall -Wextra -Werror -static -I include $< $(BUILD_DIR)/c_abi_a64.o -o $@
 
+# ---- Live Espresso JS + Hypertext DOM integration test (x86_64 + AArch64) ----
+
+$(BUILD_DIR)/espresso_x64.o: tests/espresso_c_abi.asm $(ESPRESSO_DIR)/espresso/lib.asm | $(BUILD_DIR)
+	$(SAPPHIRE) build --emit obj --prune --target sysv_x64 -I $(ESPRESSO_DIR) tests/espresso_c_abi.asm -o $@
+	@test -z "$$(nm -u $@)" || (echo "[FAIL] undefined symbols in $@" >&2; nm -u $@ >&2; exit 1)
+
+$(BUILD_DIR)/espresso_a64.o: tests/espresso_c_abi.asm $(ESPRESSO_DIR)/espresso/lib.asm | $(BUILD_DIR)
+	$(SAPPHIRE) build --emit obj --prune --target aapcs64 -I $(ESPRESSO_DIR) tests/espresso_c_abi.asm -o $@
+	@test -z "$$(nm -u $@)" || (echo "[FAIL] undefined symbols in $@" >&2; nm -u $@ >&2; exit 1)
+
+$(BUILD_DIR)/libhypertext_a64.so: $(BUILD_DIR)/c_abi_a64.o
+	$(CC_A64) -shared -o $@ $<
+
+$(BUILD_DIR)/libespresso_a64.so: $(BUILD_DIR)/espresso_a64.o
+	$(CC_A64) -shared -o $@ $<
+
+$(BUILD_DIR)/test_espresso_dom_x64: tests/test_espresso_dom.c $(BUILD_DIR)/libhypertext.a $(BUILD_DIR)/espresso_x64.o include/hypertext.h
+	$(CC) -std=c99 -O2 -Wall -Wextra -Werror -I include $< $(BUILD_DIR)/libhypertext.a $(BUILD_DIR)/espresso_x64.o -o $@
+
+$(BUILD_DIR)/test_espresso_dom_a64: tests/test_espresso_dom.c $(BUILD_DIR)/libhypertext_a64.so $(BUILD_DIR)/libespresso_a64.so include/hypertext.h
+	$(CC_A64) -std=c99 -O2 -Wall -Wextra -Werror -I include $< -L$(BUILD_DIR) -Wl,-rpath,$(abspath $(BUILD_DIR)) -lhypertext_a64 -lespresso_a64 -o $@
+
+ifneq ($(wildcard $(ESPRESSO_DIR)/espresso/lib.asm),)
+test-espresso: $(BUILD_DIR)/test_espresso_dom_x64 $(BUILD_DIR)/test_espresso_dom_a64
+	@echo "== Live Espresso JS + Hypertext DOM (x64 + a64) =="
+	@$(BUILD_DIR)/test_espresso_dom_x64
+	@$(QEMU_A64) -L /usr/aarch64-linux-gnu $(BUILD_DIR)/test_espresso_dom_a64
+else
+test-espresso:
+	@echo "== Live Espresso JS + Hypertext DOM (skip: $(ESPRESSO_DIR)/espresso/lib.asm not found) =="
+endif
+
 test: $(BUILD_DIR)/test_dom_x64 $(BUILD_DIR)/test_dom_a64 \
       $(BUILD_DIR)/enc_cli_x64 $(BUILD_DIR)/enc_cli_a64 \
       $(BUILD_DIR)/tok_driver_x64 $(BUILD_DIR)/tok_driver_a64 \
@@ -211,6 +244,7 @@ test: $(BUILD_DIR)/test_dom_x64 $(BUILD_DIR)/test_dom_a64 \
 	@if [ -d /tmp/opencode/html5lib-tests/tokenizer ]; then $(PYTHON) tools/run_tokenizer_tests.py; else echo "  (skip: /tmp/opencode/html5lib-tests/tokenizer missing)"; fi
 	@echo "== WPT tree-construction suite =="
 	@if [ -d /tmp/opencode/wpt-html/html/syntax/parsing/resources ]; then $(PYTHON) tools/run_tree_tests.py; else echo "  (skip: /tmp/opencode/wpt-html missing)"; fi
+	@$(MAKE) test-espresso
 	@echo "ALL TESTS PASSED"
 
 bench: $(BUILD_DIR)/hypertext_x64

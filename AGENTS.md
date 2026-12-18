@@ -9,16 +9,16 @@ Freestanding, zero-libc, zero-global-state, dual-arch (`x86_64` + `aarch64`, 6-A
   - `hypertext/scan.asm`: Guard-page-safe SIMD (`requires=sse2` + `requires=asimd`) + scalar HTML fast scanners (`scan_data`, `scan_attr_dq`, `scan_attr_sq`, `scan_rawtext`, `scan_tag_name`).
   - `hypertext/tables.asm`: Generated `.rodata` + lookup helpers (do not hand-edit; regenerate with `make tables`).
   - `hypertext/lib.asm`: Zero-byte-on-import public Sapphire/Hydro API (`region rodata` + `region text`, `alias` exports, `// hydro:` FFI headers).
-  - `hypertext/c_abi.asm`: Freestanding zero-libc C ABI object driver exporting `ht_*` symbols (`include/hypertext.h`, `build/libhypertext.a`, `build/libhypertext.so`).
+  - `hypertext/c_abi.asm`: Freestanding zero-libc C ABI object driver exporting 69 `ht_*` symbols (`include/hypertext.h`, `build/libhypertext.a`, `build/libhypertext.so`).
   - `cli/hypertext.asm`: Cross-OS standalone CLI (`parse`, `tree`, `tokenize`, `fragment <ctx>`, `bench`).
 - **Hydro sources (`src/*.hydro` -> `hypertext/*.asm`)**:
   - `src/atoms_defs.hydro`, `src/encoding_defs.hydro`: Generated constants (do not hand-edit).
-  - `src/dom.hydro`: 32-byte `DomNode` (incl. `NODE_PROCESSING_INSTRUCTION=7`, `<template>` content docfrag), 16-byte `Attr`, segmented 4096-node page allocator + page hooks, dynamic `AtomTable`, unpinned-tail + geometric-slack UTF-8 string arena, full DOM Core mutation/query API, JS/CSS side-table hooks.
-  - `src/encoding.hydro`: BOM sniffing (UTF-8, UTF-16LE/BE), WHATWG 1024-byte `<meta charset>` prescan, UTF-16 / Windows-1252 / 27 single-byte tables -> UTF-8 transcoding.
-  - `src/tokenizer.hydro`: Complete 84-state WHATWG §13.2.5 streaming tokenizer (incl. Processing Instruction states, script escape states, charref DAWG rollback, numeric entities, U+0000 rules, chunk-safe CRLF).
-  - `src/tree.hydro`: Complete 21-insertion-mode WHATWG §13.2.6 tree builder (Adoption Agency Algorithm + Noah's Ark, foster parenting, SVG/MathML foreign content, `<template>`, quirks mode, `selectedcontent` cloning, §13.4 fragment parsing, PI nodes).
-  - `src/serialize.hydro`: Zero-recursion iterative WHATWG §13.3 HTML serializer (`Out` callback or fixed-buffer sink, template contents, void elements, raw-text parents, escaping, namespaced attrs, PI/doctype) + WPT/`html5lib-tests` `#document` tree formatter.
-  - `src/api.hydro`: Thin high-level zero-state wrappers (`parse_utf8`, `parse_html`, `parse_fragment_utf8`, `serialize_html`, `serialize_fragment`, `dump_tree`).
+  - `src/dom.hydro`: 32-byte `DomNode` (incl. `NODE_PROCESSING_INSTRUCTION=7`, `<template>` content docfrag), 16-byte `Attr`, 8-byte `AtomEntry`, growable page-0 arenas (4 KiB -> 128 KiB nodes, 2 KiB -> 64 KiB attrs, progressive 4..64 KiB strings), dynamic `AtomTable` (`intern_atom` + `intern_atom_lower`), full DOM Core mutation/query API, JS/CSS side-table hooks.
+  - `src/encoding.hydro`: BOM sniffing (UTF-8, UTF-16LE/BE), WHATWG `<meta charset>` prescan, 8-byte SWAR zero-copy UTF-8/ASCII fast path, UTF-16 / Windows-1252 / `replacement` / 27 single-byte tables -> UTF-8 transcoding.
+  - `src/tokenizer.hydro`: Complete 84-state WHATWG §13.2.5 streaming tokenizer wired to SSE2/NEON `hypertext/scan.asm`, borrowed zero-copy `tok_feed_borrowed` & borrowed character spans, hot-state ordering, PI states, charref DAWG rollback, numeric entities, U+0000 rules, chunk-safe CRLF.
+  - `src/tree.hydro`: Complete 21-insertion-mode WHATWG §13.2.6 tree builder with batched `MODE_TEXT`/`MODE_IN_BODY` character insertion, Adoption Agency Algorithm + Noah's Ark, foster parenting, SVG/MathML foreign content, `<template>`, quirks mode, `selectedcontent` cloning (guarded by `has_selectedcontent`), §13.4 fragment parsing, PI nodes.
+  - `src/serialize.hydro`: Zero-recursion iterative WHATWG §13.3 HTML serializer (`Out` callback or fixed-buffer sink, template contents, void elements, raw-text parents, escaping, namespaced attrs, PI/doctype) + WPT/`html5lib-tests` `#document` tree formatter (UTF-16 code-unit attribute sort).
+  - `src/api.hydro`: Thin high-level zero-state wrappers (`parse_utf8`, `parse_html`, `parse_fragment_utf8`, `serialize_html`, `serialize_fragment`, `dump_tree`, callback serializers `*_cb`, and safe DOM getters).
   - **Never hand-edit generated `hypertext/*.asm` compiled from `src/*.hydro`** — edit `src/*.hydro`, run `make hydro`, and commit both.
 
 ## Core Invariants

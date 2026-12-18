@@ -1,0 +1,119 @@
+# Hypertext
+
+**Hypertext** is a freestanding, zero-libc, zero-global-state, dual-architecture (`x86_64` + `aarch64`) **WHATWG HTML Living Standard** engine written in [Hydro](https://github.com/sharkkhq/sapphire) and contract-proven portable [Sapphire](https://github.com/sharkkhq/sapphire) assembly.
+
+Every engine module has **zero libc calls, zero OS syscalls, zero internal heap allocations, and zero mutable globals**. All DOM, tokenizer, parser, and arena state lives in caller-owned structs backed by caller-provided page alloc/free hooks.
+
+## Highlights
+
+- **Full 2026 WHATWG HTML Living Standard compliance** (verified on both `x86_64` and `aarch64`):
+  - **Encoding**: BOM sniffing (UTF-8, UTF-16LE/BE), WHATWG `<meta charset>` prescan, 40 canonical encodings / 228 labels, 27 single-byte index tables, `replacement` encoding, and 8-byte SWAR zero-copy UTF-8/ASCII fast paths — **81/81** `html5lib-tests` encoding tests.
+  - **Tokenizer (§13.2.5)**: All 84 states including Processing Instruction states, script escape states, radix-DAWG decoder for all 2,231 named character references with rollback, numeric character references, chunk-safe `\r\n` normalization, and guard-page-safe SSE2/NEON SIMD scanners (`hypertext/scan.asm`) — **7,046/7,046** `html5lib-tests` tokenizer tests.
+  - **Tree Builder (§13.2.6 & §13.4)**: All 21 insertion modes, Adoption Agency Algorithm + Noah's Ark, foster parenting, SVG & MathML foreign content with case/namespace adjustments, `<template>` contents, quirks/limited-quirks DOCTYPE matching, `<selectedcontent>` cloning, Processing Instruction DOM nodes, and fragment parsing — **1,967/1,967** non-scripted WPT tree-construction tests.
+  - **Serializer (§13.3)**: Zero-recursion iterative HTML & fragment serializer (fixed-buffer or streaming callback sink) + WPT `#document` tree formatter with UTF-16 code-unit attribute ordering.
+- **Compact, predictable memory**:
+  - `sizeof(DomNode) == 32` bytes (circular `prev_sib`, linear `next_sib`; 2 nodes per cache line), `sizeof(Attr) == 16` bytes, `sizeof(AtomEntry) == 8` bytes, `sizeof(Doc) == 168` bytes, `sizeof(Parser) == 704` bytes.
+  - Growable page-0 arenas start at 4 KiB nodes / 2 KiB attrs / 4 KiB strings for tiny documents and scale smoothly to 128 KiB / 64 KiB / 64 KiB pages with zero string relocation.
+  - **57–59 bytes/node** total arena footprint on real WHATWG specification documents (~2.09 MB for 34,938 nodes).
+- **Zero recursion**: All DOM traversals, cloning, AAA, serialization, and tree dumping are strictly iterative (`O(1)` call stack depth), immune to arbitrarily deep markup nesting.
+- **Statically verified across ABIs**: Every `.asm` module passes `sapphire check --target sysv_x64,aapcs64 --check-unemitted --std-pin --pin-safe` with **0 contract violations and 0 findings**.
+- **Universal packaging**:
+  - Zero-byte-on-import Sapphire/Hydro library (`hypertext/lib.asm`)
+  - Freestanding C ABI (`include/hypertext.h`, `libhypertext.a`, `libhypertext.so`, 69 `ht_*` symbols, 0 undefined symbols)
+  - Standalone ~244 KB cross-OS CLI (`build/hypertext_x64`, `build/hypertext_a64`)
+
+## Performance (`x86_64`)
+
+Measured on real WHATWG HTML Living Standard specification pages (`gcc -O2` caller with `calloc`/`free` hooks):
+
+| Benchmark | Throughput | Memory |
+| :--- | :---: | :---: |
+| Full `ht_parse_html` — `parsing.html` (862 KB, 34,938 nodes) | **143 MB/s** (6.1 ms) | **59 B/node** (2.09 MB) |
+| Full `ht_parse_html` — `form-elements.html` (448 KB, 22,737 nodes) | **118 MB/s** (3.9 ms) | **57 B/node** (1.31 MB) |
+| Streaming Tokenizer — `parsing.html` (46,008 tokens) | **310 MB/s** (2.9 ms) | — |
+| HTML Serializer — `parsing.html` (→ 926 KB) | **339 MB/s** (2.7 ms) | — |
+| Encoding Decode (`ht_decode_to_doc`, UTF-8 zero-copy) | **15.8 GB/s** (0.06 ms) | **0 B** transient |
+
+## Repository Layout
+
+| Path | Role |
+| :--- | :--- |
+| `src/dom.hydro` | DOM core: 32 B `DomNode`, 16 B `Attr`, growable paged arenas, dynamic atom table, UTF-8 string arena, iterative tree mutations & queries |
+| `src/encoding.hydro` | BOM sniff, `<meta charset>` prescan, SWAR UTF-8/ASCII zero-copy fast path, UTF-16 & single-byte transcoding |
+| `src/tokenizer.hydro` | 84-state streaming WHATWG §13.2.5 tokenizer wired to SSE2/NEON `scan.asm` |
+| `src/tree.hydro` | 21-mode WHATWG §13.2.6 tree builder, AAA, foster parenting, SVG/MathML, `<template>`, `<selectedcontent>`, fragment parsing |
+| `src/serialize.hydro` | Iterative WHATWG §13.3 HTML serializer (buffer + callback sink) & WPT `#document` dumper |
+| `src/api.hydro` | High-level one-shot parse, DOM accessor, and streaming callback wrappers |
+| `hypertext/rt.asm` | Portable 6-ABI indirect callback trampolines (`call1`..`call3`) |
+| `hypertext/scan.asm` | Guard-page-safe SSE2 (`x86_64`) & NEON (`aarch64`) structural HTML scanners |
+| `hypertext/tables.asm` | Generated radix-DAWG named entity tables, static atoms, SVG/MathML adjustments, quirks table |
+| `hypertext/lib.asm` | Zero-byte-on-import public Sapphire/Hydro umbrella API (`region rodata` + `region text`) |
+| `hypertext/c_abi.asm`, `include/hypertext.h` | Freestanding zero-libc C ABI (`libhypertext.a` / `libhypertext.so`, 69 `ht_*` symbols) |
+| `cli/hypertext.asm` | Freestanding standalone CLI (`parse`, `tree`, `tokenize`, `fragment`, `bench`) |
+| `tools/gen_tables.py` | Deterministic generator for `hypertext/tables.asm`, `src/atoms_defs.hydro`, `src/encoding_defs.hydro` |
+| `tests/` | Dual-arch DOM tests, C ABI static/shared tests, and encoding/tokenizer/WPT conformance drivers |
+
+## Build & Verify
+
+Requires [Sapphire](https://github.com/sharkkhq/sapphire) (`sapphire` + `hydro`):
+
+```bash
+make tables    # Regenerate src/atoms_defs.hydro, src/encoding_defs.hydro, hypertext/tables.asm
+make hydro     # Compile src/*.hydro -> hypertext/*.asm (reproducible)
+make check     # Static contract + lint + fmt proof across sysv_x64 and aapcs64
+make cli       # Build build/hypertext_x64 and build/hypertext_a64
+make c-api     # Build build/libhypertext.a, build/libhypertext.so, build/c_abi_a64.o
+make test      # Dual-arch unit + C ABI (static/shared) + CLI smoke + html5lib/WPT suites
+make bench     # Throughput & memory footprint benchmark
+```
+
+## C ABI Quick Start
+
+```c
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "hypertext.h"
+
+static void *my_alloc(void *ctx, uint64_t n) { (void)ctx; return calloc(1, n ? n : 1); }
+static void  my_free(void *ctx, void *p, uint64_t n) { (void)ctx; (void)n; free(p); }
+
+int main(void) {
+    ht_doc_t doc;
+    ht_dom_init(&doc, my_alloc, my_free, NULL);
+
+    const char *html = "<!doctype html><p id=greeting>Hello &amp; welcome!</p>";
+    uint32_t root = ht_parse_html(&doc, (const uint8_t *)html, strlen(html), 0, 1);
+
+    uint8_t out[4096];
+    uint64_t len = ht_serialize_html(&doc, root, out, sizeof(out) - 1, 1);
+    out[len] = '\0';
+    puts((const char *)out);
+
+    ht_dom_destroy(&doc);
+    return 0;
+}
+```
+
+Link against either the static archive or shared object:
+
+```bash
+cc -O2 -I include app.c build/libhypertext.a -o app
+# or
+cc -O2 -I include app.c -Lbuild -Wl,-rpath,$PWD/build -lhypertext -o app
+```
+
+## CLI Usage
+
+```bash
+./build/hypertext_x64 parse page.html               # Parse (with encoding sniff) & serialize HTML
+./build/hypertext_x64 tree page.html                # Dump WPT #document tree
+./build/hypertext_x64 tokenize page.html            # Stream tokens
+./build/hypertext_x64 fragment div snippet.html     # Parse & serialize an HTML/svg:/math: fragment
+./build/hypertext_x64 bench page.html               # Measure throughput (MB/s) & memory (bytes/node)
+printf '<b>hi</b>' | ./build/hypertext_x64 parse -  # Read from stdin (or process substitution)
+```
+
+## License
+
+MIT — see [`LICENSE`](LICENSE).

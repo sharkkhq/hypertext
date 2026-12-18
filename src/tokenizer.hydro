@@ -184,7 +184,7 @@ export struct Tok
 	has_pending: bool
 	char_buf_borrowed: bool
 	insert_end: u64
-	_pad_tok: u64
+	attr_bloom: u64
 	pending: Token
 end
 
@@ -498,6 +498,7 @@ function _reset_tag(tok: *Tok, is_end: bool)
 	tok.tmp_buf.len = 0
 	tok.attrs_count = 0
 	tok.cur_attr_index = ATTR_INVALID
+	tok.attr_bloom = 0
 end
 
 function _reset_comment(tok: *Tok)
@@ -565,13 +566,18 @@ function _finish_attr_name_slice(tok: *Tok, ptr: *const u8, len: u64)
 		tok.cur_attr_index = ATTR_INVALID
 		return
 	end
-	local i: u32 = 0
-	while i < tok.attrs_count do
-		if (tok.attrs[i as u64].name_atom as u32) == atom then
-			tok.cur_attr_index = ATTR_INVALID
-			return
+	local bit: u64 = (1 as u64) << ((atom & 63) as u64)
+	if (tok.attr_bloom & bit) ~= 0 then
+		local i: u32 = 0
+		while i < tok.attrs_count do
+			if (tok.attrs[i as u64].name_atom as u32) == atom then
+				tok.cur_attr_index = ATTR_INVALID
+				return
+			end
+			i += 1
 		end
-		i += 1
+	else
+		tok.attr_bloom = tok.attr_bloom | bit
 	end
 	if not _attrs_reserve(tok, tok.attrs_count + 1) then
 		tok.oom = true
@@ -1146,6 +1152,21 @@ export function tok_feed_borrowed(tok: *Tok, src: *const u8, len: u64): u32
 		return TOK_STATUS_NEED_MORE
 	end
 	if tok.in_buf.len == 0 and tok.in_buf.cap == 0 and tok.in_pos == 0 and tok.pending_cr == 0 and _has_no_cr(src, len) then
+		tok.in_buf.ptr = src as *u8
+		tok.in_buf.len = len
+		return 0
+	end
+	return tok_feed(tok, src, len)
+end
+
+export function tok_feed_borrowed_nocr(tok: *Tok, src: *const u8, len: u64): u32
+	if tok.oom then
+		return TOK_STATUS_OOM
+	end
+	if len == 0 then
+		return TOK_STATUS_NEED_MORE
+	end
+	if tok.in_buf.len == 0 and tok.in_buf.cap == 0 and tok.in_pos == 0 and tok.pending_cr == 0 then
 		tok.in_buf.ptr = src as *u8
 		tok.in_buf.len = len
 		return 0

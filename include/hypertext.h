@@ -482,6 +482,9 @@ void ht_tree_set_pause_on_script(ht_parser_t *parser, uint32_t on);
 uint32_t ht_tree_script_node(const ht_parser_t *parser);
 uint32_t ht_tree_insert_input(ht_parser_t *parser, const uint8_t *src, uint64_t len);
 
+/* Optional open-element stack nesting depth cap (0 = uncapped, default). */
+void ht_tree_set_max_depth(ht_parser_t *parser, uint32_t max_depth);
+
 #ifdef __cplusplus
 }
 #endif

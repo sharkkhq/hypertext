@@ -93,7 +93,8 @@ export struct Parser
 	tmpl_cap: u32
 	adj_attrs: *dom.Attr
 	adj_cap: u32
-	foreign_depth: u32
+	foreign_depth: u16
+	template_depth: u16
 	pending_chars: PBuf
 	head_el: u32
 	form_el: u32
@@ -114,7 +115,7 @@ export struct Parser
 	quirks: u32
 	cptr: *const u8
 	clen: u32
-	template_depth: u32
+	max_depth: u32
 end
 
 const assert(sizeof(Parser) == 704)
@@ -290,61 +291,50 @@ function _oe_ns(p: *const Parser, i: u32): u32
 	return p.oe[i as u64].meta >> 16
 end
 
-function _oe_track_add(p: *Parser, node_id: u32)
-	if node_id == 0 then
-		return
-	end
-	local n = dom.node(p.doc, node_id)
-	if (n as u64) == 0 then
-		return
-	end
-	if dom.node_kind(n) ~= atoms.NODE_ELEMENT then
-		return
-	end
-	local ns = dom.node_ns(n)
+function _oe_track_add(p: *Parser, meta: u32)
+	local ns = meta >> 16
 	if ns ~= atoms.NS_HTML then
-		p.foreign_depth += 1
-	elseif dom.node_name_atom(n) == atoms.ATOM_TEMPLATE then
-		p.template_depth += 1
+		if p.foreign_depth < (0xFFFF as u16) then
+			p.foreign_depth += 1
+		end
+	elseif (meta & 0xFFFF) == atoms.ATOM_TEMPLATE then
+		if p.template_depth < (0xFFFF as u16) then
+			p.template_depth += 1
+		end
 	end
 end
 
-function _oe_track_sub(p: *Parser, node_id: u32)
-	if node_id == 0 then
-		return
-	end
-	local n = dom.node(p.doc, node_id)
-	if (n as u64) == 0 then
-		return
-	end
-	if dom.node_kind(n) ~= atoms.NODE_ELEMENT then
-		return
-	end
-	local ns = dom.node_ns(n)
+function _oe_track_sub(p: *Parser, meta: u32)
+	local ns = meta >> 16
 	if ns ~= atoms.NS_HTML then
-		if p.foreign_depth > 0 then
+		if p.foreign_depth > 0 and p.foreign_depth < (0xFFFF as u16) then
 			p.foreign_depth -= 1
 		end
-	elseif dom.node_name_atom(n) == atoms.ATOM_TEMPLATE then
-		if p.template_depth > 0 then
+	elseif (meta & 0xFFFF) == atoms.ATOM_TEMPLATE then
+		if p.template_depth > 0 and p.template_depth < (0xFFFF as u16) then
 			p.template_depth -= 1
 		end
 	end
 end
 
-function _oe_push(p: *Parser, el_id: u32): bool
+function _oe_push_meta(p: *Parser, el_id: u32, meta: u32): bool
 	if not _oe_reserve(p, p.oe_len + 1) then
 		p.oom = true
 		return false
 	end
+	p.oe[p.oe_len as u64].node = el_id
+	p.oe[p.oe_len as u64].meta = meta
+	p.oe_len += 1
+	_oe_track_add(p, meta)
+	return true
+end
+
+function _oe_push(p: *Parser, el_id: u32): bool
 	local n = dom.node(p.doc, el_id)
 	local atom = dom.node_name_atom(n)
 	local ns = dom.node_ns(n)
-	p.oe[p.oe_len as u64].node = el_id
-	p.oe[p.oe_len as u64].meta = (atom & 0xFFFF) | (ns << 16)
-	p.oe_len += 1
-	_oe_track_add(p, el_id)
-	return true
+	local meta: u32 = (atom & 0xFFFF) | (ns << 16)
+	return _oe_push_meta(p, el_id, meta)
 end
 
 function _oe_pop(p: *Parser): u32
@@ -353,7 +343,8 @@ function _oe_pop(p: *Parser): u32
 	end
 	p.oe_len -= 1
 	local node = p.oe[p.oe_len as u64].node
-	_oe_track_sub(p, node)
+	local meta = p.oe[p.oe_len as u64].meta
+	_oe_track_sub(p, meta)
 	return node
 end
 
@@ -374,6 +365,7 @@ function _oe_remove_node(p: *Parser, node_id: u32): bool
 		return false
 	end
 	local i: u32 = idx as u32
+	local old_meta: u32 = p.oe[i as u64].meta
 	local last: u32 = p.oe_len - 1
 	while i < last do
 		p.oe[i as u64].node = p.oe[(i + 1) as u64].node
@@ -381,7 +373,7 @@ function _oe_remove_node(p: *Parser, node_id: u32): bool
 		i += 1
 	end
 	p.oe_len -= 1
-	_oe_track_sub(p, node_id)
+	_oe_track_sub(p, old_meta)
 	return true
 end
 
@@ -390,13 +382,15 @@ function _oe_replace_node(p: *Parser, old_node: u32, new_node: u32): bool
 	if idx < 0 then
 		return false
 	end
+	local old_meta: u32 = p.oe[idx as u64].meta
 	local n = dom.node(p.doc, new_node)
 	local atom = dom.node_name_atom(n)
 	local ns = dom.node_ns(n)
+	local new_meta: u32 = (atom & 0xFFFF) | (ns << 16)
 	p.oe[idx as u64].node = new_node
-	p.oe[idx as u64].meta = (atom & 0xFFFF) | (ns << 16)
-	_oe_track_sub(p, old_node)
-	_oe_track_add(p, new_node)
+	p.oe[idx as u64].meta = new_meta
+	_oe_track_sub(p, old_meta)
+	_oe_track_add(p, new_meta)
 	return true
 end
 
@@ -420,10 +414,11 @@ function _oe_insert_below(p: *Parser, node_id: u32, below_node: u32): bool
 	local n = dom.node(p.doc, node_id)
 	local atom = dom.node_name_atom(n)
 	local ns = dom.node_ns(n)
+	local new_meta: u32 = (atom & 0xFFFF) | (ns << 16)
 	p.oe[pos as u64].node = node_id
-	p.oe[pos as u64].meta = (atom & 0xFFFF) | (ns << 16)
+	p.oe[pos as u64].meta = new_meta
 	p.oe_len += 1
-	_oe_track_add(p, node_id)
+	_oe_track_add(p, new_meta)
 	return true
 end
 
@@ -936,9 +931,17 @@ function _is_template_node(p: *const Parser, id: u32): bool
 end
 
 function _appropriate_place(p: *Parser, override: u32): (u32, u32)
+	if override == 0 and not p.foster_parenting and p.template_depth == 0 then
+		if p.max_depth > 0 and p.oe_len > p.max_depth then
+			return p.oe[(p.max_depth - 1) as u64].node, 0
+		end
+		return _current_node(p), 0
+	end
 	local target: u32 = 0
 	if override ~= 0 then
 		target = override
+	elseif p.max_depth > 0 and p.oe_len > p.max_depth then
+		target = p.oe[(p.max_depth - 1) as u64].node
 	else
 		target = _current_node(p)
 	end
@@ -1024,6 +1027,25 @@ function _insert_node_at(p: *Parser, parent: u32, node_id: u32, ref: u32)
 end
 
 function _insert_el_for_token(p: *Parser, ns: u32): u32
+	if ns == atoms.NS_HTML and not p.foster_parenting and p.template_depth == 0 and
+	   p.token.name_atom ~= atoms.ATOM_TEMPLATE and p.oe_len > 0 then
+		local a = p.token.name_atom
+		if a == atoms.ATOM_SELECTEDCONTENT then
+			p.has_selectedcontent = true
+		end
+		local parent = p.oe[(p.oe_len - 1) as u64].node
+		if p.max_depth > 0 and p.oe_len > p.max_depth then
+			parent = p.oe[(p.max_depth - 1) as u64].node
+		end
+		local attrs_ptr = p.token.attrs_ptr as *const dom.Attr
+		local el = dom.tb_create_append_html_el(p.doc, parent, a, attrs_ptr, _tok_attr_count(p))
+		if el == 0 then
+			p.oom = true
+			return 0
+		end
+		local _p = _oe_push_meta(p, el, (a & 0xFFFF) | (atoms.NS_HTML << 16))
+		return el
+	end
 	local el = _create_el(p, p.token.name_atom, ns, true)
 	if el == 0 then
 		return 0
@@ -4659,6 +4681,14 @@ end
 
 export function parser_feed_borrowed(p: *Parser, src: *const u8, len: u64): u32
 	return tk.tok_feed_borrowed(&p.tok, src, len)
+end
+
+export function parser_feed_borrowed_nocr(p: *Parser, src: *const u8, len: u64): u32
+	return tk.tok_feed_borrowed_nocr(&p.tok, src, len)
+end
+
+export function parser_set_max_depth(p: *Parser, max_depth: u32)
+	p.max_depth = max_depth
 end
 
 export function parser_end(p: *Parser)

@@ -11,7 +11,7 @@ import "serialize.hydro" as ser
 
 region text
 
-export function parse_utf8(doc: *dom.Doc, src: *const u8, len: u64, scripting: u32): u32
+function _parse_utf8_impl(doc: *dom.Doc, src: *const u8, len: u64, scripting: u32, no_cr: u32): u32
 	local pmem = dom.alloc_raw(doc, sizeof(tree.Parser) as u64)
 	if (pmem as u64) == 0 then
 		return 0
@@ -19,7 +19,11 @@ export function parse_utf8(doc: *dom.Doc, src: *const u8, len: u64, scripting: u
 	local p = pmem as *tree.Parser
 	local _i = tree.parser_init(p, doc, scripting)
 	if len > 0 then
-		local _f = tree.parser_feed_borrowed(p, src, len)
+		if no_cr ~= 0 then
+			local _f = tree.parser_feed_borrowed_nocr(p, src, len)
+		else
+			local _f2 = tree.parser_feed_borrowed(p, src, len)
+		end
 	end
 	tree.parser_end(p)
 	local st = tree.parser_run(p)
@@ -35,12 +39,17 @@ export function parse_utf8(doc: *dom.Doc, src: *const u8, len: u64, scripting: u
 	return root
 end
 
+export function parse_utf8(doc: *dom.Doc, src: *const u8, len: u64, scripting: u32): u32
+	return _parse_utf8_impl(doc, src, len, scripting, 0)
+end
+
 export function parse_html(doc: *dom.Doc, src: *const u8, len: u64, transport_enc: u32, scripting: u32): u32
 	local di: enc.DecodedInput = { ptr = 0 as *u8, len = 0, encoding = 0, bom_len = 0, alloc_bytes = 0 }
-	if enc.decode_to_doc(doc, src, len, transport_enc, &di) ~= enc.ENC_OK then
+	local st, no_cr = enc.decode_to_doc_ex(doc, src, len, transport_enc, &di)
+	if st ~= enc.ENC_OK then
 		return 0
 	end
-	local root = parse_utf8(doc, di.ptr as *const u8, di.len, scripting)
+	local root = _parse_utf8_impl(doc, di.ptr as *const u8, di.len, scripting, no_cr)
 	enc.free_decoded(doc, &di)
 	return root
 end

@@ -77,6 +77,15 @@ if_arch x86_64
 		stack_net 0
 	end
 
+	// hydro: function ascii_no_cr(ptr: *const u8, len: usize): usize
+	contract ascii_no_cr
+		inputs    abi.arg0, abi.arg1
+		outputs   abi.ret0
+		clobbers  abi.volatile_gp, xmm0..xmm1, flags
+		stack_max 0
+		stack_net 0
+	end
+
 	contract _scan_4bytes_x64
 		inputs    abi.arg0, abi.arg1, r8, r9
 		outputs   abi.ret0
@@ -153,6 +162,15 @@ elseif_arch aarch64
 		inputs    abi.arg0, abi.arg1
 		outputs   abi.ret0
 		clobbers  abi.volatile_gp, v0..v7, flags
+		stack_max 0
+		stack_net 0
+	end
+
+	// hydro: function ascii_no_cr(ptr: *const u8, len: usize): usize
+	contract ascii_no_cr
+		inputs    abi.arg0, abi.arg1
+		outputs   abi.ret0
+		clobbers  abi.volatile_gp, v0..v3, flags
 		stack_max 0
 		stack_net 0
 	end
@@ -622,6 +640,52 @@ if_arch x86_64
 	.done:
 		mov rax, rcx
 		ret
+
+		align 16
+	ascii_no_cr:
+		if_abi win64_x64
+			mov r10, rcx
+			mov r11, rdx
+		else
+			mov r10, rdi
+			mov r11, rsi
+		end
+		xor ecx, ecx
+		cmp r11, 16
+		jb .tail
+		mov eax, 0x0D0D0D0D
+		movd xmm0, eax
+		pshufd xmm0, xmm0, 0
+	.q16:
+		mov rax, r11
+		sub rax, rcx
+		cmp rax, 16
+		jb .tail
+		movdqu xmm1, oword [r10 + rcx]
+		pmovmskb eax, xmm1
+		pcmpeqb xmm1, xmm0
+		pmovmskb edx, xmm1
+		or eax, edx
+		jnz .found_vec
+		add rcx, 16
+		jmp .q16
+	.found_vec:
+		bsf eax, eax
+		add rax, rcx
+		ret
+	.tail:
+		cmp rcx, r11
+		jae .done
+		movzx eax, byte [r10 + rcx]
+		cmp eax, 0x80
+		jae .done
+		cmp eax, 0x0D
+		je .done
+		add rcx, 1
+		jmp .tail
+	.done:
+		mov rax, rcx
+		ret
 	elseif_arch aarch64
 		align 4
 	data:
@@ -1015,6 +1079,53 @@ if_arch x86_64
 		cmp w7, 9
 		b.hi .done
 	.next:
+		add x4, x4, 1
+		sub x5, x5, 1
+		b .tail
+	.done:
+		sub x0, x4, x0
+		ret
+
+		align 4
+	ascii_no_cr:
+		mov x4, x0
+		mov x5, x1
+		cmp x5, 16
+		b.lo .tail
+		mov w2, 0x0D
+		dup v0.16b, w2
+	.q16:
+		cmp x5, 16
+		b.lo .tail
+		ldr q1, [x4]
+		cmeq v2.16b, v1.16b, v0.16b
+		cmlt v3.16b, v1.16b, 0
+		orr v2.16b, v2.16b, v3.16b
+		umov x6, v2.d[0]
+		umov x7, v2.d[1]
+		orr x8, x6, x7
+		cbnz x8, .found_vec
+		add x4, x4, 16
+		sub x5, x5, 16
+		b .q16
+	.found_vec:
+		sub x4, x4, x0
+		cbnz x6, .found_lane
+		add x4, x4, 8
+		mov x6, x7
+	.found_lane:
+		rbit x6, x6
+		clz x6, x6
+		lsr x6, x6, 3
+		add x0, x4, x6
+		ret
+	.tail:
+		cbz x5, .done
+		ldrb w6, [x4]
+		cmp w6, 0x80
+		b.hs .done
+		cmp w6, 0x0D
+		b.eq .done
 		add x4, x4, 1
 		sub x5, x5, 1
 		b .tail

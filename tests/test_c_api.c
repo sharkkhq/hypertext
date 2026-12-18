@@ -1046,6 +1046,50 @@ int main(void) {
         CHECK(ht_dom_text_content(&doc, ht_dom_root(&doc), out, sizeof out) == 0,
               "text_content on Document node returns 0 per WHATWG DOM");
 
+        /* M14: optional max_depth cap & 100-attr Bloom duplicate dedup */
+        {
+            ht_dom_destroy(&doc);
+            CHECK(ht_dom_init(&doc, test_alloc, test_free, &stats) == 0, "m14 max_depth init");
+            ht_parser_t p;
+            CHECK(ht_tree_init(&p, &doc, 1) == 0, "m14 max_depth pinit");
+            ht_tree_set_max_depth(&p, 5);
+            const char *deep_in = "<div><div><div><div><div><div><br><br><img alt=z><script>ok</script><span>x</span></div></div></div></div></div></div>";
+            CHECK(ht_tree_feed(&p, (const uint8_t *)deep_in, strlen(deep_in)) == 0, "m14 feed");
+            ht_tree_end(&p);
+            uint32_t st;
+            do { st = ht_tree_run(&p); } while (st == HT_PARSE_STATUS_NEED_MORE);
+            CHECK(st == HT_PARSE_STATUS_DONE, "m14 max_depth done");
+            /* Verify maximum depth <= 5 + leaf */
+            uint32_t span_a = ht_dom_intern_atom(&doc, (const uint8_t *)"span", 4);
+            uint32_t sp = ht_dom_find_element(&doc, ht_tree_root(&p), HT_NS_HTML, span_a);
+            CHECK(sp != 0, "m14 span exists");
+            uint32_t d = 0, cur = sp;
+            while (cur != 0) { d++; cur = ht_dom_parent_of(&doc, cur); }
+            CHECK(d <= 7, "m14 max_depth bounded nesting");
+            ht_tree_destroy(&p);
+            ht_dom_destroy(&doc);
+            CHECK(stats.live == 0, "m14 max_depth zero leaks");
+
+            /* 100 unique + 100 duplicate attributes exercising 64-bit Bloom collisions */
+            char attr_html[4096];
+            size_t pos = (size_t)snprintf(attr_html, sizeof attr_html, "<div");
+            for (int i = 0; i < 100; i++)
+                pos += (size_t)snprintf(attr_html + pos, sizeof attr_html - pos, " a%d=\"v%d\"", i, i);
+            for (int i = 0; i < 100; i++)
+                pos += (size_t)snprintf(attr_html + pos, sizeof attr_html - pos, " a%d=\"dup%d\"", i, i);
+            pos += (size_t)snprintf(attr_html + pos, sizeof attr_html - pos, "></div>");
+            CHECK(ht_dom_init(&doc, test_alloc, test_free, &stats) == 0, "m14 bloom init");
+            uint32_t r = ht_parse_utf8(&doc, (const uint8_t *)attr_html, pos, 1);
+            CHECK(r != 0, "m14 bloom parse");
+            uint32_t dv = ht_dom_find_element(&doc, r, HT_NS_HTML, ht_dom_intern_atom(&doc, (const uint8_t *)"div", 3));
+            CHECK(dv != 0 && ht_dom_node_attr_count(ht_dom_node(&doc, dv)) == 100, "m14 bloom exact 100 unique attrs");
+            uint32_t a42 = ht_dom_intern_atom(&doc, (const uint8_t *)"a42", 3);
+            ht_str_view_t v42 = ht_dom_get_attr(&doc, dv, a42, HT_NS_HTML);
+            CHECK(v42.len == 3 && memcmp(v42.ptr, "v42", 3) == 0, "m14 bloom keeps first value");
+            ht_dom_destroy(&doc);
+            CHECK(stats.live == 0, "m14 bloom zero leaks");
+        }
+
         ht_dom_set_mutation_hooks(&doc, NULL);
         ht_dom_destroy(&doc);
         CHECK(stats.live == 0, "m13a zero leaks");

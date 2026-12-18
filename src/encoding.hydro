@@ -13,6 +13,7 @@ import "dom.hydro" as dom
 import "encoding_defs.hydro" as encdefs
 import "hypertext/tables.asm" as tables
 import "hypertext/cjk_tables.asm" as cjk
+import "hypertext/scan.asm" as scan
 import "std/mem.asm" as mem
 
 export const ENC_OK: u32 = 0
@@ -695,122 +696,120 @@ export function sniff(doc: *dom.Doc, src: *const u8, len: u64, transport_enc: u3
 end
 
 // ============================================================================
-// Fast Single-Pass Validators (ASCII & Strict WHATWG UTF-8)
+// Fast Single-Pass Validators (ASCII & Strict WHATWG UTF-8 + CR-free proof)
 // ============================================================================
 
-function _is_all_ascii(src: *const u8, len: u64): bool
+function _is_all_ascii_and_no_cr(src: *const u8, len: u64): (bool, bool)
 	local i: u64 = 0
-	while (i + 8) <= len do
-		local wp = ((src as u64) + i) as *const u64
-		local w: u64 = wp[0]
-		if (w & 0x8080808080808080) ~= 0 then
-			return false
-		end
-		i += 8
-	end
+	local no_cr: bool = true
 	while i < len do
-		if src[i] >= 0x80 then
-			return false
+		local sp = ((src as u64) + i) as *const u8
+		local n = scan.ascii_no_cr(sp, (len - i) as usize) as u64
+		i += n
+		if i >= len then
+			return true, no_cr
 		end
-		i += 1
+		if src[i] == 0x0D then
+			no_cr = false
+			i += 1
+		else
+			return false, false
+		end
 	end
-	return true
+	return true, no_cr
 end
 
-function _is_valid_utf8(src: *const u8, len: u64): bool
+function _is_valid_utf8_and_no_cr(src: *const u8, len: u64): (bool, bool)
 	local i: u64 = 0
+	local no_cr: bool = true
 	while i < len do
-		while (i + 8) <= len do
-			local wp = ((src as u64) + i) as *const u64
-			local w: u64 = wp[0]
-			if (w & 0x8080808080808080) ~= 0 then
-				break
-			end
-			i += 8
-		end
+		local sp = ((src as u64) + i) as *const u8
+		local n = scan.ascii_no_cr(sp, (len - i) as usize) as u64
+		i += n
 		if i >= len then
-			break
+			return true, no_cr
 		end
 		local b: u8 = src[i]
-		if b < 0x80 then
+		if b == 0x0D then
+			no_cr = false
 			i += 1
 		elseif b >= 0xC2 and b <= 0xDF then
 			if (i + 1) >= len then
-				return false
+				return false, false
 			end
 			local b1: u8 = src[i + 1]
 			if b1 < 0x80 or b1 > 0xBF then
-				return false
+				return false, false
 			end
 			i += 2
 		elseif b == 0xE0 then
 			if (i + 2) >= len then
-				return false
+				return false, false
 			end
 			local b1: u8 = src[i + 1]
 			local b2: u8 = src[i + 2]
 			if b1 < 0xA0 or b1 > 0xBF or b2 < 0x80 or b2 > 0xBF then
-				return false
+				return false, false
 			end
 			i += 3
 		elseif (b >= 0xE1 and b <= 0xEC) or (b >= 0xEE and b <= 0xEF) then
 			if (i + 2) >= len then
-				return false
+				return false, false
 			end
 			local b1: u8 = src[i + 1]
 			local b2: u8 = src[i + 2]
 			if b1 < 0x80 or b1 > 0xBF or b2 < 0x80 or b2 > 0xBF then
-				return false
+				return false, false
 			end
 			i += 3
 		elseif b == 0xED then
 			if (i + 2) >= len then
-				return false
+				return false, false
 			end
 			local b1: u8 = src[i + 1]
 			local b2: u8 = src[i + 2]
 			if b1 < 0x80 or b1 > 0x9F or b2 < 0x80 or b2 > 0xBF then
-				return false
+				return false, false
 			end
 			i += 3
 		elseif b == 0xF0 then
 			if (i + 3) >= len then
-				return false
+				return false, false
 			end
 			local b1: u8 = src[i + 1]
 			local b2: u8 = src[i + 2]
 			local b3: u8 = src[i + 3]
 			if b1 < 0x90 or b1 > 0xBF or b2 < 0x80 or b2 > 0xBF or b3 < 0x80 or b3 > 0xBF then
-				return false
+				return false, false
 			end
 			i += 4
 		elseif b >= 0xF1 and b <= 0xF3 then
 			if (i + 3) >= len then
-				return false
+				return false, false
 			end
 			local b1: u8 = src[i + 1]
 			local b2: u8 = src[i + 2]
 			local b3: u8 = src[i + 3]
 			if b1 < 0x80 or b1 > 0xBF or b2 < 0x80 or b2 > 0xBF or b3 < 0x80 or b3 > 0xBF then
-				return false
+				return false, false
 			end
 			i += 4
 		elseif b == 0xF4 then
 			if (i + 3) >= len then
-				return false
+				return false, false
 			end
 			local b1: u8 = src[i + 1]
 			local b2: u8 = src[i + 2]
 			local b3: u8 = src[i + 3]
 			if b1 < 0x80 or b1 > 0x8F or b2 < 0x80 or b2 > 0xBF or b3 < 0x80 or b3 > 0xBF then
-				return false
+				return false, false
 			end
 			i += 4
 		else
-			return false
+			return false, false
 		end
 	end
-	return true
+	return true, no_cr
 end
 
 // ============================================================================
@@ -1557,29 +1556,41 @@ function _transcode(enc_id: u32, src: *const u8, len: u64, dst: *u8): u64
 	return _decode_single_byte(enc_id, src, len, dst)
 end
 
-export function decode_to_doc(doc: *dom.Doc, src: *const u8, len: u64, transport_enc: u32, out: *DecodedInput): u32
+export function decode_to_doc_ex(doc: *dom.Doc, src: *const u8, len: u64, transport_enc: u32, out: *DecodedInput): (u32, u32)
 	local enc_id, bom_len = sniff(doc, src, len, transport_enc)
 	local body_ptr = ((src as u64) + (bom_len as u64)) as *const u8
 	local body_len: u64 = len - (bom_len as u64)
-	if enc_id == encdefs.ENC_UTF8 and _is_valid_utf8(body_ptr, body_len) then
-		out.ptr = body_ptr as *u8
-		out.len = body_len
-		out.encoding = enc_id
-		out.bom_len = bom_len
-		out.alloc_bytes = 0
-		return ENC_OK
-	end
-	if (enc_id >= encdefs.ENC_X_USER_DEFINED and enc_id <= encdefs.ENC_SINGLE_BYTE_LAST) or
-	   enc_id == encdefs.ENC_GBK or enc_id == encdefs.ENC_GB18030 or
-	   enc_id == encdefs.ENC_BIG5 or enc_id == encdefs.ENC_EUC_JP or
-	   enc_id == encdefs.ENC_SHIFT_JIS or enc_id == encdefs.ENC_EUC_KR then
-		if _is_all_ascii(body_ptr, body_len) then
+	if enc_id == encdefs.ENC_UTF8 then
+		local ok, no_cr = _is_valid_utf8_and_no_cr(body_ptr, body_len)
+		if ok then
 			out.ptr = body_ptr as *u8
 			out.len = body_len
 			out.encoding = enc_id
 			out.bom_len = bom_len
 			out.alloc_bytes = 0
-			return ENC_OK
+			local nc: u32 = 0
+			if no_cr then
+				nc = 1
+			end
+			return ENC_OK, nc
+		end
+	end
+	if (enc_id >= encdefs.ENC_X_USER_DEFINED and enc_id <= encdefs.ENC_SINGLE_BYTE_LAST) or
+	   enc_id == encdefs.ENC_GBK or enc_id == encdefs.ENC_GB18030 or
+	   enc_id == encdefs.ENC_BIG5 or enc_id == encdefs.ENC_EUC_JP or
+	   enc_id == encdefs.ENC_SHIFT_JIS or enc_id == encdefs.ENC_EUC_KR then
+		local ok, no_cr = _is_all_ascii_and_no_cr(body_ptr, body_len)
+		if ok then
+			out.ptr = body_ptr as *u8
+			out.len = body_len
+			out.encoding = enc_id
+			out.bom_len = bom_len
+			out.alloc_bytes = 0
+			local nc: u32 = 0
+			if no_cr then
+				nc = 1
+			end
+			return ENC_OK, nc
 		end
 	end
 	local measured = _transcode(enc_id, src, len, 0 as *u8)
@@ -1594,7 +1605,7 @@ export function decode_to_doc(doc: *dom.Doc, src: *const u8, len: u64, transport
 		out.encoding = enc_id
 		out.bom_len = bom_len
 		out.alloc_bytes = 0
-		return ENC_ERR_OOM
+		return ENC_ERR_OOM, 0
 	end
 	local written = _transcode(enc_id, src, len, buf)
 	out.ptr = buf
@@ -1602,7 +1613,12 @@ export function decode_to_doc(doc: *dom.Doc, src: *const u8, len: u64, transport
 	out.encoding = enc_id
 	out.bom_len = bom_len
 	out.alloc_bytes = alloc_bytes
-	return ENC_OK
+	return ENC_OK, 0
+end
+
+export function decode_to_doc(doc: *dom.Doc, src: *const u8, len: u64, transport_enc: u32, out: *DecodedInput): u32
+	local st, _nc = decode_to_doc_ex(doc, src, len, transport_enc, out)
+	return st
 end
 
 export function free_decoded(doc: *dom.Doc, di: *DecodedInput)

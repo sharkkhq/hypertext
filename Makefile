@@ -66,7 +66,7 @@ hypertext/encoding_defs.asm: src/encoding_defs.hydro
 hypertext/dom.asm: src/dom.hydro hypertext/atoms_defs.asm hypertext/tables.asm hypertext/rt.asm
 	$(HYDRO) compile -t portable --reproducible $< -o $@
 
-hypertext/encoding.asm: src/encoding.hydro hypertext/encoding_defs.asm hypertext/dom.asm hypertext/tables.asm hypertext/cjk_tables.asm
+hypertext/encoding.asm: src/encoding.hydro hypertext/encoding_defs.asm hypertext/dom.asm hypertext/tables.asm hypertext/cjk_tables.asm hypertext/scan.asm
 	$(HYDRO) compile -t portable --reproducible $< -o $@
 
 hypertext/tokenizer.asm: src/tokenizer.hydro hypertext/atoms_defs.asm hypertext/tables.asm hypertext/scan.asm hypertext/dom.asm

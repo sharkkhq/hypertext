@@ -84,6 +84,8 @@
 // hydro: function parser_set_pause_on_script(p: *tree.Parser, on: u32)
 // hydro: function parser_script_node(p: *const tree.Parser): u32
 // hydro: function parser_insert_input(p: *tree.Parser, src: *const u8, len: u64): u32
+// hydro: function parser_set_max_depth(p: *tree.Parser, max_depth: u32)
+// hydro: function parser_feed_borrowed_nocr(p: *tree.Parser, src: *const u8, len: u64): u32
 
 module_version 1, 0, 0
 
@@ -192,6 +194,8 @@ alias parser_root_element       = tree.parser_root_element
 alias parser_set_pause_on_script = tree.parser_set_pause_on_script
 alias parser_script_node        = tree.parser_script_node
 alias parser_insert_input       = tree.parser_insert_input
+alias parser_set_max_depth      = tree.parser_set_max_depth
+alias parser_feed_borrowed_nocr = tree.parser_feed_borrowed_nocr
 
 region rodata, align=16
 	emit tables.rodata

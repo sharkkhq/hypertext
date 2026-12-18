@@ -813,6 +813,54 @@ function _link_append(doc: *Doc, parent: u32, child: u32)
 	end
 end
 
+export function tb_create_append_html_el(doc: *Doc, parent: u32, atom: u32, attrs_ptr: *const Attr, attrs_n: u32): u32
+	if parent == 0 or atom == atoms.ATOM_TEMPLATE or attrs_n > 0xFFFF then
+		return 0
+	end
+	local id = alloc_node(doc, atoms.NODE_ELEMENT, atoms.NS_HTML, atom)
+	if id == 0 then
+		return 0
+	end
+	if attrs_n > 0 then
+		local start = _attr_alloc(doc, attrs_n)
+		if start == ATTR_NONE then
+			return 0
+		end
+		local i: u32 = 0
+		local has_id: bool = false
+		local has_class: bool = false
+		while i < attrs_n do
+			local src = ((attrs_ptr as u64) + ((i as u64) << 4)) as *const Attr
+			local dst = _attr_at(doc, start + i)
+			dst.name_atom = src.name_atom
+			dst.ns = src.ns
+			dst.val_off = src.val_off
+			dst.val_len = src.val_len
+			dst.extra = src.extra
+			if (src.ns as u32) == atoms.NS_HTML then
+				if (src.name_atom as u32) == atoms.ATOM_ID then
+					has_id = true
+				end
+				if (src.name_atom as u32) == atoms.ATOM_CLASS then
+					has_class = true
+				end
+			end
+			i += 1
+		end
+		local n = _node_at(doc, id)
+		n.payload_a = start
+		n.payload_b = (attrs_n & 0xFFFF) | ((attrs_n & 0xFFFF) << 16)
+		if has_id then
+			n.kind_flags = n.kind_flags | FLAG_HAS_ID
+		end
+		if has_class then
+			n.kind_flags = n.kind_flags | FLAG_HAS_CLASS
+		end
+	end
+	_link_append(doc, parent, id)
+	return id
+end
+
 function _unlink(doc: *Doc, child: u32)
 	local c = _node_at(doc, child)
 	local parent = c.parent

@@ -96,6 +96,7 @@ alias ht_tree_root             = lib.parser_root_element
 alias ht_tree_set_pause_on_script = lib.parser_set_pause_on_script
 alias ht_tree_script_node      = lib.parser_script_node
 alias ht_tree_insert_input     = lib.parser_insert_input
+alias ht_tree_set_max_depth    = lib.parser_set_max_depth
 
 // Low-level DOM field accessors (take *const DomNode)
 alias ht_dom_node_kind         = dom.node_kind
@@ -182,6 +183,7 @@ export ht_tree_root, function
 export ht_tree_set_pause_on_script, function
 export ht_tree_script_node, function
 export ht_tree_insert_input, function
+export ht_tree_set_max_depth, function
 
 region rodata, alloc, align=16
 	emit lib.rodata

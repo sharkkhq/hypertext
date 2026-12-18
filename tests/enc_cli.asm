@@ -8,6 +8,7 @@ import "std/os/io.asm" as osio
 import "std/os/proc.asm" as osproc
 import "std/mem.asm" as mem
 import "hypertext/rt.asm" as rt
+import "hypertext/scan.asm" as scan
 import "hypertext/tables.asm" as tables
 import "hypertext/cjk_tables.asm" as cjk
 import "hypertext/dom.asm" as dom
@@ -149,6 +150,7 @@ emit tables.rodata
 emit cjk.rodata
 emit tables.text
 emit cjk.text
+emit scan.text
 emit rt.text
 emit mem.text
 emit dom.text

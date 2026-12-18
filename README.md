@@ -7,20 +7,21 @@ Every engine module has **zero libc calls, zero OS syscalls, zero internal heap 
 ## Highlights
 
 - **Full 2026 WHATWG HTML Living Standard compliance** (verified on both `x86_64` and `aarch64`):
-  - **Encoding**: BOM sniffing (UTF-8, UTF-16LE/BE), WHATWG `<meta charset>` prescan, 40 canonical encodings / 228 labels, 27 single-byte index tables, `replacement` encoding, and 8-byte SWAR zero-copy UTF-8/ASCII fast paths — **81/81** `html5lib-tests` encoding tests.
-  - **Tokenizer (§13.2.5)**: All 84 states including Processing Instruction states, script escape states, radix-DAWG decoder for all 2,231 named character references with rollback, numeric character references, chunk-safe `\r\n` normalization, and guard-page-safe SSE2/NEON SIMD scanners (`hypertext/scan.asm`) — **7,046/7,046** `html5lib-tests` tokenizer tests.
-  - **Tree Builder (§13.2.6 & §13.4)**: All 21 insertion modes, Adoption Agency Algorithm + Noah's Ark, foster parenting, SVG & MathML foreign content with case/namespace adjustments, `<template>` contents, quirks/limited-quirks DOCTYPE matching, `<selectedcontent>` cloning, Processing Instruction DOM nodes, and fragment parsing — **1,967/1,967** non-scripted WPT tree-construction tests.
-  - **Serializer (§13.3)**: Zero-recursion iterative HTML & fragment serializer (fixed-buffer or streaming callback sink) + WPT `#document` tree formatter with UTF-16 code-unit attribute ordering.
+  - **Encoding**: All **40/40** WHATWG Encoding Standard encodings / 228 labels — BOM sniffing (UTF-8, UTF-16LE/BE), WHATWG `<meta charset>` prescan, 27 single-byte index tables, `replacement` encoding, **all 7 CJK multibyte decoders** (`GBK`, `GB18030`, `Big5`, `EUC-JP`, `Shift_JIS`, `ISO-2022-JP`, `EUC-KR`), and 8-byte SWAR zero-copy UTF-8/ASCII fast paths — **81/81** `html5lib-tests` encoding tests.
+  - **Tokenizer (§13.2.5)**: All 84 states including Processing Instruction states, script escape states, radix-DAWG decoder for all 2,231 named character references with rollback, numeric character references, chunk-safe `\r\n` normalization, re-entrant `document.write()` insertion cursor (`tok_insert_input`), and guard-page-safe SSE2/NEON SIMD scanners (`hypertext/scan.asm`) — **7,046/7,046** `html5lib-tests` tokenizer tests.
+  - **Tree Builder (§13.2.6 & §13.4)**: All 21 insertion modes, static `atom_flags` O(1) dispatch, cached `foreign_depth`/`template_depth`, Adoption Agency Algorithm + Noah's Ark with immutable original-token AFE snapshots, foster parenting with `Document` pre-insertion validity, SVG & MathML foreign content, `<template>` contents, quirks/limited-quirks DOCTYPE matching, `<selectedcontent>` cloning, Processing Instruction DOM nodes, `<script>` pause + `document.write()` host integration, and fragment parsing — **1,973/1,973 (100%)** WPT tree-construction tests (all 1,967 non-scripted + all 6 `scripted_*.dat` cases).
+  - **Serializer (§13.3)**: Zero-recursion iterative HTML & fragment serializer with SSE2/NEON escape scanners (`scan.escape_text` / `scan.escape_attr`), fixed-buffer or streaming callback sink, + WPT `#document` tree formatter with UTF-16 code-unit attribute ordering.
+  - **DOM Core Ergonomics**: Iterative `get_element_by_id` (`FLAG_HAS_ID`), `has_class` (`FLAG_HAS_CLASS`), `clone_node` (shallow/deep + `<template>`), `text_content`, `set_text` (`MUT_TEXT`), `set_inner_html`, and mutation hooks.
 - **Compact, predictable memory**:
   - `sizeof(DomNode) == 32` bytes (circular `prev_sib`, linear `next_sib`; 2 nodes per cache line), `sizeof(Attr) == 16` bytes, `sizeof(AtomEntry) == 8` bytes, `sizeof(Doc) == 168` bytes, `sizeof(Parser) == 704` bytes.
   - Growable page-0 arenas start at 4 KiB nodes / 2 KiB attrs / 4 KiB strings for tiny documents and scale smoothly to 128 KiB / 64 KiB / 64 KiB pages with zero string relocation.
   - **57–59 bytes/node** total arena footprint on real WHATWG specification documents (~2.09 MB for 34,938 nodes).
-- **Zero recursion**: All DOM traversals, cloning, AAA, serialization, and tree dumping are strictly iterative (`O(1)` call stack depth), immune to arbitrarily deep markup nesting.
+- **Zero recursion & fuzz-hardened**: All DOM traversals, cloning, AAA, serialization, and tree dumping are strictly iterative (`O(1)` call stack depth), verified on 10,000-deep `<div>`, 2,000-deep `<b>`, 500-deep `<template>`, 1-byte streaming differential tests, and 2,000-iteration cross-arch bit-identical PRNG fuzzing (`x86_64 == aarch64`).
 - **Statically verified across ABIs**: Every `.asm` module passes `sapphire check --target sysv_x64,aapcs64 --check-unemitted --std-pin --pin-safe` with **0 contract violations and 0 findings**.
 - **Universal packaging**:
   - Zero-byte-on-import Sapphire/Hydro library (`hypertext/lib.asm`)
-  - Freestanding C ABI (`include/hypertext.h`, `libhypertext.a`, `libhypertext.so`, 69 `ht_*` symbols, 0 undefined symbols)
-  - Standalone ~244 KB cross-OS CLI (`build/hypertext_x64`, `build/hypertext_a64`)
+  - Freestanding C ABI (`include/hypertext.h`, `libhypertext.a`, `libhypertext.so`, 79 `ht_*` symbols, 0 undefined symbols)
+  - Standalone cross-OS CLI (`build/hypertext_x64`, `build/hypertext_a64`)
 
 ## Performance (`x86_64`)
 
@@ -28,10 +29,10 @@ Measured on real WHATWG HTML Living Standard specification pages (`gcc -O2` call
 
 | Benchmark | Throughput | Memory |
 | :--- | :---: | :---: |
-| Full `ht_parse_html` — `parsing.html` (862 KB, 34,938 nodes) | **143 MB/s** (6.1 ms) | **59 B/node** (2.09 MB) |
-| Full `ht_parse_html` — `form-elements.html` (448 KB, 22,737 nodes) | **118 MB/s** (3.9 ms) | **57 B/node** (1.31 MB) |
-| Streaming Tokenizer — `parsing.html` (46,008 tokens) | **310 MB/s** (2.9 ms) | — |
-| HTML Serializer — `parsing.html` (→ 926 KB) | **339 MB/s** (2.7 ms) | — |
+| Full `ht_parse_html` — `parsing.html` (862 KB, 34,938 nodes) | **172 MB/s** (5.1 ms) | **59 B/node** (2.09 MB) |
+| Full `ht_parse_html` — `form-elements.html` (448 KB, 22,737 nodes) | **149 MB/s** (3.1 ms) | **57 B/node** (1.31 MB) |
+| Streaming Tokenizer — `parsing.html` (46,008 tokens) | **368 MB/s** (2.4 ms) | — |
+| HTML Serializer — `parsing.html` (→ 926 KB) | **552 MB/s** (1.7 ms) | — |
 | Encoding Decode (`ht_decode_to_doc`, UTF-8 zero-copy) | **15.8 GB/s** (0.06 ms) | **0 B** transient |
 
 ## Repository Layout

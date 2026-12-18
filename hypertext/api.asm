@@ -200,6 +200,22 @@ contract node_text
 	clobbers  abi.volatile_gp, flags
 	stack_net 0
 end
+// hydro: function set_inner_html(doc: *dom.Doc, el_id: u32, src: *const u8, len: u64, scripting: u32): u32
+if_abi win64_x64
+	contract set_inner_html
+		inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+		outputs   abi.ret0
+		clobbers  abi.volatile, flags
+		stack_net 0
+	end
+else
+	contract set_inner_html
+		inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
+		outputs   abi.ret0
+		clobbers  abi.volatile, flags
+		stack_net 0
+	end
+end
 region text
 // @hydro-local parse_utf8 doc *dom.Doc api.hydro 14 1 2 0 8 7
 // @hydro-local parse_utf8 src const*u8 api.hydro 14 1 4 0 8 7
@@ -1264,13 +1280,229 @@ node_text:
 		ret
 	end
 
+// @hydro-local set_inner_html doc *dom.Doc api.hydro 160 1 0 0 8 7
+// @hydro-local set_inner_html el_id u32 api.hydro 160 1 3 0 4 7
+// @hydro-local set_inner_html src const*u8 api.hydro 160 1 2 0 8 7
+// @hydro-local set_inner_html len u64 api.hydro 160 1 4 0 8 7
+// @hydro-local set_inner_html scripting u32 api.hydro 160 0 0 0 4 3
+// @hydro-local set_inner_html n *dom.DomNode api.hydro 164 1 1 0 8 6
+// @hydro-local set_inner_html ns u32 api.hydro 168 0 0 8 4 2
+// @hydro-local set_inner_html atom u32 api.hydro 169 0 0 16 4 2
+// @hydro-local set_inner_html is_tmpl bool api.hydro 170 1 1 0 1 6
+// @hydro-local set_inner_html frag_root u32 api.hydro 171 1 4 0 4 6
+// @hydro-local set_inner_html target u32 api.hydro 175 1 2 0 4 6
+// @hydro-local set_inner_html tc u32 api.hydro 177 1 1 0 4 6
+// @hydro-local set_inner_html c u32 api.hydro 183 1 1 0 4 6
+// @hydro-local set_inner_html _ u32 api.hydro 187 1 1 0 4 6
+// @loc api.hydro:160
+align 4
+set_inner_html:
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+		if_abi win64_x64
+			mov @t0, [rsp + 40]
+		elseif_arch x86_64
+			mov @t0, r8
+		elseif_arch aarch64
+			mov @t0, x4
+		end
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l4: u64, l6: u64, l7: u64, e0: u64), outargs 48, align 16
+			t0:32 := t0:32
+			mem64[stack + frame.l4] = t0
+			r_s0 := a0
+			r_s3 := a1
+			r_s3:32 := r_s3:32
+			r_s2 := a2
+			r_s4 := a3
+			// @loc api.hydro:161
+			if r_s4 <=u 0 then
+				goto .L31
+			end
+			t0 := r_s2
+			if t0 ~= 0 then
+				goto .L31
+			end
+			// @loc api.hydro:162
+			r0 = 0
+			goto .L30
+			.L31:
+			// @loc api.hydro:164
+			if r_s3 == 0 then
+				goto .L34
+			end
+			t0 = mem32[r_s0 + 32]
+			if r_s3 <u t0 then
+				goto .L33
+			end
+			.L34:
+			t0 = 0
+			goto .L32
+			.L33:
+			a0 := r_s0
+			a1 := r_s3
+			invoke dom._node_at
+			t0 := r0
+			.L32:
+			r_s1 := t0
+			// @loc api.hydro:165
+			t0 := r_s1
+			if t0 == 0 then
+				goto .L36
+			end
+			t0 = mem16[r_s1]
+			t0 &= 7
+			t0 = zext16(t0)
+			if t0 == 2 then
+				goto .L35
+			end
+			.L36:
+			// @loc api.hydro:166
+			r0 = 0
+			goto .L30
+			.L35:
+			// @loc api.hydro:168
+			t0 = mem16[r_s1]
+			t0 >>= 3
+			t0 &= 7
+			t0 = zext16(t0)
+			mem64[stack + frame.l6] = t0
+			// @loc api.hydro:169
+			t0 = mem16[r_s1 + 2]
+			mem64[stack + frame.l7] = t0
+			// @loc api.hydro:170
+			t0 = mem16[r_s1]
+			t1 = 256
+			t0 &= t1
+			t1 = 0
+			if_arch aarch64
+				cmp @t0, @t1
+				cset @t0:32, ne
+			elseif_arch x86
+				cmp @t0, @t1
+				setne r10b
+				movzx @t0:32, r10b
+			end
+			r_s1 := t0
+			// @loc api.hydro:171
+			a0 := r_s0
+			a1 = mem64[stack + frame.l6]
+			a2 = mem64[stack + frame.l7]
+			a3 := r_s2
+			t0 := r_s4
+			if_abi win64_x64
+				mov [rsp + 32], @t0
+			elseif_arch x86_64
+				mov r8, @t0
+			elseif_arch aarch64
+				mov x4, @t0
+			end
+			t0 = mem64[stack + frame.l4]
+			if_abi win64_x64
+				mov [rsp + 40], @t0
+			elseif_arch x86_64
+				mov r9, @t0
+			elseif_arch aarch64
+				mov x5, @t0
+			end
+			invoke parse_fragment_utf8
+			t0 := r0
+			t0:32 := t0:32
+			r_s4 := t0
+			// @loc api.hydro:172
+			if r_s4 == 0 then
+				// @loc api.hydro:173
+				r0 = 0
+				goto .L30
+			end
+			// @loc api.hydro:175
+			r_s2 := r_s3
+			// @loc api.hydro:176
+			if r_s1 ~= 0 then
+				// @loc api.hydro:177
+				a0 := r_s0
+				a1 := r_s3
+				invoke dom.node
+				t0 := r0
+				mem64[stack + frame.e0] = t0
+				if t0 == 0 then
+					t0 = 0
+					goto .L37
+				end
+				t0 = mem64[stack + frame.e0]
+				t0 = mem16[t0]
+				t1 = 256
+				t0 &= t1
+				if t0 == 0 then
+					t0 = 0
+					goto .L37
+				end
+				t0 = mem64[stack + frame.e0]
+				t0 = mem32[t0 + 28]
+				.L37:
+				r_s1 := t0
+				// @loc api.hydro:178
+				if r_s1 ~= 0 then
+					// @loc api.hydro:179
+					r_s2 := r_s1
+				end
+			end
+			// @loc api.hydro:182
+			.L38:
+			// @loc api.hydro:183
+			a0 := r_s0
+			a1 := r_s2
+			invoke dom.node
+			t0 := r0
+			mem64[stack + frame.e0] = t0
+			if t0 == 0 then
+				t0 = 0
+				goto .L40
+			end
+			t0 = mem64[stack + frame.e0]
+			t0 = mem32[t0 + 8]
+			.L40:
+			r_s1 := t0
+			// @loc api.hydro:184
+			if r_s1 == 0 then
+				// @loc api.hydro:185
+				goto .L39
+			end
+			// @loc api.hydro:187
+			a0 := r_s0
+			a1 := r_s1
+			invoke dom.tb_detach
+			t0 := r0
+			t0:32 := t0:32
+			r_s1 := t0
+			goto .L38
+			.L39:
+			// @loc api.hydro:189
+			a0 := r_s0
+			a1 := r_s4
+			a2 := r_s2
+			invoke dom.tb_reparent_children
+			// @loc api.hydro:190
+			a0 := r_s0
+			a1 = 1
+			a2 := r_s2
+			invoke dom.notify
+			// @loc api.hydro:191
+			r0 = 1
+			.L30:
+		end
+		ret
+	end
+
 end
 
 // @hydro-provenance v1
 // @hydro-tool ver=0.1.0 commit=dev blake3=5abb370a78a4aa33746612c852d2134ac341ed4f0044608e4f542262660ee4b0 target=portable
-// @hydro-input kind=hydro path=api.hydro ver=1.0.0 blake3=6c7e3ffd3444f419f75d1379041d759b8b6d17b23a8aab61a00a72cbcd29450e
+// @hydro-input kind=hydro path=api.hydro ver=1.0.0 blake3=3f78564cbc9ca58d45f2613555167d1a25e1b988ddf837d3820b33d4264fd1a0
 // @hydro-input kind=hydro path=atoms_defs.hydro ver=1.0.0 blake3=74e1146a0b7f6b948345aef8bcb1261c67d4c3bebb3565fe82d225f5fb80de5f
-// @hydro-input kind=hydro path=dom.hydro ver=1.0.0 blake3=cfad8617c89f647e361606ccbceef6d22522f2f42280162075fe35bc3a9aa385
+// @hydro-input kind=hydro path=dom.hydro ver=1.0.0 blake3=2f86653f00adb390cbdf9fa0742eb97d034ba54a2a2c2ef52c4863e786120cee
 // @hydro-input kind=hydro path=encoding.hydro ver=1.0.0 blake3=c37ce0597767bd0c97b06fc9c8f9824eefd9a0eec57a9b9eb976171880e74329
 // @hydro-input kind=hydro path=encoding_defs.hydro ver=1.0.0 blake3=5bc805058eea34bf888530c11dd847803b654ea0a67571c22fac8dfc78f77529
 // @hydro-input kind=asm path=hypertext/cjk_tables.asm ver=1.0.0 blake3=17b9f5a72f3b4682bd46a1273bc08c281893bef3b2057ccc753c040dd3d0b8f7

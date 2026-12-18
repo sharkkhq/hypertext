@@ -51,6 +51,12 @@
 // hydro: function set_attr_raw(doc: *dom.Doc, el_id: u32, name_atom: u32, ns: u32, val_ptr: *const u8, val_len: u32): bool
 // hydro: function remove_attr(doc: *dom.Doc, el_id: u32, name_atom: u32, ns: u32): bool
 // hydro: function node_text(doc: *const dom.Doc, id: u32): (*const u8, u64)
+// hydro: function set_text(doc: *dom.Doc, id: u32, ptr: *const u8, len: u32): bool
+// hydro: function get_element_by_id(doc: *const dom.Doc, root_id: u32, id_ptr: *const u8, id_len: u32): u32
+// hydro: function has_class(doc: *const dom.Doc, el_id: u32, cls_ptr: *const u8, cls_len: u32): bool
+// hydro: function clone_node(doc: *dom.Doc, src_id: u32, deep: u32): u32
+// hydro: function text_content(doc: *const dom.Doc, root_id: u32, dst: *u8, cap: u64): u64
+// hydro: function set_inner_html(doc: *dom.Doc, el_id: u32, src: *const u8, len: u64, scripting: u32): u32
 // hydro: function set_mutation_hooks(doc: *dom.Doc, hooks: *dom.MutationHooks)
 // hydro: function decode_to_doc(doc: *dom.Doc, src: *const u8, len: u64, transport_enc: u32, out: *enc.DecodedInput): u32
 // hydro: function free_decoded(doc: *dom.Doc, di: *enc.DecodedInput)
@@ -147,6 +153,12 @@ alias set_attr                  = dom.set_attr
 alias set_attr_raw              = dom.set_attr_raw
 alias remove_attr               = dom.remove_attr
 alias node_text                 = api.node_text
+alias set_text                  = dom.set_text
+alias get_element_by_id         = dom.get_element_by_id
+alias has_class                 = dom.has_class
+alias clone_node                = dom.clone_node
+alias text_content              = dom.text_content
+alias set_inner_html            = api.set_inner_html
 alias set_mutation_hooks        = dom.set_mutation_hooks
 
 // Encoding

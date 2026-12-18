@@ -176,11 +176,18 @@ $(BUILD_DIR)/test_c_api_a64: tests/test_c_api.c $(BUILD_DIR)/c_abi_a64.o include
 $(BUILD_DIR)/test_c_api_shared: tests/test_c_api.c $(BUILD_DIR)/libhypertext.so include/hypertext.h
 	$(CC) -std=c99 -O2 -Wall -Wextra -Werror -I include $< -L$(BUILD_DIR) -Wl,-rpath,$(abspath $(BUILD_DIR)) -lhypertext -o $@
 
+$(BUILD_DIR)/test_fuzz_stress_x64: tests/test_fuzz_stress.c $(BUILD_DIR)/libhypertext.a include/hypertext.h
+	$(CC) -std=c99 -O2 -Wall -Wextra -Werror -I include $< $(BUILD_DIR)/libhypertext.a -o $@
+
+$(BUILD_DIR)/test_fuzz_stress_a64: tests/test_fuzz_stress.c $(BUILD_DIR)/c_abi_a64.o include/hypertext.h
+	$(CC_A64) -std=c99 -O2 -Wall -Wextra -Werror -static -I include $< $(BUILD_DIR)/c_abi_a64.o -o $@
+
 test: $(BUILD_DIR)/test_dom_x64 $(BUILD_DIR)/test_dom_a64 \
       $(BUILD_DIR)/enc_cli_x64 $(BUILD_DIR)/enc_cli_a64 \
       $(BUILD_DIR)/tok_driver_x64 $(BUILD_DIR)/tok_driver_a64 \
       $(BUILD_DIR)/tree_driver_x64 $(BUILD_DIR)/tree_driver_a64 \
       $(BUILD_DIR)/test_c_api_x64 $(BUILD_DIR)/test_c_api_a64 $(BUILD_DIR)/test_c_api_shared \
+      $(BUILD_DIR)/test_fuzz_stress_x64 $(BUILD_DIR)/test_fuzz_stress_a64 \
       $(BUILD_DIR)/hypertext_x64 $(BUILD_DIR)/hypertext_a64
 	@echo "== test_dom (x64 + a64) =="
 	@$(BUILD_DIR)/test_dom_x64
@@ -189,6 +196,11 @@ test: $(BUILD_DIR)/test_dom_x64 $(BUILD_DIR)/test_dom_a64 \
 	@$(BUILD_DIR)/test_c_api_x64
 	@$(BUILD_DIR)/test_c_api_shared
 	@$(QEMU_A64) $(BUILD_DIR)/test_c_api_a64
+	@echo "== Streaming diff, deep-nesting & PRNG fuzz (x64 == a64) =="
+	@$(BUILD_DIR)/test_fuzz_stress_x64 > $(BUILD_DIR)/fuzz_x64.out
+	@$(QEMU_A64) $(BUILD_DIR)/test_fuzz_stress_a64 > $(BUILD_DIR)/fuzz_a64.out
+	@cmp $(BUILD_DIR)/fuzz_x64.out $(BUILD_DIR)/fuzz_a64.out
+	@cat $(BUILD_DIR)/fuzz_x64.out
 	@echo "== CLI smoke (x64 + a64) =="
 	@printf '<!doctype html><p id=x>hi &amp; bye<br></p>' > $(BUILD_DIR)/cli_smoke.html
 	@$(BUILD_DIR)/hypertext_x64 parse $(BUILD_DIR)/cli_smoke.html > $(BUILD_DIR)/cli_x64.out

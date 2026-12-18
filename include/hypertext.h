@@ -389,6 +389,37 @@ uint32_t ht_dom_remove_attr(ht_doc_t *doc, uint32_t el_id, uint32_t name_atom, u
  * (returns { NULL, 0 } for other node kinds or empty payloads). */
 ht_str_view_t ht_dom_node_text(const ht_doc_t *doc, uint32_t id);
 
+/* Replace UTF-8 payload of a Text, Comment, or ProcessingInstruction node
+ * (fires HT_MUT_TEXT). Returns 1 on success, 0 on invalid node kind or OOM. */
+uint32_t ht_dom_set_text(ht_doc_t *doc, uint32_t id, const uint8_t *ptr, uint32_t len);
+
+/* Find the first element under root_id (0 = Document root) whose HTML id
+ * attribute matches (id_ptr, id_len). Returns 0 if not found. */
+uint32_t ht_dom_get_element_by_id(const ht_doc_t *doc, uint32_t root_id,
+                                  const uint8_t *id_ptr, uint32_t id_len);
+
+/* Return 1 if el_id has an HTML class attribute containing the exact ASCII
+ * whitespace-delimited token (cls_ptr, cls_len), else 0. */
+uint32_t ht_dom_has_class(const ht_doc_t *doc, uint32_t el_id,
+                          const uint8_t *cls_ptr, uint32_t cls_len);
+
+/* Clone src_id (shallow if deep == 0, deep including <template> contents if
+ * deep != 0). Returns the detached clone node id, or 0 on error/OOM. */
+uint32_t ht_dom_clone_node(ht_doc_t *doc, uint32_t src_id, uint32_t deep);
+
+/* Concatenate UTF-8 text content of root_id into dst[0..cap) (per WHATWG DOM:
+ * Text/Comment/PI copy their own payload; Element/DocFrag concatenate
+ * descendant Text nodes; Document and DocumentType return 0). Returns the
+ * required byte count. */
+uint64_t ht_dom_text_content(const ht_doc_t *doc, uint32_t root_id,
+                             uint8_t *dst, uint64_t cap);
+
+/* Parse UTF-8 HTML fragment in el_id's context and replace el_id's children
+ * (or template contents for <template>; fires HT_MUT_INSERT).
+ * Returns 1 on success, 0 on invalid element or OOM. */
+uint32_t ht_dom_set_inner_html(ht_doc_t *doc, uint32_t el_id,
+                               const uint8_t *src, uint64_t len, uint32_t scripting);
+
 /* Install (or clear with NULL) mutation notification hooks on Doc. */
 void ht_dom_set_mutation_hooks(ht_doc_t *doc, ht_mutation_hooks_t *hooks);
 

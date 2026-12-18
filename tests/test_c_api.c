@@ -891,6 +891,166 @@ int main(void) {
         CHECK(stats.live == 0, "cjk tests zero leaks");
     }
 
+    /* 11. M13a: DOM Core ergonomics (set_text, get_element_by_id, has_class,
+     *     clone_node, text_content, set_inner_html) */
+    {
+        memset(&doc, 0, sizeof doc);
+        CHECK(ht_dom_init(&doc, test_alloc, test_free, &stats) == 0, "m13a dom_init");
+        const char *src =
+            "<!doctype html>"
+            "<div id=\"outer\" class=\" \talpha\n\r\fbeta-2  gamma \">"
+            "Hello <!--ignored--><span id=\"inner\" class=\"alpha-x\">world</span>"
+            "<template id=\"tpl\"><b>tmpl-text</b></template>"
+            "</div>";
+        uint32_t hroot = ht_parse_html(&doc, (const uint8_t *)src, strlen(src), 0, 1);
+        CHECK(hroot != 0, "m13a parse");
+
+        /* get_element_by_id */
+        uint32_t outer = ht_dom_get_element_by_id(&doc, 0, (const uint8_t *)"outer", 5);
+        CHECK(outer != 0, "get_element_by_id outer from doc root");
+        CHECK(ht_dom_get_element_by_id(&doc, outer, (const uint8_t *)"outer", 5) == outer,
+              "get_element_by_id matches start itself");
+        uint32_t inner = ht_dom_get_element_by_id(&doc, outer, (const uint8_t *)"inner", 5);
+        CHECK(inner != 0 && inner != outer, "get_element_by_id inner under outer");
+        CHECK(ht_dom_get_element_by_id(&doc, inner, (const uint8_t *)"outer", 5) == 0,
+              "get_element_by_id does not escape subtree");
+        CHECK(ht_dom_get_element_by_id(&doc, 0, (const uint8_t *)"missing", 7) == 0,
+              "get_element_by_id miss");
+        CHECK(ht_dom_get_element_by_id(&doc, 0, (const uint8_t *)"", 0) == 0,
+              "get_element_by_id empty");
+        uint32_t tpl = ht_dom_get_element_by_id(&doc, 0, (const uint8_t *)"tpl", 3);
+        CHECK(tpl != 0, "get_element_by_id tpl");
+
+        /* has_class */
+        CHECK(ht_dom_has_class(&doc, outer, (const uint8_t *)"alpha", 5) == 1, "has_class alpha");
+        CHECK(ht_dom_has_class(&doc, outer, (const uint8_t *)"beta-2", 6) == 1, "has_class beta-2");
+        CHECK(ht_dom_has_class(&doc, outer, (const uint8_t *)"gamma", 5) == 1, "has_class gamma");
+        CHECK(ht_dom_has_class(&doc, outer, (const uint8_t *)"beta", 4) == 0,
+              "has_class partial prefix non-match");
+        CHECK(ht_dom_has_class(&doc, outer, (const uint8_t *)"lpha", 4) == 0,
+              "has_class partial suffix non-match");
+        CHECK(ht_dom_has_class(&doc, outer, (const uint8_t *)"", 0) == 0, "has_class empty");
+        CHECK(ht_dom_has_class(&doc, inner, (const uint8_t *)"alpha", 5) == 0,
+              "has_class inner alpha prefix non-match");
+        CHECK(ht_dom_has_class(&doc, inner, (const uint8_t *)"alpha-x", 7) == 1,
+              "has_class inner alpha-x");
+        CHECK(ht_dom_has_class(&doc, tpl, (const uint8_t *)"alpha", 5) == 0,
+              "has_class element without class");
+
+        /* text_content: buffer sizing, truncation, full content, leaf nodes */
+        uint64_t tc_req = ht_dom_text_content(&doc, outer, NULL, 0);
+        CHECK(tc_req == 11, "text_content required length (Hello world, skips comment & template)");
+        uint8_t tc_small[5];
+        memset(tc_small, 0xCC, sizeof tc_small);
+        CHECK(ht_dom_text_content(&doc, outer, tc_small, sizeof tc_small) == 11,
+              "text_content truncated returns required len");
+        CHECK(memcmp(tc_small, "Hello", 5) == 0, "text_content truncated prefix");
+        uint8_t tc_buf[64];
+        uint64_t tc_n = ht_dom_text_content(&doc, outer, tc_buf, sizeof tc_buf);
+        CHECK(eq_bytes((const char *)tc_buf, tc_n, "Hello world"), "text_content exact");
+
+        uint32_t txt_node = ht_dom_first_child_of(&doc, outer);
+        uint32_t cmt_node = ht_dom_next_sibling_of(&doc, txt_node);
+        uint64_t cmt_n = ht_dom_text_content(&doc, cmt_node, tc_buf, sizeof tc_buf);
+        CHECK(eq_bytes((const char *)tc_buf, cmt_n, "ignored"), "text_content on comment");
+        CHECK(ht_dom_text_content(&doc, ht_dom_doctype(&doc), tc_buf, sizeof tc_buf) == 0,
+              "text_content on doctype is 0");
+
+        /* set_text + MUT_TEXT mutation hook */
+        mut_log_t mlog;
+        memset(&mlog, 0, sizeof mlog);
+        ht_mutation_hooks_t mhooks = { test_mut_cb, &mlog };
+        ht_dom_set_mutation_hooks(&doc, &mhooks);
+
+        CHECK(ht_dom_set_text(&doc, outer, (const uint8_t *)"nope", 4) == 0,
+              "set_text rejects element");
+        CHECK(mlog.texts == 0, "set_text rejected does not fire hook");
+
+        CHECK(ht_dom_set_text(&doc, txt_node, (const uint8_t *)"Greetings ", 10) == 1,
+              "set_text on text node");
+        CHECK(mlog.texts == 1 && mlog.last_node == txt_node, "MUT_TEXT fired on text");
+        CHECK(ht_dom_set_text(&doc, cmt_node, (const uint8_t *)"newcmt", 6) == 1,
+              "set_text on comment node");
+        CHECK(mlog.texts == 2 && mlog.last_node == cmt_node, "MUT_TEXT fired on comment");
+
+        uint32_t pi_node = ht_dom_create_pi(&doc, (const uint8_t *)"xml-pi", 6,
+                                            (const uint8_t *)"old", 3);
+        CHECK(pi_node != 0, "create_pi for set_text");
+        CHECK(ht_dom_set_text(&doc, pi_node, (const uint8_t *)"updated", 7) == 1,
+              "set_text on PI node");
+        CHECK(mlog.texts == 3 && mlog.last_node == pi_node, "MUT_TEXT fired on PI");
+        ht_str_view_t piv = ht_dom_node_text(&doc, pi_node);
+        CHECK(piv.len == 7 && memcmp(piv.ptr, "updated", 7) == 0, "PI payload updated");
+
+        tc_n = ht_dom_text_content(&doc, outer, tc_buf, sizeof tc_buf);
+        CHECK(eq_bytes((const char *)tc_buf, tc_n, "Greetings world"),
+              "text_content reflects set_text");
+
+        /* clone_node: shallow + deep + <template> contents + PI/DOCTYPE */
+        uint32_t shallow = ht_dom_clone_node(&doc, outer, 0);
+        CHECK(shallow != 0 && shallow != outer, "clone_node shallow");
+        CHECK(ht_dom_parent_of(&doc, shallow) == 0, "shallow clone detached");
+        CHECK(ht_dom_first_child_of(&doc, shallow) == 0, "shallow clone has no children");
+        CHECK(ht_dom_has_class(&doc, shallow, (const uint8_t *)"gamma", 5) == 1,
+              "shallow clone preserves class attr & flag");
+        CHECK(ht_dom_get_element_by_id(&doc, shallow, (const uint8_t *)"outer", 5) == shallow,
+              "shallow clone preserves id attr & flag");
+
+        uint32_t shallow_tpl = ht_dom_clone_node(&doc, tpl, 0);
+        CHECK(shallow_tpl != 0, "clone_node shallow template");
+        uint32_t shallow_tc = ht_dom_template_content(&doc, shallow_tpl);
+        CHECK(shallow_tc != 0 && ht_dom_first_child_of(&doc, shallow_tc) == 0,
+              "shallow template clone has empty content");
+
+        uint32_t deep = ht_dom_clone_node(&doc, outer, 1);
+        CHECK(deep != 0 && deep != outer, "clone_node deep");
+        CHECK(ht_dom_parent_of(&doc, deep) == 0, "deep clone detached");
+        uint8_t ser_orig[1024], ser_clone[1024];
+        uint64_t l_orig = ht_serialize_html(&doc, outer, ser_orig, sizeof ser_orig, 1);
+        uint64_t l_clone = ht_serialize_html(&doc, deep, ser_clone, sizeof ser_clone, 1);
+        CHECK(l_orig == l_clone && memcmp(ser_orig, ser_clone, (size_t)l_orig) == 0,
+              "deep clone serializes identically (incl. <template> contents)");
+        uint32_t deep_tpl = ht_dom_get_element_by_id(&doc, deep, (const uint8_t *)"tpl", 3);
+        CHECK(deep_tpl != 0 && deep_tpl != tpl, "deep clone has distinct template node");
+        CHECK(ht_dom_template_content(&doc, deep_tpl) != ht_dom_template_content(&doc, tpl),
+              "deep clone has distinct template content docfrag");
+        CHECK(ht_dom_clone_node(&doc, ht_dom_root(&doc), 1) == 0,
+              "clone_node on document root returns 0");
+
+        /* set_inner_html: normal element + <template> + non-element */
+        uint32_t prev_ins = mlog.inserts;
+        const char *new_inner = "<p>replaced</p><em>ok</em>";
+        CHECK(ht_dom_set_inner_html(&doc, outer, (const uint8_t *)new_inner, strlen(new_inner), 1) == 1,
+              "set_inner_html on div");
+        CHECK(mlog.inserts == prev_ins + 1 && mlog.last_node == outer,
+              "set_inner_html fires MUT_INSERT on element");
+        uint64_t fl = ht_serialize_fragment(&doc, outer, out, sizeof out - 1, 1);
+        out[fl] = 0;
+        CHECK(eq_bytes((const char *)out, fl, "<p>replaced</p><em>ok</em>"),
+              "set_inner_html div serialized");
+
+        const char *new_tpl = "<i>inside-tpl</i>";
+        CHECK(ht_dom_set_inner_html(&doc, deep_tpl, (const uint8_t *)new_tpl, strlen(new_tpl), 1) == 1,
+              "set_inner_html on template");
+        CHECK(ht_dom_first_child_of(&doc, deep_tpl) == 0,
+              "set_inner_html on template keeps direct children empty");
+        fl = ht_serialize_fragment(&doc, deep_tpl, out, sizeof out - 1, 1);
+        out[fl] = 0;
+        CHECK(eq_bytes((const char *)out, fl, "<i>inside-tpl</i>"),
+              "set_inner_html template serialized");
+
+        CHECK(ht_dom_set_inner_html(&doc, txt_node, (const uint8_t *)"<b>x</b>", 8, 1) == 0,
+              "set_inner_html rejects text node");
+        CHECK(ht_dom_set_inner_html(&doc, outer, NULL, 5, 1) == 0,
+              "set_inner_html rejects NULL src with non-zero len");
+        CHECK(ht_dom_text_content(&doc, ht_dom_root(&doc), out, sizeof out) == 0,
+              "text_content on Document node returns 0 per WHATWG DOM");
+
+        ht_dom_set_mutation_hooks(&doc, NULL);
+        ht_dom_destroy(&doc);
+        CHECK(stats.live == 0, "m13a zero leaks");
+    }
+
     printf("test_c_api: PASS\n");
     return 0;
 }

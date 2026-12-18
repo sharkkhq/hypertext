@@ -100,6 +100,12 @@ export struct MutationHooks
 end
 const assert(sizeof(MutationHooks) == 16)
 
+struct ClonePair
+	src: u32
+	dst: u32
+end
+const assert(sizeof(ClonePair) == 8)
+
 export struct Doc
 	alloc_fn:       u64
 	free_fn:        u64
@@ -1612,6 +1618,369 @@ export function find_element(doc: *const Doc, root_id: u32, ns: u32, name_atom: 
 		end
 	end
 	return 0
+end
+
+// ============================================================================
+// DOM Core Ergonomics (M13a: set_text, get_element_by_id, has_class,
+// clone_node, text_content)
+// ============================================================================
+
+export function set_text(doc: *Doc, id: u32, ptr: *const u8, len: u32): bool
+	local n = node(doc, id)
+	if (n as u64) == 0 then
+		return false
+	end
+	local kind: u32 = node_kind(n)
+	if kind ~= atoms.NODE_TEXT and kind ~= atoms.NODE_COMMENT and kind ~= atoms.NODE_PROCESSING_INSTRUCTION then
+		return false
+	end
+	if len > 0 and (ptr as u64) == 0 then
+		return false
+	end
+	local off: u32 = 0
+	if len > 0 then
+		off = str_alloc(doc, ptr, len)
+		if off == STR_NONE then
+			return false
+		end
+	end
+	n = _node_at(doc, id)
+	n.payload_a = off
+	n.payload_b = len
+	n.kind_flags = n.kind_flags & (~FLAG_TEXT_SLACK)
+	n.aux = 0
+	notify(doc, MUT_TEXT, id)
+	return true
+end
+
+export function get_element_by_id(doc: *const Doc, root_id: u32, id_ptr: *const u8, id_len: u32): u32
+	if id_len == 0 or (id_ptr as u64) == 0 then
+		return 0
+	end
+	local start: u32 = root_id
+	if start == 0 then
+		start = doc.root_node
+	end
+	if start == 0 or start >= doc.node_next_id then
+		return 0
+	end
+	local cur: u32 = start
+	while cur ~= 0 do
+		local n = _node_at(doc, cur)
+		if (n.kind_flags & FLAG_HAS_ID) ~= 0 then
+			local vp, vl = get_attr(doc, cur, atoms.ATOM_ID, atoms.NS_HTML)
+			if vl ~= ATTR_NOT_FOUND and vl == id_len and mem.eq(vp, id_ptr, id_len as usize) then
+				return cur
+			end
+		end
+		local first = n.first_child
+		if first ~= 0 then
+			cur = first
+		else
+			local done: bool = false
+			while not done do
+				if cur == start then
+					return 0
+				end
+				local pnode = _node_at(doc, cur)
+				local p = pnode.parent
+				if p == 0 then
+					return 0
+				end
+				local next = pnode.next_sib
+				if next ~= 0 then
+					cur = next
+					done = true
+				else
+					cur = p
+					if cur == start then
+						return 0
+					end
+				end
+			end
+		end
+	end
+	return 0
+end
+
+function _is_ascii_ws(b: u8): bool
+	return b == 0x20 or b == 0x09 or b == 0x0A or b == 0x0C or b == 0x0D
+end
+
+export function has_class(doc: *const Doc, el_id: u32, cls_ptr: *const u8, cls_len: u32): bool
+	if cls_len == 0 or (cls_ptr as u64) == 0 then
+		return false
+	end
+	local n = node(doc, el_id)
+	if (n as u64) == 0 or (n.kind_flags & FLAG_HAS_CLASS) == 0 then
+		return false
+	end
+	local vp, vl = get_attr(doc, el_id, atoms.ATOM_CLASS, atoms.NS_HTML)
+	if vl == ATTR_NOT_FOUND or vl < cls_len then
+		return false
+	end
+	local i: u32 = 0
+	while i < vl do
+		while i < vl and _is_ascii_ws(vp[i as u64]) do
+			i += 1
+		end
+		local tok_start: u32 = i
+		while i < vl and not _is_ascii_ws(vp[i as u64]) do
+			i += 1
+		end
+		local tok_len: u32 = i - tok_start
+		if tok_len == cls_len then
+			local tp = ((vp as u64) + (tok_start as u64)) as *const u8
+			if mem.eq(tp, cls_ptr, cls_len as usize) then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+function _clone_shallow(doc: *Doc, src_id: u32): u32
+	local sn = node(doc, src_id)
+	if (sn as u64) == 0 then
+		return 0
+	end
+	local kind: u32 = node_kind(sn)
+	if kind == atoms.NODE_ELEMENT then
+		local ns: u32 = node_ns(sn)
+		local atom: u32 = sn.local_name as u32
+		local cnt: u32 = sn.payload_b & 0xFFFF
+		local dst_id = create_element(doc, ns, atom)
+		if dst_id == 0 then
+			return 0
+		end
+		local i: u32 = 0
+		while i < cnt do
+			local a = attr_at(doc, src_id, i)
+			if (a as u64) == 0 then
+				return 0
+			end
+			local a_name: u32 = a.name_atom as u32
+			local a_ns: u32 = a.ns as u32
+			local a_voff: u32 = a.val_off
+			local a_vlen: u32 = a.val_len
+			local vp: *const u8 = 0 as *const u8
+			if a_vlen > 0 then
+				vp = str_ptr(doc, a_voff) as *const u8
+			end
+			if not set_attr_raw(doc, dst_id, a_name, a_ns, vp, a_vlen) then
+				return 0
+			end
+			i += 1
+		end
+		return dst_id
+	elseif kind == atoms.NODE_TEXT then
+		local off: u32 = sn.payload_a
+		local len: u32 = sn.payload_b
+		local ptr: *const u8 = 0 as *const u8
+		if len > 0 then
+			ptr = str_ptr(doc, off) as *const u8
+		end
+		return create_text(doc, ptr, len)
+	elseif kind == atoms.NODE_COMMENT then
+		local off: u32 = sn.payload_a
+		local len: u32 = sn.payload_b
+		local ptr: *const u8 = 0 as *const u8
+		if len > 0 then
+			ptr = str_ptr(doc, off) as *const u8
+		end
+		return create_comment(doc, ptr, len)
+	elseif kind == atoms.NODE_PROCESSING_INSTRUCTION then
+		local atom: u32 = sn.local_name as u32
+		local tp, tl = atom_str(doc, atom)
+		local off: u32 = sn.payload_a
+		local dl: u32 = sn.payload_b
+		local dp: *const u8 = 0 as *const u8
+		if dl > 0 then
+			dp = str_ptr(doc, off) as *const u8
+		end
+		return create_pi(doc, tp, tl, dp, dl)
+	elseif kind == atoms.NODE_DOCTYPE then
+		local atom: u32 = sn.local_name as u32
+		local extra = doctype_extra(doc, src_id)
+		local pub_ptr: *const u8 = 0 as *const u8
+		local pub_len: u32 = 0
+		local sys_ptr: *const u8 = 0 as *const u8
+		local sys_len: u32 = 0
+		if (extra as u64) ~= 0 then
+			local pub_off: u32 = extra[0]
+			pub_len = extra[1]
+			local sys_off: u32 = extra[2]
+			sys_len = extra[3]
+			if pub_len > 0 then
+				pub_ptr = str_ptr(doc, pub_off) as *const u8
+			end
+			if sys_len > 0 then
+				sys_ptr = str_ptr(doc, sys_off) as *const u8
+			end
+		end
+		return create_doctype(doc, atom, pub_ptr, pub_len, sys_ptr, sys_len)
+	elseif kind == atoms.NODE_DOCFRAG then
+		return create_docfrag(doc)
+	end
+	return 0
+end
+
+export function clone_node(doc: *Doc, src_id: u32, deep: u32): u32
+	local root_dst = _clone_shallow(doc, src_id)
+	if root_dst == 0 or deep == 0 then
+		return root_dst
+	end
+	local cap: u32 = 32
+	local sp: u32 = 0
+	local stack_mem = _doc_alloc(doc, (cap as u64) * 8)
+	if (stack_mem as u64) == 0 then
+		return 0
+	end
+	local stack = stack_mem as *ClonePair
+	stack[0].src = src_id
+	stack[0].dst = root_dst
+	sp = 1
+	while sp > 0 do
+		sp -= 1
+		local cur_src: u32 = stack[sp as u64].src
+		local cur_dst: u32 = stack[sp as u64].dst
+		local sn = _node_at(doc, cur_src)
+		if (sn.kind_flags & FLAG_IS_TEMPLATE) ~= 0 then
+			local src_tc: u32 = sn.aux
+			local dst_tc: u32 = _node_at(doc, cur_dst).aux
+			if src_tc ~= 0 and dst_tc ~= 0 then
+				if sp >= cap then
+					local new_cap: u32 = cap * 2
+					local nmem = _doc_alloc(doc, (new_cap as u64) * 8)
+					if (nmem as u64) == 0 then
+						_doc_free(doc, stack as *u8, (cap as u64) * 8)
+						return 0
+					end
+					mem.copy(nmem, stack as *const u8, (sp as usize) * 8)
+					_doc_free(doc, stack as *u8, (cap as u64) * 8)
+					stack = nmem as *ClonePair
+					cap = new_cap
+				end
+				stack[sp as u64].src = src_tc
+				stack[sp as u64].dst = dst_tc
+				sp += 1
+			end
+		end
+		local base_sp: u32 = sp
+		local child: u32 = _node_at(doc, cur_src).first_child
+		while child ~= 0 do
+			local next_c: u32 = _node_at(doc, child).next_sib
+			local child_dst = _clone_shallow(doc, child)
+			if child_dst == 0 then
+				_doc_free(doc, stack as *u8, (cap as u64) * 8)
+				return 0
+			end
+			_link_append(doc, cur_dst, child_dst)
+			local cn = _node_at(doc, child)
+			if cn.first_child ~= 0 or (cn.kind_flags & FLAG_IS_TEMPLATE) ~= 0 then
+				if sp >= cap then
+					local new_cap: u32 = cap * 2
+					local nmem = _doc_alloc(doc, (new_cap as u64) * 8)
+					if (nmem as u64) == 0 then
+						_doc_free(doc, stack as *u8, (cap as u64) * 8)
+						return 0
+					end
+					mem.copy(nmem, stack as *const u8, (sp as usize) * 8)
+					_doc_free(doc, stack as *u8, (cap as u64) * 8)
+					stack = nmem as *ClonePair
+					cap = new_cap
+				end
+				stack[sp as u64].src = child
+				stack[sp as u64].dst = child_dst
+				sp += 1
+			end
+			child = next_c
+		end
+		if sp > base_sp + 1 then
+			local lo: u32 = base_sp
+			local hi: u32 = sp - 1
+			while lo < hi do
+				local ts: u32 = stack[lo as u64].src
+				local td: u32 = stack[lo as u64].dst
+				stack[lo as u64].src = stack[hi as u64].src
+				stack[lo as u64].dst = stack[hi as u64].dst
+				stack[hi as u64].src = ts
+				stack[hi as u64].dst = td
+				lo += 1
+				hi -= 1
+			end
+		end
+	end
+	_doc_free(doc, stack as *u8, (cap as u64) * 8)
+	return root_dst
+end
+
+export function text_content(doc: *const Doc, root_id: u32, dst: *u8, cap: u64): u64
+	local rn = node(doc, root_id)
+	if (rn as u64) == 0 then
+		return 0
+	end
+	local rkind: u32 = node_kind(rn)
+	if rkind == atoms.NODE_TEXT or rkind == atoms.NODE_COMMENT or rkind == atoms.NODE_PROCESSING_INSTRUCTION then
+		local len: u64 = rn.payload_b as u64
+		if len > 0 and (dst as u64) ~= 0 and cap > 0 then
+			local ncopy: u64 = len
+			if ncopy > cap then
+				ncopy = cap
+			end
+			mem.copy(dst, str_ptr(doc, rn.payload_a) as *const u8, ncopy as usize)
+		end
+		return len
+	end
+	if rkind == atoms.NODE_DOCTYPE or rkind == atoms.NODE_DOCUMENT then
+		return 0
+	end
+	local total: u64 = 0
+	local cur: u32 = rn.first_child
+	while cur ~= 0 do
+		local n = _node_at(doc, cur)
+		if node_kind(n) == atoms.NODE_TEXT then
+			local len: u64 = n.payload_b as u64
+			if len > 0 then
+				if (dst as u64) ~= 0 and total < cap then
+					local avail: u64 = cap - total
+					local ncopy: u64 = len
+					if ncopy > avail then
+						ncopy = avail
+					end
+					mem.copy(((dst as u64) + total) as *u8, str_ptr(doc, n.payload_a) as *const u8, ncopy as usize)
+				end
+				total += len
+			end
+		end
+		local first = n.first_child
+		if first ~= 0 then
+			cur = first
+		else
+			local done: bool = false
+			while not done do
+				if cur == root_id then
+					return total
+				end
+				local pnode = _node_at(doc, cur)
+				local p = pnode.parent
+				if p == 0 then
+					return total
+				end
+				local next = pnode.next_sib
+				if next ~= 0 then
+					cur = next
+					done = true
+				else
+					cur = p
+					if cur == root_id then
+						return total
+					end
+				end
+			end
+		end
+	end
+	return total
 end
 
 end

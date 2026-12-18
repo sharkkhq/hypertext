@@ -58,6 +58,12 @@ alias ht_dom_set_attr          = lib.set_attr
 alias ht_dom_set_attr_raw      = lib.set_attr_raw
 alias ht_dom_remove_attr       = lib.remove_attr
 alias ht_dom_node_text         = lib.node_text
+alias ht_dom_set_text          = lib.set_text
+alias ht_dom_get_element_by_id = lib.get_element_by_id
+alias ht_dom_has_class         = lib.has_class
+alias ht_dom_clone_node        = lib.clone_node
+alias ht_dom_text_content      = lib.text_content
+alias ht_dom_set_inner_html    = lib.set_inner_html
 alias ht_dom_set_mutation_hooks = lib.set_mutation_hooks
 
 // Encoding
@@ -140,6 +146,12 @@ export ht_dom_set_attr, function
 export ht_dom_set_attr_raw, function
 export ht_dom_remove_attr, function
 export ht_dom_node_text, function
+export ht_dom_set_text, function
+export ht_dom_get_element_by_id, function
+export ht_dom_has_class, function
+export ht_dom_clone_node, function
+export ht_dom_text_content, function
+export ht_dom_set_inner_html, function
 export ht_dom_set_mutation_hooks, function
 export ht_dom_node_kind, function
 export ht_dom_node_ns, function

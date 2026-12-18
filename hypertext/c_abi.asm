@@ -89,6 +89,7 @@ alias ht_tok_set_state         = lib.tokenizer_set_state
 alias ht_tok_set_cdata_allowed = tok.tok_set_cdata_allowed
 alias ht_tok_set_last_start    = tok.tok_set_last_start
 alias ht_tok_set_scripting     = lib.tokenizer_set_scripting
+alias ht_tok_set_error_cb      = lib.tokenizer_set_error_cb
 alias ht_tok_next              = lib.tokenizer_next
 
 // Streaming tree builder
@@ -104,6 +105,9 @@ alias ht_tree_script_node      = lib.parser_script_node
 alias ht_tree_insert_input     = lib.parser_insert_input
 alias ht_tree_set_max_depth    = lib.parser_set_max_depth
 alias ht_tree_set_allow_declarative_shadow_roots = lib.parser_set_allow_declarative_shadow_roots
+alias ht_tree_set_error_cb     = lib.parser_set_error_cb
+alias ht_tree_set_encoding     = lib.parser_set_encoding
+alias ht_tree_detected_encoding = lib.parser_detected_encoding
 
 // Low-level DOM field accessors (take *const DomNode)
 alias ht_dom_node_kind         = dom.node_kind
@@ -185,6 +189,7 @@ export ht_tok_set_state, function
 export ht_tok_set_cdata_allowed, function
 export ht_tok_set_last_start, function
 export ht_tok_set_scripting, function
+export ht_tok_set_error_cb, function
 export ht_tok_next, function
 export ht_tree_init, function
 export ht_tree_destroy, function
@@ -198,6 +203,9 @@ export ht_tree_script_node, function
 export ht_tree_insert_input, function
 export ht_tree_set_max_depth, function
 export ht_tree_set_allow_declarative_shadow_roots, function
+export ht_tree_set_error_cb, function
+export ht_tree_set_encoding, function
+export ht_tree_detected_encoding, function
 
 region rodata, alloc, align=16
 	emit lib.rodata

@@ -44,8 +44,8 @@ extern "C" {
 #define HT_ATTR_SIZE    16u
 #define HT_NODE_SIZE    32u
 #define HT_TOKEN_SIZE   88u
-#define HT_TOK_SIZE    464u
-#define HT_PARSER_SIZE 704u
+#define HT_TOK_SIZE    488u
+#define HT_PARSER_SIZE 736u
 
 /* Node IDs; 0 is the null node. Document root is always 1 after ht_dom_init(). */
 typedef uint32_t ht_node_id;
@@ -152,10 +152,41 @@ enum {
 
 /* Tree-builder status codes. */
 enum {
-    HT_PARSE_STATUS_NEED_MORE = 0u,
-    HT_PARSE_STATUS_DONE      = 1u,
-    HT_PARSE_STATUS_OOM       = 2u,
-    HT_PARSE_STATUS_SCRIPT    = 3u
+    HT_PARSE_STATUS_NEED_MORE       = 0u,
+    HT_PARSE_STATUS_DONE            = 1u,
+    HT_PARSE_STATUS_OOM             = 2u,
+    HT_PARSE_STATUS_SCRIPT          = 3u,
+    HT_PARSE_STATUS_ENCODING_SWITCH = 4u
+};
+
+/* WHATWG §13.2.2 / §13.2.6 parse error codes. */
+enum {
+    HT_ERR_DUPLICATE_ATTRIBUTE = 1u,
+    HT_ERR_UNEXPECTED_NULL_CHARACTER = 2u,
+    HT_ERR_EOF_IN_TAG = 3u,
+    HT_ERR_EOF_IN_COMMENT = 4u,
+    HT_ERR_EOF_IN_DOCTYPE = 5u,
+    HT_ERR_ABRUPT_CLOSING_OF_EMPTY_COMMENT = 6u,
+    HT_ERR_MISSING_WHITESPACE_BETWEEN_ATTRIBUTES = 7u,
+    HT_ERR_UNEXPECTED_SOLIDUS_IN_TAG = 8u,
+    HT_ERR_INVALID_FIRST_CHARACTER_OF_TAG_NAME = 9u,
+    HT_ERR_END_TAG_WITH_ATTRIBUTES = 10u,
+    HT_ERR_END_TAG_WITH_TRAILING_SOLIDUS = 11u,
+    HT_ERR_MISSING_SEMICOLON_AFTER_CHARACTER_REFERENCE = 12u,
+    HT_ERR_UNKNOWN_NAMED_CHARACTER_REFERENCE = 13u,
+    HT_ERR_NULL_CHARACTER_REFERENCE = 14u,
+    HT_ERR_SURROGATE_CHARACTER_REFERENCE = 15u,
+    HT_ERR_CHARACTER_REFERENCE_OUTSIDE_UNICODE_RANGE = 16u,
+    HT_ERR_UNEXPECTED_CHARACTER_IN_UNQUOTED_ATTRIBUTE_VALUE = 17u,
+    HT_ERR_UNEXPECTED_CHARACTER_IN_ATTRIBUTE_NAME = 18u,
+    HT_ERR_EXPECTED_DOCTYPE_BUT_GOT_OTHER = 19u,
+    HT_ERR_UNEXPECTED_END_TAG = 20u,
+    HT_ERR_UNEXPECTED_START_TAG = 21u,
+    HT_ERR_UNEXPECTED_DOCTYPE = 22u,
+    HT_ERR_NON_VOID_HTML_ELEMENT_START_TAG_WITH_TRAILING_SOLIDUS = 23u,
+    HT_ERR_MISNESTED_FORMATTING_ELEMENTS = 24u,
+    HT_ERR_FOSTER_PARENTING = 25u,
+    HT_ERR_ABSENCE_OF_DIGITS_IN_NUMERIC_CHARACTER_REFERENCE = 26u
 };
 
 /* WHATWG encoding canonical IDs (same numeric IDs as src/encoding_defs.hydro). */
@@ -266,8 +297,8 @@ HT_STATIC_ASSERT(sizeof(ht_node_t) == HT_NODE_SIZE, "ht_node_t must be 32 bytes"
 HT_STATIC_ASSERT(sizeof(ht_attr_t) == HT_ATTR_SIZE, "ht_attr_t must be 16 bytes");
 HT_STATIC_ASSERT(sizeof(ht_token_t) == HT_TOKEN_SIZE, "ht_token_t must be 88 bytes");
 HT_STATIC_ASSERT(sizeof(ht_doc_t) == HT_DOC_SIZE, "ht_doc_t must be 168 bytes");
-HT_STATIC_ASSERT(sizeof(ht_tok_t) == HT_TOK_SIZE, "ht_tok_t must be 464 bytes");
-HT_STATIC_ASSERT(sizeof(ht_parser_t) == HT_PARSER_SIZE, "ht_parser_t must be 704 bytes");
+HT_STATIC_ASSERT(sizeof(ht_tok_t) == HT_TOK_SIZE, "ht_tok_t must be 488 bytes");
+HT_STATIC_ASSERT(sizeof(ht_parser_t) == HT_PARSER_SIZE, "ht_parser_t must be 736 bytes");
 HT_STATIC_ASSERT(sizeof(ht_decoded_input_t) == 32, "ht_decoded_input_t must be 32 bytes");
 HT_STATIC_ASSERT(sizeof(ht_mutation_hooks_t) == 16, "ht_mutation_hooks_t must be 16 bytes");
 HT_STATIC_ASSERT(sizeof(ht_sniff_result_t) == 16, "ht_sniff_result_t must be 16 bytes");
@@ -281,6 +312,9 @@ typedef void  (*ht_free_fn)(void *ctx, void *ptr, uint64_t bytes);
 
 /* Streaming serializer write callback. Return 0 to continue, non-zero to stop. */
 typedef uint64_t (*ht_write_fn)(void *ctx, const uint8_t *ptr, uint64_t len);
+
+/* Parse error callback (tokenizer and tree builder). */
+typedef void (*ht_error_fn)(void *ctx, uint32_t err_code, uint64_t byte_offset);
 
 /* ------------------------------------------------------------------------- */
 /* High-level parse / serialize / dump                                        */
@@ -491,6 +525,7 @@ void ht_tok_set_state(ht_tok_t *tok, uint32_t state);
 void ht_tok_set_cdata_allowed(ht_tok_t *tok, uint32_t allowed);
 void ht_tok_set_last_start(ht_tok_t *tok, uint32_t atom);
 void ht_tok_set_scripting(ht_tok_t *tok, uint32_t on);
+void ht_tok_set_error_cb(ht_tok_t *tok, ht_error_fn fn, void *ctx);
 uint32_t ht_tok_next(ht_tok_t *tok, ht_token_t *out);
 
 /* ------------------------------------------------------------------------- */
@@ -516,6 +551,15 @@ void ht_tree_set_max_depth(ht_parser_t *parser, uint32_t max_depth);
 /* Enable/disable declarative shadow root parsing (enabled for document
  * parses, disabled by default for fragment parses). */
 void ht_tree_set_allow_declarative_shadow_roots(ht_parser_t *parser, uint32_t on);
+
+/* Parse error callback for tokenizer and tree-builder errors. */
+void ht_tree_set_error_cb(ht_parser_t *parser, ht_error_fn fn, void *ctx);
+
+/* Set the parser's current encoding (tentative != 0 enables live <meta charset>
+ * late-switch detection; ht_tree_run returns HT_PARSE_STATUS_ENCODING_SWITCH when
+ * a different encoding is detected). */
+void ht_tree_set_encoding(ht_parser_t *parser, uint32_t enc_id, uint32_t tentative);
+uint32_t ht_tree_detected_encoding(const ht_parser_t *parser);
 
 #ifdef __cplusplus
 }

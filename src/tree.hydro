@@ -9,6 +9,7 @@ import "hypertext/tables.asm" as tables
 import "hypertext/scan.asm" as scan
 import "tokenizer.hydro" as tk
 import "encoding.hydro" as enc
+import "encoding_defs.hydro" as encdefs
 import "std/mem.asm" as mem
 
 // Parser run statuses
@@ -16,6 +17,16 @@ export const PARSE_STATUS_NEED_MORE: u32 = 0
 export const PARSE_STATUS_DONE: u32 = 1
 export const PARSE_STATUS_OOM: u32 = 2
 export const PARSE_STATUS_SCRIPT: u32 = 3
+export const PARSE_STATUS_ENCODING_SWITCH: u32 = 4
+
+// WHATWG §13.2.6 tree-construction parse error codes (continuing tokenizer 1..18)
+export const ERR_EXPECTED_DOCTYPE_BUT_GOT_OTHER: u32 = 19
+export const ERR_UNEXPECTED_END_TAG: u32 = 20
+export const ERR_UNEXPECTED_START_TAG: u32 = 21
+export const ERR_UNEXPECTED_DOCTYPE: u32 = 22
+export const ERR_NON_VOID_HTML_ELEMENT_START_TAG_WITH_TRAILING_SOLIDUS: u32 = 23
+export const ERR_MISNESTED_FORMATTING_ELEMENTS: u32 = 24
+export const ERR_FOSTER_PARENTING: u32 = 25
 
 // Insertion modes (spec §13.2.6.4.1 .. .21)
 export const MODE_INITIAL: u16 = 0
@@ -119,11 +130,19 @@ export struct Parser
 	cptr: *const u8
 	clen: u32
 	max_depth: u32
+	cur_enc: u8
+	detected_enc: u8
+	enc_switch: bool
+	_pad_p2: u8
 end
 
-const assert(sizeof(Parser) == 704)
+const assert(sizeof(Parser) == 736)
 
 region text
+
+function _tree_err(p: *const Parser, code: u32)
+	tk.tok_report_error(&p.tok, code)
+end
 
 // ============================================================================
 // Byte buffer (pending table characters)
@@ -950,6 +969,7 @@ function _appropriate_place(p: *Parser, override: u32): (u32, u32)
 	end
 	local ref: u32 = 0
 	if p.foster_parenting and _is_table_foster_target(p, target) then
+		_tree_err(p, ERR_FOSTER_PARENTING)
 		// Find last (closest to current node) template or table in OE stack
 		local last_idx: i32 = -1
 		local i: i32 = p.oe_len as i32 - 1
@@ -1030,6 +1050,12 @@ function _insert_node_at(p: *Parser, parent: u32, node_id: u32, ref: u32)
 end
 
 function _insert_el_for_token(p: *Parser, ns: u32): u32
+	if ns == atoms.NS_HTML and p.token.self_closing ~= 0 then
+		local sca = p.token.name_atom
+		if sca > atoms.STATIC_ATOM_COUNT or (tables.atom_flags(sca) & atoms.AF_VOID) == 0 then
+			_tree_err(p, ERR_NON_VOID_HTML_ELEMENT_START_TAG_WITH_TRAILING_SOLIDUS)
+		end
+	end
 	if ns == atoms.NS_HTML and not p.foster_parenting and p.template_depth == 0 and
 	   p.token.name_atom ~= atoms.ATOM_TEMPLATE and p.oe_len > 0 then
 		local a = p.token.name_atom
@@ -1536,6 +1562,7 @@ end
 
 function _any_other_end_tag(p: *Parser, atom: u32)
 	if p.oe_len == 0 then
+		_tree_err(p, ERR_UNEXPECTED_END_TAG)
 		return
 	end
 	local idx: i32 = p.oe_len as i32 - 1
@@ -1554,10 +1581,12 @@ function _any_other_end_tag(p: *Parser, atom: u32)
 			return
 		end
 		if _is_special(p, a, ns) then
+			_tree_err(p, ERR_UNEXPECTED_END_TAG)
 			return
 		end
 		idx -= 1
 	end
+	_tree_err(p, ERR_UNEXPECTED_END_TAG)
 end
 
 function _aaa(p: *Parser, subject: u32)
@@ -1579,6 +1608,9 @@ function _aaa(p: *Parser, subject: u32)
 		end
 		local fe_idx = fi as u64
 		local fe = p.afe[fe_idx].node
+		if outer == 1 and fe ~= cur then
+			_tree_err(p, ERR_MISNESTED_FORMATTING_ELEMENTS)
+		end
 		local fe_tag = p.afe[fe_idx].tag_ns_atom
 		local fe_as = p.afe[fe_idx].attrs_start
 		local fe_ac = p.afe[fe_idx].attrs_count
@@ -1931,6 +1963,7 @@ function _mode_initial(p: *Parser)
 		if _chunk_is_ws(p) then
 			return
 		end
+		_tree_err(p, ERR_EXPECTED_DOCTYPE_BUT_GOT_OTHER)
 		p.quirks = atoms.QUIRKS_FULL as u8
 		p.doc.quirks_mode = atoms.QUIRKS_FULL
 		p.mode = MODE_BEFORE_HTML
@@ -1951,6 +1984,7 @@ function _mode_initial(p: *Parser)
 		return
 	end
 	if k == tk.TOK_EOF then
+		_tree_err(p, ERR_EXPECTED_DOCTYPE_BUT_GOT_OTHER)
 		p.quirks = atoms.QUIRKS_FULL as u8
 		p.doc.quirks_mode = atoms.QUIRKS_FULL
 		p.mode = MODE_BEFORE_HTML
@@ -1958,6 +1992,7 @@ function _mode_initial(p: *Parser)
 		return
 	end
 	// anything else
+	_tree_err(p, ERR_EXPECTED_DOCTYPE_BUT_GOT_OTHER)
 	p.quirks = atoms.QUIRKS_FULL as u8
 	p.doc.quirks_mode = atoms.QUIRKS_FULL
 	p.mode = MODE_BEFORE_HTML
@@ -1967,6 +2002,7 @@ end
 function _mode_before_html(p: *Parser)
 	local k = p.token.kind
 	if k == tk.TOK_DOCTYPE then
+		_tree_err(p, ERR_UNEXPECTED_DOCTYPE)
 		return
 	end
 	if k == tk.TOK_COMMENT then
@@ -2069,6 +2105,7 @@ function _mode_before_head(p: *Parser)
 		return
 	end
 	if k == tk.TOK_DOCTYPE then
+		_tree_err(p, ERR_UNEXPECTED_DOCTYPE)
 		return
 	end
 	if k == tk.TOK_START_TAG then
@@ -2137,6 +2174,7 @@ function _mode_in_head(p: *Parser)
 		return
 	end
 	if k == tk.TOK_DOCTYPE then
+		_tree_err(p, ERR_UNEXPECTED_DOCTYPE)
 		return
 	end
 	if k == tk.TOK_START_TAG then
@@ -2153,6 +2191,32 @@ function _mode_in_head(p: *Parser)
 		if a == atoms.ATOM_META then
 			local _el = _insert_el_for_token(p, atoms.NS_HTML)
 			local _ = _oe_pop(p)
+			if p.enc_tentative then
+				local new_enc: u32 = 0
+				local vp, vl = _tok_attr_val(p, atoms.ATOM_CHARSET)
+				if vl ~= 0xFFFFFFFF and vl > 0 then
+					new_enc = tables.encoding_lookup(vp, vl as u64)
+				end
+				if new_enc == 0 and _tok_attr_ci_eq(p, atoms.ATOM_HTTP_EQUIV, "content-type" as *const u8, 12) then
+					local cp, cl = _tok_attr_val(p, atoms.ATOM_CONTENT)
+					if cl ~= 0xFFFFFFFF and cl > 0 then
+						new_enc = enc.extract_meta_charset(cp, cl as u64)
+					end
+				end
+				if new_enc == encdefs.ENC_UTF16LE or new_enc == encdefs.ENC_UTF16BE then
+					new_enc = encdefs.ENC_UTF8
+				end
+				if new_enc == encdefs.ENC_X_USER_DEFINED or new_enc == encdefs.ENC_REPLACEMENT then
+					new_enc = 0
+				end
+				if new_enc ~= 0 then
+					p.enc_tentative = false
+					if new_enc ~= (p.cur_enc as u32) then
+						p.detected_enc = (new_enc & 0xFF) as u8
+						p.enc_switch = true
+					end
+				end
+			end
 			return
 		end
 		if a == atoms.ATOM_TITLE then
@@ -2281,6 +2345,7 @@ end
 function _mode_in_head_noscript(p: *Parser)
 	local k = p.token.kind
 	if k == tk.TOK_DOCTYPE then
+		_tree_err(p, ERR_UNEXPECTED_DOCTYPE)
 		return
 	end
 	if k == tk.TOK_START_TAG then
@@ -2361,6 +2426,7 @@ function _mode_after_head(p: *Parser)
 		return
 	end
 	if k == tk.TOK_DOCTYPE then
+		_tree_err(p, ERR_UNEXPECTED_DOCTYPE)
 		return
 	end
 	if k == tk.TOK_START_TAG then
@@ -3016,6 +3082,7 @@ function _mode_in_table(p: *Parser)
 		return
 	end
 	if k == tk.TOK_DOCTYPE then
+		_tree_err(p, ERR_UNEXPECTED_DOCTYPE)
 		return
 	end
 	if k == tk.TOK_START_TAG then
@@ -3250,6 +3317,7 @@ function _mode_in_column_group(p: *Parser)
 		return
 	end
 	if k == tk.TOK_DOCTYPE then
+		_tree_err(p, ERR_UNEXPECTED_DOCTYPE)
 		return
 	end
 	if k == tk.TOK_START_TAG then
@@ -3618,6 +3686,7 @@ function _mode_after_body(p: *Parser)
 		return
 	end
 	if k == tk.TOK_DOCTYPE then
+		_tree_err(p, ERR_UNEXPECTED_DOCTYPE)
 		return
 	end
 	if k == tk.TOK_START_TAG then
@@ -3662,6 +3731,7 @@ function _mode_in_frameset(p: *Parser)
 		return
 	end
 	if k == tk.TOK_DOCTYPE then
+		_tree_err(p, ERR_UNEXPECTED_DOCTYPE)
 		return
 	end
 	if k == tk.TOK_START_TAG then
@@ -3721,6 +3791,7 @@ function _mode_after_frameset(p: *Parser)
 		return
 	end
 	if k == tk.TOK_DOCTYPE then
+		_tree_err(p, ERR_UNEXPECTED_DOCTYPE)
 		return
 	end
 	if k == tk.TOK_START_TAG then
@@ -3889,6 +3960,7 @@ function _mode_in_body(p: *Parser)
 		return
 	end
 	if k == tk.TOK_DOCTYPE then
+		_tree_err(p, ERR_UNEXPECTED_DOCTYPE)
 		return
 	end
 	if k == tk.TOK_START_TAG then
@@ -3911,6 +3983,7 @@ function _mode_in_body(p: *Parser)
 			return
 		end
 		if a == atoms.ATOM_HTML then
+			_tree_err(p, ERR_UNEXPECTED_START_TAG)
 			if _has_template_on_stack(p) then
 				return
 			end
@@ -3928,6 +4001,7 @@ function _mode_in_body(p: *Parser)
 			return
 		end
 		if a == atoms.ATOM_BODY then
+			_tree_err(p, ERR_UNEXPECTED_START_TAG)
 			if p.oe_len == 1 then
 				return
 			end
@@ -4246,6 +4320,7 @@ function _mode_in_body(p: *Parser)
 		   a == atoms.ATOM_FRAME or a == atoms.ATOM_HEAD or a == atoms.ATOM_TBODY or
 		   a == atoms.ATOM_TD or a == atoms.ATOM_TFOOT or a == atoms.ATOM_TH or
 		   a == atoms.ATOM_THEAD or a == atoms.ATOM_TR then
+			_tree_err(p, ERR_UNEXPECTED_START_TAG)
 			return
 		end
 		// formatting start tags
@@ -4306,6 +4381,7 @@ function _mode_in_body(p: *Parser)
 		end
 		if (af & atoms.AF_BODY_BLOCK) ~= 0 and a ~= atoms.ATOM_P then
 			if not _in_scope(p, a, atoms.NS_HTML, SCOPE_DEFAULT) then
+				_tree_err(p, ERR_UNEXPECTED_END_TAG)
 				return
 			end
 			_gen_implied_end_tags(p, 0)
@@ -4318,6 +4394,7 @@ function _mode_in_body(p: *Parser)
 		end
 		if a == atoms.ATOM_BODY then
 			if not _in_scope(p, atoms.ATOM_BODY, atoms.NS_HTML, SCOPE_DEFAULT) then
+				_tree_err(p, ERR_UNEXPECTED_END_TAG)
 				return
 			end
 			p.mode = MODE_AFTER_BODY
@@ -4325,6 +4402,7 @@ function _mode_in_body(p: *Parser)
 		end
 		if a == atoms.ATOM_HTML then
 			if not _in_scope(p, atoms.ATOM_BODY, atoms.NS_HTML, SCOPE_DEFAULT) then
+				_tree_err(p, ERR_UNEXPECTED_END_TAG)
 				return
 			end
 			p.mode = MODE_AFTER_BODY
@@ -4342,6 +4420,7 @@ function _mode_in_body(p: *Parser)
 		   a == atoms.ATOM_SECTION or a == atoms.ATOM_SELECT or a == atoms.ATOM_SUMMARY or
 		   a == atoms.ATOM_UL then
 			if not _in_scope(p, a, atoms.NS_HTML, SCOPE_DEFAULT) then
+				_tree_err(p, ERR_UNEXPECTED_END_TAG)
 				return
 			end
 			_gen_implied_end_tags(p, 0)
@@ -4353,9 +4432,11 @@ function _mode_in_body(p: *Parser)
 				local node = p.form_el
 				p.form_el = 0
 				if node == 0 then
+					_tree_err(p, ERR_UNEXPECTED_END_TAG)
 					return
 				end
 				if not _in_scope_node(p, node, SCOPE_DEFAULT) then
+					_tree_err(p, ERR_UNEXPECTED_END_TAG)
 					return
 				end
 				_gen_implied_end_tags(p, 0)
@@ -4363,6 +4444,7 @@ function _mode_in_body(p: *Parser)
 				return
 			end
 			if not _in_scope(p, atoms.ATOM_FORM, atoms.NS_HTML, SCOPE_DEFAULT) then
+				_tree_err(p, ERR_UNEXPECTED_END_TAG)
 				return
 			end
 			_gen_implied_end_tags(p, 0)
@@ -4378,6 +4460,7 @@ function _mode_in_body(p: *Parser)
 		end
 		if a == atoms.ATOM_LI then
 			if not _in_scope(p, atoms.ATOM_LI, atoms.NS_HTML, SCOPE_LIST_ITEM) then
+				_tree_err(p, ERR_UNEXPECTED_END_TAG)
 				return
 			end
 			_gen_implied_end_tags(p, atoms.ATOM_LI)
@@ -4386,6 +4469,7 @@ function _mode_in_body(p: *Parser)
 		end
 		if a == atoms.ATOM_DD or a == atoms.ATOM_DT then
 			if not _in_scope(p, a, atoms.NS_HTML, SCOPE_DEFAULT) then
+				_tree_err(p, ERR_UNEXPECTED_END_TAG)
 				return
 			end
 			_gen_implied_end_tags(p, a)
@@ -4394,6 +4478,7 @@ function _mode_in_body(p: *Parser)
 		end
 		if _is_heading_atom(a) then
 			if not _in_scope_heading(p) then
+				_tree_err(p, ERR_UNEXPECTED_END_TAG)
 				return
 			end
 			_gen_implied_end_tags(p, 0)
@@ -4417,6 +4502,7 @@ function _mode_in_body(p: *Parser)
 		end
 		if a == atoms.ATOM_APPLET or a == atoms.ATOM_MARQUEE or a == atoms.ATOM_OBJECT then
 			if not _in_scope(p, a, atoms.NS_HTML, SCOPE_DEFAULT) then
+				_tree_err(p, ERR_UNEXPECTED_END_TAG)
 				return
 			end
 			_gen_implied_end_tags(p, 0)
@@ -4515,6 +4601,7 @@ function _process_foreign(p: *Parser)
 		return
 	end
 	if k == tk.TOK_DOCTYPE then
+		_tree_err(p, ERR_UNEXPECTED_DOCTYPE)
 		return
 	end
 	if k == tk.TOK_START_TAG then
@@ -4845,6 +4932,21 @@ export function parser_root_element(p: *const Parser): u32
 	return p.root_el
 end
 
+export function parser_set_error_cb(p: *Parser, fn_ptr: u64, ctx: u64)
+	tk.tok_set_error_cb(&p.tok, fn_ptr, ctx)
+end
+
+export function parser_set_encoding(p: *Parser, enc_id: u32, tentative: u32)
+	p.cur_enc = (enc_id & 0xFF) as u8
+	p.enc_tentative = tentative ~= 0
+	p.detected_enc = 0
+	p.enc_switch = false
+end
+
+export function parser_detected_encoding(p: *const Parser): u32
+	return p.detected_enc as u32
+end
+
 function _has_no_nul(src: *const u8, len: u64): bool
 	local i: u64 = 0
 	while (i + 8) <= len do
@@ -4877,6 +4979,7 @@ end
 
 export function parser_run(p: *Parser): u32
 	p.script_node = 0
+	p.enc_switch = false
 	while true do
 		if p.oom then
 			return PARSE_STATUS_OOM
@@ -4987,6 +5090,9 @@ export function parser_run(p: *Parser): u32
 					if p.script_node ~= 0 then
 						return PARSE_STATUS_SCRIPT
 					end
+					if p.enc_switch then
+						return PARSE_STATUS_ENCODING_SWITCH
+					end
 					if not p.reprocess then
 						chunk_done = true
 					end
@@ -5011,6 +5117,9 @@ export function parser_run(p: *Parser): u32
 			end
 			if p.script_node ~= 0 then
 				return PARSE_STATUS_SCRIPT
+			end
+			if p.enc_switch then
+				return PARSE_STATUS_ENCODING_SWITCH
 			end
 			if not p.reprocess then
 				tok_done = true

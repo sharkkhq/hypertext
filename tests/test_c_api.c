@@ -88,13 +88,70 @@ static void test_mut_cb(void *ctx, uint32_t event_kind, uint32_t node_id) {
     else if (event_kind == HT_MUT_TEXT) m->texts++;
 }
 
+typedef struct {
+    uint32_t codes[128];
+    uint64_t offsets[128];
+    uint32_t count;
+} err_log_t;
+
+static void test_err_cb(void *ctx, uint32_t err_code, uint64_t byte_offset) {
+    err_log_t *e = (err_log_t *)ctx;
+    if (e->count < 128) {
+        e->codes[e->count] = err_code;
+        e->offsets[e->count] = byte_offset;
+    }
+    e->count++;
+}
+
+static int has_error(const err_log_t *e, uint32_t code, uint64_t *offset_out) {
+    uint32_t i;
+    for (i = 0; i < e->count && i < 128; i++) {
+        if (e->codes[i] == code) {
+            if (offset_out) *offset_out = e->offsets[i];
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static void tok_scan_errors(ht_doc_t *doc, const char *src, err_log_t *log) {
+    ht_tok_t tok;
+    ht_token_t token;
+    memset(log, 0, sizeof *log);
+    memset(&tok, 0, sizeof tok);
+    if (ht_tok_init(&tok, doc) != 0) return;
+    ht_tok_set_error_cb(&tok, test_err_cb, log);
+    (void)ht_tok_feed(&tok, (const uint8_t *)src, strlen(src));
+    ht_tok_end(&tok);
+    while (ht_tok_next(&tok, &token) == HT_TOK_STATUS_TOKEN) {}
+    ht_tok_destroy(&tok);
+}
+
+static uint32_t tree_scan(ht_doc_t *doc, const char *src, err_log_t *log,
+                          int set_enc, uint32_t enc, uint32_t tentative,
+                          uint32_t *detected_out) {
+    ht_parser_t parser;
+    uint32_t st;
+    memset(log, 0, sizeof *log);
+    memset(&parser, 0, sizeof parser);
+    if (ht_tree_init(&parser, doc, 1) != 0) return 99u;
+    ht_tree_set_error_cb(&parser, test_err_cb, log);
+    if (set_enc) ht_tree_set_encoding(&parser, enc, tentative);
+    (void)ht_tree_feed(&parser, (const uint8_t *)src, strlen(src));
+    ht_tree_end(&parser);
+    do { st = ht_tree_run(&parser); } while (st == HT_PARSE_STATUS_NEED_MORE);
+    if (detected_out) *detected_out = ht_tree_detected_encoding(&parser);
+    ht_tree_destroy(&parser);
+    return st;
+}
+
 int main(void) {
     CHECK(sizeof(ht_node_t) == 32, "sizeof ht_node_t");
     CHECK(sizeof(ht_attr_t) == 16, "sizeof ht_attr_t");
     CHECK(sizeof(ht_token_t) == 88, "sizeof ht_token_t");
     CHECK(sizeof(ht_doc_t) == 168, "sizeof ht_doc_t");
-    CHECK(sizeof(ht_tok_t) == 464, "sizeof ht_tok_t");
-    CHECK(sizeof(ht_parser_t) == 704, "sizeof ht_parser_t");
+    CHECK(sizeof(ht_tok_t) == 488, "sizeof ht_tok_t");
+    CHECK(sizeof(ht_parser_t) == 736, "sizeof ht_parser_t");
 
     ht_doc_t doc;
     memset(&doc, 0, sizeof doc);
@@ -1527,6 +1584,188 @@ int main(void) {
               "m15 scripting=2 does not leak shadow flag");
         ht_dom_destroy(&doc);
         CHECK(stats.live == 0, "m15 reg zero leaks");
+    }
+
+    /* M16: Tokenizer/tree-builder parse errors + live <meta charset> late-switch */
+    {
+        err_log_t elog;
+        uint64_t off = 0;
+        uint32_t st = 0, det = 0;
+
+        CHECK(ht_dom_init(&doc, test_alloc, test_free, &stats) == 0, "m16 init");
+
+        /* 1. Tokenizer parse errors */
+        tok_scan_errors(&doc, "<div a=1 a=2>", &elog);
+        CHECK(has_error(&elog, HT_ERR_DUPLICATE_ATTRIBUTE, &off) && off > 0,
+              "m16 tokenizer duplicate attribute");
+
+        tok_scan_errors(&doc, "<!-->", &elog);
+        CHECK(has_error(&elog, HT_ERR_ABRUPT_CLOSING_OF_EMPTY_COMMENT, &off) && off > 0,
+              "m16 tokenizer abrupt empty comment");
+
+        tok_scan_errors(&doc, "<div a=\"1\"b=\"2\">", &elog);
+        CHECK(has_error(&elog, HT_ERR_MISSING_WHITESPACE_BETWEEN_ATTRIBUTES, &off) && off > 0,
+              "m16 tokenizer missing whitespace between attributes");
+
+        tok_scan_errors(&doc, "<div a\"b=1>", &elog);
+        CHECK(has_error(&elog, HT_ERR_UNEXPECTED_CHARACTER_IN_ATTRIBUTE_NAME, &off) && off > 0,
+              "m16 tokenizer unexpected char in attribute name");
+
+        tok_scan_errors(&doc, "<p>&#0;</p>", &elog);
+        CHECK(has_error(&elog, HT_ERR_NULL_CHARACTER_REFERENCE, &off) && off > 0,
+              "m16 tokenizer null character reference");
+
+        tok_scan_errors(&doc, "<p>&#xD800;</p>", &elog);
+        CHECK(has_error(&elog, HT_ERR_SURROGATE_CHARACTER_REFERENCE, &off) && off > 0,
+              "m16 tokenizer surrogate character reference");
+
+        tok_scan_errors(&doc, "<p>&#x110000;</p>", &elog);
+        CHECK(has_error(&elog, HT_ERR_CHARACTER_REFERENCE_OUTSIDE_UNICODE_RANGE, &off) && off > 0,
+              "m16 tokenizer character reference outside unicode range");
+
+        tok_scan_errors(&doc, "<p>&copy</p>", &elog);
+        CHECK(has_error(&elog, HT_ERR_MISSING_SEMICOLON_AFTER_CHARACTER_REFERENCE, &off) && off > 0,
+              "m16 tokenizer missing semicolon after named charref");
+
+        tok_scan_errors(&doc, "<p>&bogus;</p>", &elog);
+        CHECK(has_error(&elog, HT_ERR_UNKNOWN_NAMED_CHARACTER_REFERENCE, &off) && off > 0,
+              "m16 tokenizer unknown named character reference");
+
+        tok_scan_errors(&doc, "</p a=1/>", &elog);
+        CHECK(has_error(&elog, HT_ERR_END_TAG_WITH_ATTRIBUTES, &off) && off > 0,
+              "m16 tokenizer end tag with attributes");
+        tok_scan_errors(&doc, "</p a=1 />", &elog);
+        CHECK(has_error(&elog, HT_ERR_END_TAG_WITH_TRAILING_SOLIDUS, &off) && off > 0,
+              "m16 tokenizer end tag with trailing solidus");
+
+        tok_scan_errors(&doc, "<div", &elog);
+        CHECK(has_error(&elog, HT_ERR_EOF_IN_TAG, &off) && off > 0,
+              "m16 tokenizer EOF in tag");
+
+        tok_scan_errors(&doc, "<div a=x\"y>", &elog);
+        CHECK(has_error(&elog, HT_ERR_UNEXPECTED_CHARACTER_IN_UNQUOTED_ATTRIBUTE_VALUE, &off) && off > 0,
+              "m16 tokenizer unexpected char in unquoted attr value");
+
+        ht_dom_destroy(&doc);
+        CHECK(stats.live == 0, "m16 tokenizer zero leaks");
+
+        /* 2. Tree-builder parse errors */
+        CHECK(ht_dom_init(&doc, test_alloc, test_free, &stats) == 0, "m16 tree init");
+        st = tree_scan(&doc, "<p>x</p>", &elog, 0, 0, 0, NULL);
+        CHECK(st == HT_PARSE_STATUS_DONE &&
+              has_error(&elog, HT_ERR_EXPECTED_DOCTYPE_BUT_GOT_OTHER, &off),
+              "m16 missing DOCTYPE error");
+        ht_dom_destroy(&doc); CHECK(stats.live == 0, "m16 missing doctype zero leaks");
+
+        CHECK(ht_dom_init(&doc, test_alloc, test_free, &stats) == 0, "m16 tree init 2");
+        st = tree_scan(&doc, "<!doctype html><div/>", &elog, 0, 0, 0, NULL);
+        CHECK(st == HT_PARSE_STATUS_DONE &&
+              has_error(&elog, HT_ERR_NON_VOID_HTML_ELEMENT_START_TAG_WITH_TRAILING_SOLIDUS, &off),
+              "m16 non-void self-closing start tag error");
+        ht_dom_destroy(&doc); CHECK(stats.live == 0, "m16 selfclosing zero leaks");
+
+        CHECK(ht_dom_init(&doc, test_alloc, test_free, &stats) == 0, "m16 tree init 3");
+        st = tree_scan(&doc, "<!doctype html><b><i>1</b>2</i>", &elog, 0, 0, 0, NULL);
+        CHECK(st == HT_PARSE_STATUS_DONE &&
+              has_error(&elog, HT_ERR_MISNESTED_FORMATTING_ELEMENTS, &off),
+              "m16 misnested formatting elements error");
+        ht_dom_destroy(&doc); CHECK(stats.live == 0, "m16 misnested zero leaks");
+
+        CHECK(ht_dom_init(&doc, test_alloc, test_free, &stats) == 0, "m16 tree init 4");
+        st = tree_scan(&doc, "<!doctype html><table>x</table>", &elog, 0, 0, 0, NULL);
+        CHECK(st == HT_PARSE_STATUS_DONE &&
+              has_error(&elog, HT_ERR_FOSTER_PARENTING, &off),
+              "m16 foster parenting error");
+        ht_dom_destroy(&doc); CHECK(stats.live == 0, "m16 foster zero leaks");
+
+        CHECK(ht_dom_init(&doc, test_alloc, test_free, &stats) == 0, "m16 tree init 5");
+        st = tree_scan(&doc, "<!doctype html><!doctype html>", &elog, 0, 0, 0, NULL);
+        CHECK(st == HT_PARSE_STATUS_DONE &&
+              has_error(&elog, HT_ERR_UNEXPECTED_DOCTYPE, &off),
+              "m16 unexpected DOCTYPE error");
+        ht_dom_destroy(&doc); CHECK(stats.live == 0, "m16 doctype zero leaks");
+
+        CHECK(ht_dom_init(&doc, test_alloc, test_free, &stats) == 0, "m16 tree init 6");
+        st = tree_scan(&doc, "<!doctype html><div></span>", &elog, 0, 0, 0, NULL);
+        CHECK(st == HT_PARSE_STATUS_DONE &&
+              has_error(&elog, HT_ERR_UNEXPECTED_END_TAG, &off),
+              "m16 unexpected end tag error");
+        st = tree_scan(&doc, "<!doctype html><body><caption>", &elog, 0, 0, 0, NULL);
+        CHECK(st == HT_PARSE_STATUS_DONE &&
+              has_error(&elog, HT_ERR_UNEXPECTED_START_TAG, &off),
+              "m16 unexpected start tag error");
+        st = tree_scan(&doc, "<!doctype html><body><body>", &elog, 0, 0, 0, NULL);
+        CHECK(st == HT_PARSE_STATUS_DONE &&
+              has_error(&elog, HT_ERR_UNEXPECTED_START_TAG, &off),
+              "m16 duplicate body unexpected start tag error");
+        ht_dom_destroy(&doc); CHECK(stats.live == 0, "m16 unexpected zero leaks");
+
+        /* 3. Live <meta charset> late-switch */
+        /* 3.1 tentative windows-1252 + <meta charset=utf-8> -> switch to UTF-8 */
+        CHECK(ht_dom_init(&doc, test_alloc, test_free, &stats) == 0, "m16 meta init 1");
+        st = tree_scan(&doc, "<!doctype html><meta charset=utf-8>", &elog,
+                       1, HT_ENC_WINDOWS_1252, 1, &det);
+        CHECK(st == HT_PARSE_STATUS_ENCODING_SWITCH, "m16 meta utf8 switch status");
+        CHECK(det == HT_ENC_UTF8, "m16 meta utf8 detected encoding");
+        ht_dom_destroy(&doc); CHECK(stats.live == 0, "m16 meta utf8 zero leaks");
+
+        /* 3.2 tentative windows-1252 + http-equiv Content-Type shift_jis */
+        CHECK(ht_dom_init(&doc, test_alloc, test_free, &stats) == 0, "m16 meta init 2");
+        st = tree_scan(&doc,
+                       "<!doctype html><meta http-equiv=\"Content-Type\" "
+                       "content=\"text/html; charset=shift_jis\">",
+                       &elog, 1, HT_ENC_WINDOWS_1252, 1, &det);
+        CHECK(st == HT_PARSE_STATUS_ENCODING_SWITCH, "m16 meta http-equiv switch status");
+        CHECK(det == HT_ENC_SHIFT_JIS, "m16 meta http-equiv detected encoding");
+        ht_dom_destroy(&doc); CHECK(stats.live == 0, "m16 meta http-equiv zero leaks");
+
+        /* 3.3 utf-16le meta label maps to UTF-8 per WHATWG §13.2.6.4.4 */
+        CHECK(ht_dom_init(&doc, test_alloc, test_free, &stats) == 0, "m16 meta init 3");
+        st = tree_scan(&doc, "<!doctype html><meta charset=utf-16le>", &elog,
+                       1, HT_ENC_WINDOWS_1252, 1, &det);
+        CHECK(st == HT_PARSE_STATUS_ENCODING_SWITCH, "m16 meta utf16le switch status");
+        CHECK(det == HT_ENC_UTF8, "m16 meta utf16le maps to UTF-8");
+        ht_dom_destroy(&doc); CHECK(stats.live == 0, "m16 meta utf16le zero leaks");
+
+        /* 3.4 tentative UTF-8 + <meta charset=utf-8> upgrades to certain without switch */
+        CHECK(ht_dom_init(&doc, test_alloc, test_free, &stats) == 0, "m16 meta init 4");
+        st = tree_scan(&doc,
+                       "<!doctype html><meta charset=utf-8><meta charset=iso-8859-2>",
+                       &elog, 1, HT_ENC_UTF8, 1, &det);
+        CHECK(st == HT_PARSE_STATUS_DONE, "m16 meta same encoding completes");
+        CHECK(det == 0, "m16 meta same encoding no late switch");
+        ht_dom_destroy(&doc); CHECK(stats.live == 0, "m16 meta same zero leaks");
+
+        /* 3.5 certain (tentative=0) encoding ignores <meta charset> */
+        CHECK(ht_dom_init(&doc, test_alloc, test_free, &stats) == 0, "m16 meta init 5");
+        st = tree_scan(&doc, "<!doctype html><meta charset=utf-8>", &elog,
+                       1, HT_ENC_WINDOWS_1252, 0, &det);
+        CHECK(st == HT_PARSE_STATUS_DONE, "m16 meta certain encoding completes");
+        CHECK(det == 0, "m16 meta certain encoding ignored");
+        ht_dom_destroy(&doc); CHECK(stats.live == 0, "m16 meta certain zero leaks");
+
+        /* 3.6 M16 review regressions: &#; / &#x; absence-of-digits, </p a=1 b=2> once,
+         * </1> invalid first char, and bogus charset= falling back to http-equiv */
+        CHECK(ht_dom_init(&doc, test_alloc, test_free, &stats) == 0, "m16 reg init");
+        tok_scan_errors(&doc, "&#;&#x;</p a=1 b=2></1>", &elog);
+        CHECK(has_error(&elog, HT_ERR_ABSENCE_OF_DIGITS_IN_NUMERIC_CHARACTER_REFERENCE, &off),
+              "m16 absence of digits numeric charref");
+        CHECK(has_error(&elog, HT_ERR_INVALID_FIRST_CHARACTER_OF_TAG_NAME, &off) && off > 0,
+              "m16 </1> invalid first char of tag name");
+        size_t end_attr_cnt = 0;
+        for (size_t i = 0; i < elog.count; i++) {
+            if (elog.codes[i] == HT_ERR_END_TAG_WITH_ATTRIBUTES) end_attr_cnt++;
+        }
+        CHECK(end_attr_cnt == 1, "m16 </p a=1 b=2> reports END_TAG_WITH_ATTRIBUTES once");
+        ht_dom_destroy(&doc); CHECK(stats.live == 0, "m16 reg1 zero leaks");
+
+        CHECK(ht_dom_init(&doc, test_alloc, test_free, &stats) == 0, "m16 reg2 init");
+        st = tree_scan(&doc,
+                       "<!doctype html><meta charset=\"bogus\" http-equiv=\"content-type\" content=\"text/html; charset=utf-8\">",
+                       &elog, 1, HT_ENC_WINDOWS_1252, 1, &det);
+        CHECK(st == HT_PARSE_STATUS_ENCODING_SWITCH && det == HT_ENC_UTF8,
+              "m16 bogus charset falls back to http-equiv content-type");
+        ht_dom_destroy(&doc); CHECK(stats.live == 0, "m16 reg2 zero leaks");
     }
 
     printf("test_c_api: PASS\n");

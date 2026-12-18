@@ -70,19 +70,19 @@ end
 contract _out_write
 	inputs    abi.arg0, abi.arg1, abi.arg2
 	outputs   none
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _out_byte
 	inputs    abi.arg0, abi.arg1
 	outputs   none
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _out_spaces
 	inputs    abi.arg0, abi.arg1
 	outputs   none
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _out_escaped
@@ -100,13 +100,13 @@ end
 contract _is_raw_parent
 	inputs    abi.arg0, abi.arg1, abi.arg2
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _emit_attr_name
 	inputs    abi.arg0, abi.arg1, abi.arg2
 	outputs   none
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _emit_start_tag_node
@@ -118,7 +118,7 @@ end
 contract _emit_end_tag_node
 	inputs    abi.arg0, abi.arg1, abi.arg2
 	outputs   none
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _emit_leaf_node
@@ -130,13 +130,13 @@ end
 contract _emit_shadow_open
 	inputs    abi.arg0, abi.arg1
 	outputs   none
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _ser_push_owner
 	inputs    abi.arg0, abi.arg1, abi.arg2
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _ser_children
@@ -213,38 +213,38 @@ end
 contract _dump_attr_less
 	inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _dump_line
 	inputs    abi.arg0, abi.arg1
 	outputs   none
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _dump_inner_line
 	inputs    abi.arg0, abi.arg1
 	outputs   none
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _dump_attrs
 	inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
 	outputs   none
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _dump_leaf
 	inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
 	outputs   none
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 // hydro: function dump_tree(doc: *dom.Doc, root_in: u32, out: *Out)
 contract dump_tree
 	inputs    abi.arg0, abi.arg1, abi.arg2
 	outputs   none
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 region text
@@ -545,7 +545,7 @@ _out_spaces:
 			end
 			// @loc serialize.hydro:126
 			a0 := r_s1
-			addr.near @t0, _hstr_401
+			addr @t0, _hstr_401
 			a1 := t0
 			a2 = 8
 			invoke _out_write
@@ -675,7 +675,7 @@ _out_escaped:
 				end
 				// @loc serialize.hydro:157
 				a0 := r_s1
-				addr.near @t0, _hstr_540
+				addr @t0, _hstr_540
 				a1 := t0
 				a2 = 6
 				invoke _out_write
@@ -705,7 +705,7 @@ _out_escaped:
 				if r_s4 == 38 then
 					// @loc serialize.hydro:168
 					a0 := r_s1
-					addr.near @t0, _hstr_586
+					addr @t0, _hstr_586
 					a1 := t0
 					a2 = 5
 					invoke _out_write
@@ -714,7 +714,7 @@ _out_escaped:
 					if r_s4 == 60 then
 						// @loc serialize.hydro:170
 						a0 := r_s1
-						addr.near @t0, _hstr_600
+						addr @t0, _hstr_600
 						a1 := t0
 						a2 = 4
 						invoke _out_write
@@ -723,14 +723,14 @@ _out_escaped:
 						if r_s4 == 62 then
 							// @loc serialize.hydro:172
 							a0 := r_s1
-							addr.near @t0, _hstr_614
+							addr @t0, _hstr_614
 							a1 := t0
 							a2 = 4
 							invoke _out_write
 						else
 							// @loc serialize.hydro:174
 							a0 := r_s1
-							addr.near @t0, _hstr_625
+							addr @t0, _hstr_625
 							a1 := t0
 							a2 = 6
 							invoke _out_write
@@ -989,7 +989,7 @@ _emit_attr_name:
 			if r_s2 == 4 then
 				// @loc serialize.hydro:230
 				a0 := r_s0
-				addr.near @t0, _hstr_873
+				addr @t0, _hstr_873
 				a1 := t0
 				a2 = 4
 				invoke _out_write
@@ -998,7 +998,7 @@ _emit_attr_name:
 				if r_s2 == 3 then
 					// @loc serialize.hydro:232
 					a0 := r_s0
-					addr.near @t0, _hstr_888
+					addr @t0, _hstr_888
 					a1 := t0
 					a2 = 6
 					invoke _out_write
@@ -1010,7 +1010,7 @@ _emit_attr_name:
 						if t0 == 397 then
 							// @loc serialize.hydro:235
 							a0 := r_s0
-							addr.near @t0, _hstr_911
+							addr @t0, _hstr_911
 							a1 := t0
 							a2 = 5
 							invoke _out_write
@@ -1019,7 +1019,7 @@ _emit_attr_name:
 						end
 						// @loc serialize.hydro:238
 						a0 := r_s0
-						addr.near @t0, _hstr_922
+						addr @t0, _hstr_922
 						a1 := t0
 						a2 = 6
 						invoke _out_write
@@ -1238,7 +1238,7 @@ _emit_start_tag_node:
 					else
 						// @loc serialize.hydro:276
 						a0 := r_s0
-						addr.near @t0, _hstr_1172
+						addr @t0, _hstr_1172
 						a1 := t0
 						a2 = 1
 						invoke _out_write
@@ -1249,7 +1249,7 @@ _emit_start_tag_node:
 						invoke _out_write
 						// @loc serialize.hydro:278
 						a0 := r_s0
-						addr.near @t0, _hstr_1187
+						addr @t0, _hstr_1187
 						a1 := t0
 						a2 = 2
 						invoke _out_write
@@ -1258,7 +1258,7 @@ _emit_start_tag_node:
 					.L30:
 					// @loc serialize.hydro:281
 					a0 := r_s0
-					addr.near @t0, _hstr_1198
+					addr @t0, _hstr_1198
 					a1 := t0
 					a2 = 1
 					invoke _out_write
@@ -1269,7 +1269,7 @@ _emit_start_tag_node:
 					invoke _emit_attr_name
 					// @loc serialize.hydro:283
 					a0 := r_s0
-					addr.near @t0, _hstr_1213
+					addr @t0, _hstr_1213
 					a1 := t0
 					a2 = 2
 					invoke _out_write
@@ -1320,7 +1320,7 @@ _emit_start_tag_node:
 					.L32:
 					// @loc serialize.hydro:293
 					a0 := r_s0
-					addr.near @t0, _hstr_1274
+					addr @t0, _hstr_1274
 					a1 := t0
 					a2 = 1
 					invoke _out_write
@@ -1361,7 +1361,7 @@ _emit_start_tag_node:
 				.L34:
 				// @loc serialize.hydro:302
 				a0 := r_s0
-				addr.near @t0, _hstr_1314
+				addr @t0, _hstr_1314
 				a1 := t0
 				a2 = 1
 				invoke _out_write
@@ -1372,7 +1372,7 @@ _emit_start_tag_node:
 			.L27:
 			// @loc serialize.hydro:307
 			a0 := r_s0
-			addr.near @t0, _hstr_1326
+			addr @t0, _hstr_1326
 			a1 := t0
 			a2 = 1
 			invoke _out_write
@@ -1401,7 +1401,7 @@ _emit_start_tag_node:
 			if t0 ~= 0 then
 				// @loc serialize.hydro:313
 				a0 := r_s0
-				addr.near @t0, _hstr_1361
+				addr @t0, _hstr_1361
 				a1 := t0
 				a2 = 1
 				invoke _out_write
@@ -1412,7 +1412,7 @@ _emit_start_tag_node:
 				invoke _emit_attr_name
 				// @loc serialize.hydro:315
 				a0 := r_s0
-				addr.near @t0, _hstr_1376
+				addr @t0, _hstr_1376
 				a1 := t0
 				a2 = 2
 				invoke _out_write
@@ -1436,7 +1436,7 @@ _emit_start_tag_node:
 				end
 				// @loc serialize.hydro:320
 				a0 := r_s0
-				addr.near @t0, _hstr_1411
+				addr @t0, _hstr_1411
 				a1 := t0
 				a2 = 1
 				invoke _out_write
@@ -1448,7 +1448,7 @@ _emit_start_tag_node:
 			.L37:
 			// @loc serialize.hydro:324
 			a0 := r_s0
-			addr.near @t0, _hstr_1425
+			addr @t0, _hstr_1425
 			a1 := t0
 			a2 = 1
 			invoke _out_write
@@ -1544,7 +1544,7 @@ _emit_end_tag_node:
 			.L39:
 			// @loc serialize.hydro:340
 			a0 := r_s0
-			addr.near @t0, _hstr_1536
+			addr @t0, _hstr_1536
 			a1 := t0
 			a2 = 2
 			invoke _out_write
@@ -1555,7 +1555,7 @@ _emit_end_tag_node:
 			invoke _out_write
 			// @loc serialize.hydro:342
 			a0 := r_s0
-			addr.near @t0, _hstr_1551
+			addr @t0, _hstr_1551
 			a1 := t0
 			a2 = 1
 			invoke _out_write
@@ -1661,7 +1661,7 @@ _emit_leaf_node:
 				if r_s3 == 4 then
 					// @loc serialize.hydro:357
 					a0 := r_s0
-					addr.near @t0, _hstr_1637
+					addr @t0, _hstr_1637
 					a1 := t0
 					a2 = 4
 					invoke _out_write
@@ -1711,7 +1711,7 @@ _emit_leaf_node:
 					end
 					// @loc serialize.hydro:362
 					a0 := r_s0
-					addr.near @t0, _hstr_1671
+					addr @t0, _hstr_1671
 					a1 := t0
 					a2 = 3
 					invoke _out_write
@@ -1720,7 +1720,7 @@ _emit_leaf_node:
 					if r_s3 == 7 then
 						// @loc serialize.hydro:364
 						a0 := r_s0
-						addr.near @t0, _hstr_1686
+						addr @t0, _hstr_1686
 						a1 := t0
 						a2 = 2
 						invoke _out_write
@@ -1738,7 +1738,7 @@ _emit_leaf_node:
 						invoke _out_write
 						// @loc serialize.hydro:367
 						a0 := r_s0
-						addr.near @t0, _hstr_1711
+						addr @t0, _hstr_1711
 						a1 := t0
 						a2 = 1
 						invoke _out_write
@@ -1788,7 +1788,7 @@ _emit_leaf_node:
 						end
 						// @loc serialize.hydro:372
 						a0 := r_s0
-						addr.near @t0, _hstr_1745
+						addr @t0, _hstr_1745
 						a1 := t0
 						a2 = 2
 						invoke _out_write
@@ -1797,7 +1797,7 @@ _emit_leaf_node:
 						if r_s3 == 5 then
 							// @loc serialize.hydro:374
 							a0 := r_s0
-							addr.near @t0, _hstr_1760
+							addr @t0, _hstr_1760
 							a1 := t0
 							a2 = 10
 							invoke _out_write
@@ -1815,7 +1815,7 @@ _emit_leaf_node:
 							invoke _out_write
 							// @loc serialize.hydro:377
 							a0 := r_s0
-							addr.near @t0, _hstr_1785
+							addr @t0, _hstr_1785
 							a1 := t0
 							a2 = 1
 							invoke _out_write
@@ -1844,7 +1844,7 @@ _emit_shadow_open:
 			r_s1:32 := r_s1:32
 			// @loc serialize.hydro:382
 			a0 := r_s0
-			addr.near @t0, _hstr_1802
+			addr @t0, _hstr_1802
 			a1 := t0
 			a2 = 26
 			invoke _out_write
@@ -1855,21 +1855,21 @@ _emit_shadow_open:
 			if t0 ~= 0 then
 				// @loc serialize.hydro:384
 				a0 := r_s0
-				addr.near @t0, _hstr_1818
+				addr @t0, _hstr_1818
 				a1 := t0
 				a2 = 4
 				invoke _out_write
 			else
 				// @loc serialize.hydro:386
 				a0 := r_s0
-				addr.near @t0, _hstr_1829
+				addr @t0, _hstr_1829
 				a1 := t0
 				a2 = 6
 				invoke _out_write
 			end
 			// @loc serialize.hydro:388
 			a0 := r_s0
-			addr.near @t0, _hstr_1838
+			addr @t0, _hstr_1838
 			a1 := t0
 			a2 = 1
 			invoke _out_write
@@ -1880,7 +1880,7 @@ _emit_shadow_open:
 			if t0 ~= 0 then
 				// @loc serialize.hydro:390
 				a0 := r_s0
-				addr.near @t0, _hstr_1854
+				addr @t0, _hstr_1854
 				a1 := t0
 				a2 = 28
 				invoke _out_write
@@ -1892,7 +1892,7 @@ _emit_shadow_open:
 			if t0 ~= 0 then
 				// @loc serialize.hydro:393
 				a0 := r_s0
-				addr.near @t0, _hstr_1871
+				addr @t0, _hstr_1871
 				a1 := t0
 				a2 = 26
 				invoke _out_write
@@ -1904,7 +1904,7 @@ _emit_shadow_open:
 			if t0 ~= 0 then
 				// @loc serialize.hydro:396
 				a0 := r_s0
-				addr.near @t0, _hstr_1888
+				addr @t0, _hstr_1888
 				a1 := t0
 				a2 = 34
 				invoke _out_write
@@ -1916,14 +1916,14 @@ _emit_shadow_open:
 			if t0 ~= 0 then
 				// @loc serialize.hydro:399
 				a0 := r_s0
-				addr.near @t0, _hstr_1905
+				addr @t0, _hstr_1905
 				a1 := t0
 				a2 = 22
 				invoke _out_write
 			end
 			// @loc serialize.hydro:401
 			a0 := r_s0
-			addr.near @t0, _hstr_1915
+			addr @t0, _hstr_1915
 			a1 := t0
 			a2 = 1
 			invoke _out_write
@@ -2281,7 +2281,7 @@ _ser_children:
 				.L62:
 				// @loc serialize.hydro:455
 				a0 := r_s2
-				addr.near @t0, _hstr_2203
+				addr @t0, _hstr_2203
 				a1 := t0
 				a2 = 11
 				invoke _out_write
@@ -2489,7 +2489,7 @@ _ser_children:
 						mem64[stack + frame.l21] = t0
 						// @loc serialize.hydro:512
 						a0 := r_s2
-						addr.near @t0, _hstr_2401
+						addr @t0, _hstr_2401
 						a1 := t0
 						a2 = 11
 						invoke _out_write
@@ -2722,7 +2722,7 @@ _ser_root_shadow:
 			invoke _ser_children
 			// @loc serialize.hydro:566
 			a0 := r_s0
-			addr.near @t0, _hstr_2596
+			addr @t0, _hstr_2596
 			a1 := t0
 			a2 = 11
 			invoke _out_write
@@ -3069,7 +3069,7 @@ _dump_ns_prefix:
 			// @loc serialize.hydro:633
 			if r_s5 == 1 then
 				// @loc serialize.hydro:634
-				addr.near @t0, _hstr_2868
+				addr @t0, _hstr_2868
 				mem64[stack + frame.e0] = t0
 				t0 = 4
 				r1 := t0
@@ -3079,7 +3079,7 @@ _dump_ns_prefix:
 				// @loc serialize.hydro:635
 				if r_s5 == 2 then
 					// @loc serialize.hydro:636
-					addr.near @t0, _hstr_2879
+					addr @t0, _hstr_2879
 					mem64[stack + frame.e0] = t0
 					t0 = 5
 					r1 := t0
@@ -3089,7 +3089,7 @@ _dump_ns_prefix:
 					// @loc serialize.hydro:637
 					if r_s5 == 3 then
 						// @loc serialize.hydro:638
-						addr.near @t0, _hstr_2890
+						addr @t0, _hstr_2890
 						mem64[stack + frame.e0] = t0
 						t0 = 6
 						r1 := t0
@@ -3099,7 +3099,7 @@ _dump_ns_prefix:
 						// @loc serialize.hydro:639
 						if r_s5 == 4 then
 							// @loc serialize.hydro:640
-							addr.near @t0, _hstr_2901
+							addr @t0, _hstr_2901
 							mem64[stack + frame.e0] = t0
 							t0 = 4
 							r1 := t0
@@ -3109,7 +3109,7 @@ _dump_ns_prefix:
 							// @loc serialize.hydro:641
 							if r_s5 == 5 then
 								// @loc serialize.hydro:642
-								addr.near @t0, _hstr_2912
+								addr @t0, _hstr_2912
 								mem64[stack + frame.e0] = t0
 								t0 = 6
 								r1 := t0
@@ -3796,7 +3796,7 @@ _dump_line:
 			r_s1:32 := r_s1:32
 			// @loc serialize.hydro:731
 			a0 := r_s0
-			addr.near @t0, _hstr_3396
+			addr @t0, _hstr_3396
 			a1 := t0
 			a2 = 1
 			invoke _out_write
@@ -3837,7 +3837,7 @@ _dump_inner_line:
 			r_s1:32 := r_s1:32
 			// @loc serialize.hydro:740
 			a0 := r_s0
-			addr.near @t0, _hstr_3432
+			addr @t0, _hstr_3432
 			a1 := t0
 			a2 = 1
 			invoke _out_write
@@ -4051,7 +4051,7 @@ _dump_attrs:
 				invoke _out_write
 				// @loc serialize.hydro:780
 				a0 := r_s4
-				addr.near @t0, _hstr_3626
+				addr @t0, _hstr_3626
 				a1 := t0
 				a2 = 2
 				invoke _out_write
@@ -4074,7 +4074,7 @@ _dump_attrs:
 				end
 				// @loc serialize.hydro:785
 				a0 := r_s4
-				addr.near @t0, _hstr_3660
+				addr @t0, _hstr_3660
 				a1 := t0
 				a2 = 2
 				invoke _out_write
@@ -4167,7 +4167,7 @@ _dump_leaf:
 				invoke _dump_line
 				// @loc serialize.hydro:797
 				a0 := r_s0
-				addr.near @t0, _hstr_3719
+				addr @t0, _hstr_3719
 				a1 := t0
 				a2 = 1
 				invoke _out_write
@@ -4190,7 +4190,7 @@ _dump_leaf:
 				end
 				// @loc serialize.hydro:802
 				a0 := r_s0
-				addr.near @t0, _hstr_3753
+				addr @t0, _hstr_3753
 				a1 := t0
 				a2 = 2
 				invoke _out_write
@@ -4203,7 +4203,7 @@ _dump_leaf:
 					invoke _dump_line
 					// @loc serialize.hydro:805
 					a0 := r_s0
-					addr.near @t0, _hstr_3773
+					addr @t0, _hstr_3773
 					a1 := t0
 					a2 = 5
 					invoke _out_write
@@ -4226,7 +4226,7 @@ _dump_leaf:
 					end
 					// @loc serialize.hydro:810
 					a0 := r_s0
-					addr.near @t0, _hstr_3807
+					addr @t0, _hstr_3807
 					a1 := t0
 					a2 = 5
 					invoke _out_write
@@ -4239,7 +4239,7 @@ _dump_leaf:
 						invoke _dump_line
 						// @loc serialize.hydro:813
 						a0 := r_s0
-						addr.near @t0, _hstr_3827
+						addr @t0, _hstr_3827
 						a1 := t0
 						a2 = 2
 						invoke _out_write
@@ -4259,7 +4259,7 @@ _dump_leaf:
 						invoke _out_write
 						// @loc serialize.hydro:816
 						a0 := r_s0
-						addr.near @t0, _hstr_3852
+						addr @t0, _hstr_3852
 						a1 := t0
 						a2 = 1
 						invoke _out_write
@@ -4282,7 +4282,7 @@ _dump_leaf:
 						end
 						// @loc serialize.hydro:821
 						a0 := r_s0
-						addr.near @t0, _hstr_3886
+						addr @t0, _hstr_3886
 						a1 := t0
 						a2 = 3
 						invoke _out_write
@@ -4304,7 +4304,7 @@ _dump_leaf:
 							r_s1 := r1
 							// @loc serialize.hydro:825
 							a0 := r_s0
-							addr.near @t0, _hstr_3916
+							addr @t0, _hstr_3916
 							a1 := t0
 							a2 = 10
 							invoke _out_write
@@ -4358,7 +4358,7 @@ _dump_leaf:
 							.L148:
 							// @loc serialize.hydro:841
 							a0 := r_s0
-							addr.near @t0, _hstr_3989
+							addr @t0, _hstr_3989
 							a1 := t0
 							a2 = 2
 							invoke _out_write
@@ -4379,7 +4379,7 @@ _dump_leaf:
 							end
 							// @loc serialize.hydro:846
 							a0 := r_s0
-							addr.near @t0, _hstr_4020
+							addr @t0, _hstr_4020
 							a1 := t0
 							a2 = 3
 							invoke _out_write
@@ -4400,14 +4400,14 @@ _dump_leaf:
 							end
 							// @loc serialize.hydro:851
 							a0 := r_s0
-							addr.near @t0, _hstr_4051
+							addr @t0, _hstr_4051
 							a1 := t0
 							a2 = 1
 							invoke _out_write
 							.L147:
 							// @loc serialize.hydro:853
 							a0 := r_s0
-							addr.near @t0, _hstr_4061
+							addr @t0, _hstr_4061
 							a1 := t0
 							a2 = 2
 							invoke _out_write
@@ -4472,7 +4472,7 @@ dump_tree:
 			end
 			// @loc serialize.hydro:863
 			a0 = mem64[stack + frame.l2]
-			addr.near @t0, _hstr_4093
+			addr @t0, _hstr_4093
 			a1 := t0
 			a2 = 10
 			invoke _out_write
@@ -4554,7 +4554,7 @@ dump_tree:
 				invoke _dump_line
 				// @loc serialize.hydro:880
 				a0 = mem64[stack + frame.l2]
-				addr.near @t0, _hstr_4168
+				addr @t0, _hstr_4168
 				a1 := t0
 				a2 = 1
 				invoke _out_write
@@ -4588,7 +4588,7 @@ dump_tree:
 				invoke _out_write
 				// @loc serialize.hydro:885
 				a0 = mem64[stack + frame.l2]
-				addr.near @t0, _hstr_4207
+				addr @t0, _hstr_4207
 				a1 := t0
 				a2 = 2
 				invoke _out_write
@@ -4615,7 +4615,7 @@ dump_tree:
 				invoke _dump_inner_line
 				// @loc serialize.hydro:889
 				a0 = mem64[stack + frame.l2]
-				addr.near @t0, _hstr_4238
+				addr @t0, _hstr_4238
 				a1 := t0
 				a2 = 8
 				invoke _out_write
@@ -5046,7 +5046,7 @@ end
 // @hydro-tool ver=0.1.0 commit=dev blake3=5abb370a78a4aa33746612c852d2134ac341ed4f0044608e4f542262660ee4b0 target=portable
 // @hydro-input kind=hydro path=atoms_defs.hydro ver=1.0.0 blake3=60660a961440ee7c4747539d9e807f359ea2be2d1585e709076ac8c7b78d3656
 // @hydro-input kind=hydro path=dom.hydro ver=1.0.0 blake3=b4eeac04e47ad57a3aa77dd968d5a7448147f21e368b2edd31733fde11003753
-// @hydro-input kind=asm path=hypertext/rt.asm ver=1.0.0 blake3=ac52fce7aaadd8d91379d064fe37b4bf3b795d28e2b69e98c8184f4ce99ca6d5
+// @hydro-input kind=asm path=hypertext/rt.asm ver=1.0.0 blake3=331b539b06a6b2b88ceaed18727290eb290416a0e186ffade065076f2012cea7
 // @hydro-input kind=asm path=hypertext/scan.asm ver=1.0.0 blake3=f82b3a69b23ebbb1afd5bd4365cf6b7e1246e6e343c6f6674de20e102a8c5e43
 // @hydro-input kind=asm path=hypertext/tables.asm ver=1.0.0 blake3=3d3c1c5c2aae3516f6510c5225637f6980a93319ac4d22f17daa77113cf71c54
 // @hydro-input kind=hydro path=serialize.hydro ver=1.0.0 blake3=f1e81257e9dae18b3ad417e04eac552f6dfecb90131c905057f46b532473d618

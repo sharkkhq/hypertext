@@ -15,6 +15,7 @@ import "dom.hydro" as dom
 import "atoms_defs.hydro" as atoms
 import "hypertext/tables.asm" as tables
 import "hypertext/scan.asm" as scan
+import "hypertext/rt.asm" as rt
 import "encoding.hydro" as enc
 import "std/mem.asm" as mem
 
@@ -22,6 +23,27 @@ import "std/mem.asm" as mem
 export const TOK_STATUS_NEED_MORE: u32 = 0
 export const TOK_STATUS_TOKEN: u32 = 1
 export const TOK_STATUS_OOM: u32 = 2
+
+// WHATWG §13.2.2 parse error codes
+export const ERR_DUPLICATE_ATTRIBUTE: u32 = 1
+export const ERR_UNEXPECTED_NULL_CHARACTER: u32 = 2
+export const ERR_EOF_IN_TAG: u32 = 3
+export const ERR_EOF_IN_COMMENT: u32 = 4
+export const ERR_EOF_IN_DOCTYPE: u32 = 5
+export const ERR_ABRUPT_CLOSING_OF_EMPTY_COMMENT: u32 = 6
+export const ERR_MISSING_WHITESPACE_BETWEEN_ATTRIBUTES: u32 = 7
+export const ERR_UNEXPECTED_SOLIDUS_IN_TAG: u32 = 8
+export const ERR_INVALID_FIRST_CHARACTER_OF_TAG_NAME: u32 = 9
+export const ERR_END_TAG_WITH_ATTRIBUTES: u32 = 10
+export const ERR_END_TAG_WITH_TRAILING_SOLIDUS: u32 = 11
+export const ERR_MISSING_SEMICOLON_AFTER_CHARACTER_REFERENCE: u32 = 12
+export const ERR_UNKNOWN_NAMED_CHARACTER_REFERENCE: u32 = 13
+export const ERR_NULL_CHARACTER_REFERENCE: u32 = 14
+export const ERR_SURROGATE_CHARACTER_REFERENCE: u32 = 15
+export const ERR_CHARACTER_REFERENCE_OUTSIDE_UNICODE_RANGE: u32 = 16
+export const ERR_UNEXPECTED_CHARACTER_IN_UNQUOTED_ATTRIBUTE_VALUE: u32 = 17
+export const ERR_UNEXPECTED_CHARACTER_IN_ATTRIBUTE_NAME: u32 = 18
+export const ERR_ABSENCE_OF_DIGITS_IN_NUMERIC_CHARACTER_REFERENCE: u32 = 26
 
 // Token kinds
 export const TOK_EOF: u32 = 0
@@ -176,20 +198,24 @@ export struct Tok
 	attrs: *dom.Attr
 	attrs_count: u32
 	attrs_cap: u32
-	// DOCTYPE flags & pending token stash (layout-preserving: sizeof(Tok) == 464)
+	// DOCTYPE flags & pending token stash (layout-preserving: sizeof(Tok) == 488)
 	dt_has_name: u8
 	dt_has_pub: u8
 	dt_has_sys: u8
 	dt_force_quirks: u8
 	has_pending: bool
 	char_buf_borrowed: bool
+	tag_has_attrs: bool
 	insert_end: u64
 	attr_bloom: u64
+	err_fn: u64
+	err_ctx: u64
+	bytes_discarded: u64
 	pending: Token
 end
 
 const assert(sizeof(Token) == 88)
-const assert(sizeof(Tok) == 464)
+const assert(sizeof(Tok) == 488)
 
 region text
 
@@ -492,6 +518,7 @@ end
 function _reset_tag(tok: *Tok, is_end: bool)
 	tok.tag_is_end = is_end
 	tok.tag_self_closing = false
+	tok.tag_has_attrs = false
 	tok.tag_name.len = 0
 	tok.attr_name.len = 0
 	tok.attr_val.len = 0
@@ -554,6 +581,9 @@ end
 
 function _finish_attr_name_slice(tok: *Tok, ptr: *const u8, len: u64)
 	if tok.tag_is_end then
+		if len > 0 then
+			tok.tag_has_attrs = true
+		end
 		tok.cur_attr_index = ATTR_INVALID
 		return
 	end
@@ -571,6 +601,7 @@ function _finish_attr_name_slice(tok: *Tok, ptr: *const u8, len: u64)
 		local i: u32 = 0
 		while i < tok.attrs_count do
 			if (tok.attrs[i as u64].name_atom as u32) == atom then
+				tok_report_error(tok, ERR_DUPLICATE_ATTRIBUTE)
 				tok.cur_attr_index = ATTR_INVALID
 				return
 			end
@@ -630,6 +661,14 @@ function _emit_tag_slice(tok: *Tok, out: *Token, ptr: *const u8, len: u64): u32
 	if atom == 0 then
 		tok.oom = true
 		return TOK_STATUS_OOM
+	end
+	if tok.tag_is_end then
+		if tok.tag_has_attrs then
+			tok_report_error(tok, ERR_END_TAG_WITH_ATTRIBUTES)
+		end
+		if tok.tag_self_closing then
+			tok_report_error(tok, ERR_END_TAG_WITH_TRAILING_SOLIDUS)
+		end
 	end
 	if tok.char_buf.len == 0 then
 		if not tok.borrow_chars then
@@ -815,6 +854,7 @@ function _decode_char_ref(tok: *Tok, in_attr: bool, return_state: u32): u32
 		end
 		if b2 == BYTE_EOF then
 			// "&#" at EOF: flush "&#", reconsume EOF in return state
+			tok_report_error(tok, ERR_ABSENCE_OF_DIGITS_IN_NUMERIC_CHARACTER_REFERENCE)
 			_cr_byte(tok, in_attr, 0x26)
 			_cr_byte(tok, in_attr, 0x23)
 			tok.in_pos = base + 2
@@ -832,6 +872,7 @@ function _decode_char_ref(tok: *Tok, in_attr: bool, return_state: u32): u32
 			end
 			if h1 == BYTE_EOF or not _is_hex(h1) then
 				// absence of digits: flush "&#" + original x/X and reconsume current in return state
+				tok_report_error(tok, ERR_ABSENCE_OF_DIGITS_IN_NUMERIC_CHARACTER_REFERENCE)
 				_cr_byte(tok, in_attr, 0x26)
 				_cr_byte(tok, in_attr, 0x23)
 				_cr_byte(tok, in_attr, b2 as u8)
@@ -842,6 +883,7 @@ function _decode_char_ref(tok: *Tok, in_attr: bool, return_state: u32): u32
 		else
 			if not _is_digit(b2) then
 				// absence of digits: flush "&#", reconsume current char in return state
+				tok_report_error(tok, ERR_ABSENCE_OF_DIGITS_IN_NUMERIC_CHARACTER_REFERENCE)
 				_cr_byte(tok, in_attr, 0x26)
 				_cr_byte(tok, in_attr, 0x23)
 				tok.in_pos = base + 2
@@ -898,12 +940,20 @@ function _decode_char_ref(tok: *Tok, in_attr: bool, return_state: u32): u32
 		end
 		if after == 0x3B then
 			p += 1
+		else
+			tok_report_error(tok, ERR_MISSING_SEMICOLON_AFTER_CHARACTER_REFERENCE)
 		end
 		// numeric character reference end state conversion
 		local cp: u32 = 0xFFFD
-		if code ~= 0 and code <= 0x10FFFF then
+		if code == 0 then
+			tok_report_error(tok, ERR_NULL_CHARACTER_REFERENCE)
+		elseif code > 0x10FFFF then
+			tok_report_error(tok, ERR_CHARACTER_REFERENCE_OUTSIDE_UNICODE_RANGE)
+		else
 			local c32: u32 = code as u32
-			if c32 < 0xD800 or c32 > 0xDFFF then
+			if c32 >= 0xD800 and c32 <= 0xDFFF then
+				tok_report_error(tok, ERR_SURROGATE_CHARACTER_REFERENCE)
+			else
 				cp = c32
 			end
 		end
@@ -977,6 +1027,9 @@ function _decode_char_ref(tok: *Tok, in_attr: bool, return_state: u32): u32
 			tok.state = return_state
 			return 1
 		end
+		if not best_semi then
+			tok_report_error(tok, ERR_MISSING_SEMICOLON_AFTER_CHARACTER_REFERENCE)
+		end
 		local pp, pl = tables.entity_payload(best_payload)
 		_cr_raw(tok, in_attr, pp, pl)
 		tok.in_pos = base + 1 + best_len
@@ -1000,6 +1053,9 @@ function _decode_char_ref(tok: *Tok, in_attr: bool, return_state: u32): u32
 			ap += 1
 		else
 			// ';' (parse error) or anything else: reconsume in return state
+			if b == 0x3B then
+				tok_report_error(tok, ERR_UNKNOWN_NAMED_CHARACTER_REFERENCE)
+			end
 			break
 		end
 	end
@@ -1072,6 +1128,7 @@ export function tok_feed(tok: *Tok, src: *const u8, len: u64): u32
 	if tok.in_buf.cap == 0 and tok.in_buf.len > 0 then
 		local rem: u64 = tok.in_buf.len - tok.in_pos
 		if rem == 0 then
+			tok.bytes_discarded += tok.in_pos
 			tok.in_buf.ptr = 0 as *u8
 			tok.in_buf.len = 0
 			tok.in_pos = 0
@@ -1088,6 +1145,7 @@ export function tok_feed(tok: *Tok, src: *const u8, len: u64): u32
 				return TOK_STATUS_OOM
 			end
 			mem.copy(np, old_ptr, rem as usize)
+			tok.bytes_discarded += tok.in_pos
 			tok.in_buf.ptr = np
 			tok.in_buf.len = rem
 			tok.in_buf.cap = new_cap
@@ -1095,15 +1153,18 @@ export function tok_feed(tok: *Tok, src: *const u8, len: u64): u32
 		end
 	elseif tok.in_buf.cap > 0 and tok.in_pos > 0 then
 		if tok.in_pos == tok.in_buf.len then
+			tok.bytes_discarded += tok.in_pos
 			tok.in_pos = 0
 			tok.in_buf.len = 0
 		elseif tok.in_pos >= 4096 then
 			local rem: u64 = tok.in_buf.len - tok.in_pos
 			if rem == 0 then
+				tok.bytes_discarded += tok.in_pos
 				tok.in_buf.len = 0
 				tok.in_pos = 0
 			else
 				mem.move(tok.in_buf.ptr, ((tok.in_buf.ptr as u64) + tok.in_pos) as *const u8, rem as usize)
+				tok.bytes_discarded += tok.in_pos
 				tok.in_buf.len = rem
 				tok.in_pos = 0
 			end
@@ -1266,6 +1327,7 @@ export function tok_insert_input(tok: *Tok, src: *const u8, len: u64): u32
 		else
 			_copy_norm(dst_mid, sptr, slen)
 		end
+		tok.bytes_discarded += tok.in_pos
 		tok.in_buf.len = total_len
 		tok.in_pos = 0
 	else
@@ -1296,6 +1358,7 @@ export function tok_insert_input(tok: *Tok, src: *const u8, len: u64): u32
 		if tok.in_buf.cap > 0 then
 			dom.free_raw(tok.doc, tok.in_buf.ptr, tok.in_buf.cap)
 		end
+		tok.bytes_discarded += tok.in_pos
 		tok.in_buf.ptr = np
 		tok.in_buf.len = total_len
 		tok.in_buf.cap = new_cap
@@ -1345,6 +1408,17 @@ end
 
 export function tok_set_borrow_chars(tok: *Tok, on: u32)
 	tok.borrow_chars = on ~= 0
+end
+
+export function tok_set_error_cb(tok: *Tok, fn_ptr: u64, ctx: u64)
+	tok.err_fn = fn_ptr
+	tok.err_ctx = ctx
+end
+
+export function tok_report_error(tok: *const Tok, code: u32)
+	if tok.err_fn ~= 0 then
+		local _ = rt.call3(tok.err_fn, tok.err_ctx, code as u64, tok.bytes_discarded + tok.in_pos)
+	end
 end
 
 // ============================================================================
@@ -1481,7 +1555,11 @@ export function tok_next(tok: *Tok, out: *Token): u32
 				continue
 			elseif st_e == TS_COMMENT_START_DASH or st_e == TS_COMMENT or
 			       st_e == TS_COMMENT_END_DASH or st_e == TS_COMMENT_END or
-			       st_e == TS_COMMENT_END_BANG or st_e == TS_BOGUS_COMMENT then
+			       st_e == TS_COMMENT_END_BANG then
+				tok_report_error(tok, ERR_EOF_IN_COMMENT)
+				tok.state = TS_EOF_EMIT
+				return _emit_comment(tok, out)
+			elseif st_e == TS_BOGUS_COMMENT then
 				tok.state = TS_EOF_EMIT
 				return _emit_comment(tok, out)
 			elseif st_e == TS_DOCTYPE or st_e == TS_BEFORE_DOCTYPE_NAME or
@@ -1492,12 +1570,20 @@ export function tok_next(tok: *Tok, out: *Token): u32
 			       st_e == TS_AFTER_DOCTYPE_SYSTEM_KW or st_e == TS_BEFORE_DOCTYPE_SYSTEM_ID or
 			       st_e == TS_DOCTYPE_SYSTEM_ID_DQ or st_e == TS_DOCTYPE_SYSTEM_ID_SQ or
 			       st_e == TS_AFTER_DOCTYPE_SYSTEM_ID then
+				tok_report_error(tok, ERR_EOF_IN_DOCTYPE)
 				tok.dt_force_quirks = 1
 				tok.state = TS_EOF_EMIT
 				return _emit_doctype(tok, out)
 			elseif st_e == TS_BOGUS_DOCTYPE then
 				tok.state = TS_EOF_EMIT
 				return _emit_doctype(tok, out)
+			elseif st_e == TS_TAG_NAME or st_e == TS_BEFORE_ATTR_NAME or
+			       st_e == TS_ATTR_NAME or st_e == TS_AFTER_ATTR_NAME or
+			       st_e == TS_BEFORE_ATTR_VALUE or st_e == TS_ATTR_VALUE_DQ or
+			       st_e == TS_ATTR_VALUE_SQ or st_e == TS_ATTR_VALUE_UQ or
+			       st_e == TS_AFTER_ATTR_VALUE_Q or st_e == TS_SELF_CLOSING then
+				tok_report_error(tok, ERR_EOF_IN_TAG)
+				return _emit_eof(tok, out)
 			else
 				// Everything else drops any partial token/state and emits EOF
 				return _emit_eof(tok, out)
@@ -1568,6 +1654,7 @@ export function tok_next(tok: *Tok, out: *Token): u32
 				continue
 			end
 			// Anything else (including EOF handled before; NUL? Data)
+			tok_report_error(tok, ERR_INVALID_FIRST_CHARACTER_OF_TAG_NAME)
 			_char_byte(tok, 0x3C)
 			tok.in_pos -= 1
 			tok.state = TS_DATA
@@ -1587,6 +1674,7 @@ export function tok_next(tok: *Tok, out: *Token): u32
 				tok.state = TS_DATA
 				continue
 			end
+			tok_report_error(tok, ERR_INVALID_FIRST_CHARACTER_OF_TAG_NAME)
 			_reset_comment(tok)
 			tok.in_pos -= 1
 			tok.state = TS_BOGUS_COMMENT
@@ -1632,6 +1720,7 @@ export function tok_next(tok: *Tok, out: *Token): u32
 				continue
 			end
 			if b == 0x00 then
+				tok_report_error(tok, ERR_UNEXPECTED_NULL_CHARACTER)
 				_buf_push_cp(tok, &tok.tag_name, 0xFFFD)
 				continue
 			end
@@ -1694,6 +1783,8 @@ export function tok_next(tok: *Tok, out: *Token): u32
 						tok.oom = true
 						return TOK_STATUS_OOM
 					end
+				else
+					tok.tag_has_attrs = true
 				end
 				tok.in_pos += n
 				continue
@@ -1716,8 +1807,12 @@ export function tok_next(tok: *Tok, out: *Token): u32
 				continue
 			end
 			if b == 0x00 then
+				tok_report_error(tok, ERR_UNEXPECTED_NULL_CHARACTER)
 				_buf_push_cp(tok, &tok.attr_name, 0xFFFD)
 				continue
+			end
+			if b == 0x22 or b == 0x27 or b == 0x3C then
+				tok_report_error(tok, ERR_UNEXPECTED_CHARACTER_IN_ATTRIBUTE_NAME)
 			end
 			_buf_push(&tok.attr_name, tok.doc, b as u8)
 			continue
@@ -1815,6 +1910,7 @@ export function tok_next(tok: *Tok, out: *Token): u32
 				continue
 			end
 			if b == 0x00 then
+				tok_report_error(tok, ERR_UNEXPECTED_NULL_CHARACTER)
 				_attr_cp(tok, 0xFFFD)
 				continue
 			end
@@ -1867,6 +1963,7 @@ export function tok_next(tok: *Tok, out: *Token): u32
 				continue
 			end
 			if b == 0x00 then
+				tok_report_error(tok, ERR_UNEXPECTED_NULL_CHARACTER)
 				_attr_cp(tok, 0xFFFD)
 				continue
 			end
@@ -1875,41 +1972,43 @@ export function tok_next(tok: *Tok, out: *Token): u32
 		end
 
 		if st == TS_ATTR_VALUE_UQ then
-			local rem: u64 = tok.in_buf.len - tok.in_pos
-			local sp = ((tok.in_buf.ptr as u64) + tok.in_pos) as *const u8
-			local n: u64 = scan.attr_uq(sp, rem as usize) as u64
-			if n > 0 then
-				if tok.attr_val.len == 0 and n < rem then
-					local term: u8 = sp[n]
-					if term == 0x20 or term == 0x3E then
-						if tok.cur_attr_index ~= ATTR_INVALID then
-							local off = dom.str_alloc(tok.doc, sp, n as u32)
-							if off == dom.STR_NONE then
-								tok.oom = true
+			if tok.err_fn == 0 then
+				local rem: u64 = tok.in_buf.len - tok.in_pos
+				local sp = ((tok.in_buf.ptr as u64) + tok.in_pos) as *const u8
+				local n: u64 = scan.attr_uq(sp, rem as usize) as u64
+				if n > 0 then
+					if tok.attr_val.len == 0 and n < rem then
+						local term: u8 = sp[n]
+						if term == 0x20 or term == 0x3E then
+							if tok.cur_attr_index ~= ATTR_INVALID then
+								local off = dom.str_alloc(tok.doc, sp, n as u32)
+								if off == dom.STR_NONE then
+									tok.oom = true
+									tok.cur_attr_index = ATTR_INVALID
+									return TOK_STATUS_OOM
+								end
+								tok.attrs[tok.cur_attr_index as u64].val_off = off
+								tok.attrs[tok.cur_attr_index as u64].val_len = n as u32
 								tok.cur_attr_index = ATTR_INVALID
-								return TOK_STATUS_OOM
 							end
-							tok.attrs[tok.cur_attr_index as u64].val_off = off
-							tok.attrs[tok.cur_attr_index as u64].val_len = n as u32
-							tok.cur_attr_index = ATTR_INVALID
+							tok.in_pos += n + 1
+							if term == 0x3E then
+								tok.state = TS_DATA
+								return _emit_tag(tok, out)
+							end
+							tok.state = TS_BEFORE_ATTR_NAME
+							continue
 						end
-						tok.in_pos += n + 1
-						if term == 0x3E then
-							tok.state = TS_DATA
-							return _emit_tag(tok, out)
+					end
+					if tok.cur_attr_index ~= ATTR_INVALID then
+						if not _buf_append(&tok.attr_val, tok.doc, sp, n) then
+							tok.oom = true
+							return TOK_STATUS_OOM
 						end
-						tok.state = TS_BEFORE_ATTR_NAME
-						continue
 					end
+					tok.in_pos += n
+					continue
 				end
-				if tok.cur_attr_index ~= ATTR_INVALID then
-					if not _buf_append(&tok.attr_val, tok.doc, sp, n) then
-						tok.oom = true
-						return TOK_STATUS_OOM
-					end
-				end
-				tok.in_pos += n
-				continue
 			end
 			local b: i32 = tok.in_buf.ptr[tok.in_pos] as i32
 			tok.in_pos += 1
@@ -1931,8 +2030,12 @@ export function tok_next(tok: *Tok, out: *Token): u32
 				return _emit_tag(tok, out)
 			end
 			if b == 0x00 then
+				tok_report_error(tok, ERR_UNEXPECTED_NULL_CHARACTER)
 				_attr_cp(tok, 0xFFFD)
 				continue
+			end
+			if b == 0x22 or b == 0x27 or b == 0x3C or b == 0x3D or b == 0x60 then
+				tok_report_error(tok, ERR_UNEXPECTED_CHARACTER_IN_UNQUOTED_ATTRIBUTE_VALUE)
 			end
 			_attr_byte(tok, b as u8)
 			continue
@@ -1953,6 +2056,7 @@ export function tok_next(tok: *Tok, out: *Token): u32
 				tok.state = TS_DATA
 				return _emit_tag(tok, out)
 			end
+			tok_report_error(tok, ERR_MISSING_WHITESPACE_BETWEEN_ATTRIBUTES)
 			tok.in_pos -= 1
 			tok.state = TS_BEFORE_ATTR_NAME
 			continue
@@ -1966,6 +2070,7 @@ export function tok_next(tok: *Tok, out: *Token): u32
 				tok.state = TS_DATA
 				return _emit_tag(tok, out)
 			end
+			tok_report_error(tok, ERR_UNEXPECTED_SOLIDUS_IN_TAG)
 			tok.in_pos -= 1
 			tok.state = TS_BEFORE_ATTR_NAME
 			continue
@@ -2650,6 +2755,7 @@ export function tok_next(tok: *Tok, out: *Token): u32
 				continue
 			end
 			if b == 0x3E then
+				tok_report_error(tok, ERR_ABRUPT_CLOSING_OF_EMPTY_COMMENT)
 				tok.state = TS_DATA
 				return _emit_comment(tok, out)
 			end
@@ -2664,6 +2770,7 @@ export function tok_next(tok: *Tok, out: *Token): u32
 				continue
 			end
 			if b == 0x3E then
+				tok_report_error(tok, ERR_ABRUPT_CLOSING_OF_EMPTY_COMMENT)
 				tok.state = TS_DATA
 				return _emit_comment(tok, out)
 			end
@@ -2684,6 +2791,7 @@ export function tok_next(tok: *Tok, out: *Token): u32
 				continue
 			end
 			if b == 0x00 then
+				tok_report_error(tok, ERR_UNEXPECTED_NULL_CHARACTER)
 				_buf_push_cp(tok, &tok.comment_buf, 0xFFFD)
 				continue
 			end
@@ -3271,6 +3379,7 @@ export function tok_next(tok: *Tok, out: *Token): u32
 				return _emit_pi(tok, out)
 			end
 			if b == 0x00 then
+				tok_report_error(tok, ERR_UNEXPECTED_NULL_CHARACTER)
 				_buf_push_cp(tok, &tok.pi_data, 0xFFFD)
 				continue
 			end

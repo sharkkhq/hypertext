@@ -11,6 +11,14 @@ PARSE_STATUS_NEED_MORE = 0
 PARSE_STATUS_DONE = 1
 PARSE_STATUS_OOM = 2
 PARSE_STATUS_SCRIPT = 3
+PARSE_STATUS_ENCODING_SWITCH = 4
+ERR_EXPECTED_DOCTYPE_BUT_GOT_OTHER = 19
+ERR_UNEXPECTED_END_TAG = 20
+ERR_UNEXPECTED_START_TAG = 21
+ERR_UNEXPECTED_DOCTYPE = 22
+ERR_NON_VOID_HTML_ELEMENT_START_TAG_WITH_TRAILING_SOLIDUS = 23
+ERR_MISNESTED_FORMATTING_ELEMENTS = 24
+ERR_FOSTER_PARENTING = 25
 MODE_INITIAL = 0
 MODE_BEFORE_HTML = 1
 MODE_BEFORE_HEAD = 2
@@ -121,52 +129,66 @@ struct Parser, layout=c
 	cptr: u64 // hydro: *const u8
 	clen: u32
 	max_depth: u32
+	cur_enc: u8
+	detected_enc: u8
+	enc_switch: u8 // hydro: bool
+	_pad_p2: u8
 end
-assert Parser.SIZE == 704
+assert Parser.SIZE == 736
 assert Parser.doc == 0
 assert Parser.tok == 8
-assert Parser.mode == 472
-assert Parser.orig_mode == 474
-assert Parser.script_node == 476
-assert Parser.token == 480
-assert Parser.oe == 568
-assert Parser.oe_len == 576
-assert Parser.oe_cap == 580
-assert Parser.afe == 584
-assert Parser.afe_len == 592
-assert Parser.afe_cap == 596
-assert Parser.tmpl_modes == 600
-assert Parser.tmpl_len == 608
-assert Parser.tmpl_cap == 612
-assert Parser.adj_attrs == 616
-assert Parser.adj_cap == 624
-assert Parser.foreign_depth == 628
-assert Parser.template_depth == 630
-assert Parser.pending_chars == 632
-assert Parser.head_el == 656
-assert Parser.form_el == 660
-assert Parser.context_node == 664
-assert Parser.root_el == 668
-assert Parser.frameset_ok == 672
-assert Parser.foster_parenting == 673
-assert Parser.scripting == 674
-assert Parser.fragment == 675
-assert Parser.reprocess == 676
-assert Parser.force_html == 677
-assert Parser.skip_leading_lf == 678
-assert Parser.done == 679
-assert Parser.oom == 680
-assert Parser.has_selectedcontent == 681
-assert Parser.context_is_foreign == 682
-assert Parser.pause_on_script == 683
-assert Parser.quirks == 684
-assert Parser.allow_dsd == 685
-assert Parser.enc_tentative == 686
-assert Parser._pad_p == 687
-assert Parser.cptr == 688
-assert Parser.clen == 696
-assert Parser.max_depth == 700
+assert Parser.mode == 496
+assert Parser.orig_mode == 498
+assert Parser.script_node == 500
+assert Parser.token == 504
+assert Parser.oe == 592
+assert Parser.oe_len == 600
+assert Parser.oe_cap == 604
+assert Parser.afe == 608
+assert Parser.afe_len == 616
+assert Parser.afe_cap == 620
+assert Parser.tmpl_modes == 624
+assert Parser.tmpl_len == 632
+assert Parser.tmpl_cap == 636
+assert Parser.adj_attrs == 640
+assert Parser.adj_cap == 648
+assert Parser.foreign_depth == 652
+assert Parser.template_depth == 654
+assert Parser.pending_chars == 656
+assert Parser.head_el == 680
+assert Parser.form_el == 684
+assert Parser.context_node == 688
+assert Parser.root_el == 692
+assert Parser.frameset_ok == 696
+assert Parser.foster_parenting == 697
+assert Parser.scripting == 698
+assert Parser.fragment == 699
+assert Parser.reprocess == 700
+assert Parser.force_html == 701
+assert Parser.skip_leading_lf == 702
+assert Parser.done == 703
+assert Parser.oom == 704
+assert Parser.has_selectedcontent == 705
+assert Parser.context_is_foreign == 706
+assert Parser.pause_on_script == 707
+assert Parser.quirks == 708
+assert Parser.allow_dsd == 709
+assert Parser.enc_tentative == 710
+assert Parser._pad_p == 711
+assert Parser.cptr == 712
+assert Parser.clen == 720
+assert Parser.max_depth == 724
+assert Parser.cur_enc == 728
+assert Parser.detected_enc == 729
+assert Parser.enc_switch == 730
+assert Parser._pad_p2 == 731
 
+contract _tree_err
+	inputs    abi.arg0, abi.arg1
+	outputs   none
+	clobbers  abi.volatile, flags
+	stack_net 0
+end
 if_arch x86
 	contract _pbuf_reset
 		inputs    abi.arg0
@@ -185,37 +207,37 @@ end
 contract _pbuf_free
 	inputs    abi.arg0, abi.arg1
 	outputs   none
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _pbuf_append
 	inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _oe_reserve
 	inputs    abi.arg0, abi.arg1
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _afe_reserve
 	inputs    abi.arg0, abi.arg1
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _tmpl_reserve
 	inputs    abi.arg0, abi.arg1
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _adj_reserve
 	inputs    abi.arg0, abi.arg1
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 if_arch x86
@@ -296,13 +318,13 @@ end
 contract _oe_push_meta
 	inputs    abi.arg0, abi.arg1, abi.arg2
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _oe_push
 	inputs    abi.arg0, abi.arg1
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 if_arch x86
@@ -353,13 +375,13 @@ end
 contract _oe_replace_node
 	inputs    abi.arg0, abi.arg1, abi.arg2
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _oe_insert_below
 	inputs    abi.arg0, abi.arg1, abi.arg2
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 if_arch x86
@@ -425,7 +447,7 @@ end
 contract _tmpl_push
 	inputs    abi.arg0, abi.arg1
 	outputs   none
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 if_arch x86
@@ -462,21 +484,21 @@ if_abi win64_x64
 	contract _afe_push_raw
 		inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
 		outputs   abi.ret0
-		clobbers  abi.volatile_gp, flags
+		clobbers  abi.volatile, flags
 		stack_net 0
 	end
 else
 	contract _afe_push_raw
 		inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
 		outputs   abi.ret0
-		clobbers  abi.volatile_gp, flags
+		clobbers  abi.volatile, flags
 		stack_net 0
 	end
 end
 contract _afe_insert_marker
 	inputs    abi.arg0
 	outputs   none
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 if_arch x86
@@ -558,39 +580,39 @@ if_abi win64_x64
 	contract _attrs_equal_raw
 		inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
 		outputs   abi.ret0
-		clobbers  abi.volatile_gp, flags
+		clobbers  abi.volatile, flags
 		stack_net 0
 	end
 else
 	contract _attrs_equal_raw
 		inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
 		outputs   abi.ret0
-		clobbers  abi.volatile_gp, flags
+		clobbers  abi.volatile, flags
 		stack_net 0
 	end
 end
 contract _afe_push
 	inputs    abi.arg0, abi.arg1
 	outputs   none
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _node_is_html_el
 	inputs    abi.arg0, abi.arg1, abi.arg2
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _atom_str_eq
 	inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _atom_str_eq_ci
 	inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 if_arch x86
@@ -641,106 +663,106 @@ end
 contract _tok_attr_val
 	inputs    abi.arg0, abi.arg1
 	outputs   abi.ret0, abi.ret1
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _tok_attr_ci_eq
 	inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 if_abi win64_x64
 	contract _node_attr_ci_eq
 		inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
 		outputs   abi.ret0
-		clobbers  abi.volatile_gp, flags
+		clobbers  abi.volatile, flags
 		stack_net 0
 	end
 else
 	contract _node_attr_ci_eq
 		inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
 		outputs   abi.ret0
-		clobbers  abi.volatile_gp, flags
+		clobbers  abi.volatile, flags
 		stack_net 0
 	end
 end
 contract _merge_token_attrs
 	inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
 	outputs   none
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _create_el
 	inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _clone_element_from_afe
 	inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _is_table_foster_target
 	inputs    abi.arg0, abi.arg1
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _is_template_node
 	inputs    abi.arg0, abi.arg1
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _appropriate_place
 	inputs    abi.arg0, abi.arg1
 	outputs   abi.ret0, abi.ret1
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _insert_node_at
 	inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
 	outputs   none
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _insert_el_for_token
 	inputs    abi.arg0, abi.arg1
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _insert_el_for_token_at
 	inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _insert_html_synthetic
 	inputs    abi.arg0, abi.arg1
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _insert_chars_ptr
 	inputs    abi.arg0, abi.arg1, abi.arg2
 	outputs   none
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _insert_chars_token
 	inputs    abi.arg0
 	outputs   none
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _insert_one_byte
 	inputs    abi.arg0, abi.arg1
 	outputs   none
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _insert_cp
@@ -752,55 +774,55 @@ end
 contract _insert_comment_at
 	inputs    abi.arg0, abi.arg1, abi.arg2
 	outputs   none
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _insert_comment
 	inputs    abi.arg0
 	outputs   none
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _insert_pi_at
 	inputs    abi.arg0, abi.arg1, abi.arg2
 	outputs   none
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _insert_pi
 	inputs    abi.arg0
 	outputs   none
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _is_ancestor_node
 	inputs    abi.arg0, abi.arg1, abi.arg2
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _is_special
 	inputs    abi.arg0, abi.arg1, abi.arg2
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _is_default_scope_boundary
 	inputs    abi.arg0, abi.arg1, abi.arg2
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _in_scope
 	inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _in_scope_node
 	inputs    abi.arg0, abi.arg1, abi.arg2
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 if_arch x86
@@ -836,19 +858,19 @@ end
 contract _is_parsing_template_contents
 	inputs    abi.arg0
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _is_mathml_text_ip
 	inputs    abi.arg0, abi.arg1
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _is_html_ip
 	inputs    abi.arg0, abi.arg1
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _is_implied_end_tag
@@ -981,39 +1003,39 @@ if_abi win64_x64
 	contract _afe_insert_at
 		inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
 		outputs   abi.ret0
-		clobbers  abi.volatile_gp, flags
+		clobbers  abi.volatile, flags
 		stack_net 0
 	end
 else
 	contract _afe_insert_at
 		inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5
 		outputs   abi.ret0
-		clobbers  abi.volatile_gp, flags
+		clobbers  abi.volatile, flags
 		stack_net 0
 	end
 end
 contract _reconstruct_afe
 	inputs    abi.arg0
 	outputs   none
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _any_other_end_tag
 	inputs    abi.arg0, abi.arg1
 	outputs   none
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _aaa
 	inputs    abi.arg0, abi.arg1
 	outputs   none
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _reset_insertion_mode
 	inputs    abi.arg0
 	outputs   none
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 if_arch x86
@@ -1124,19 +1146,19 @@ end
 contract _insert_doctype_and_quirks
 	inputs    abi.arg0
 	outputs   none
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _mode_initial
 	inputs    abi.arg0
 	outputs   none
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _mode_before_html
 	inputs    abi.arg0
 	outputs   none
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _mode_before_head
@@ -1166,73 +1188,73 @@ end
 contract _mode_text
 	inputs    abi.arg0
 	outputs   none
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _has_html_attr
 	inputs    abi.arg0, abi.arg1, abi.arg2
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _is_excluded_from_selectedcontent
 	inputs    abi.arg0, abi.arg1
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _clone_node_shallow
 	inputs    abi.arg0, abi.arg1
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _clone_option_children
 	inputs    abi.arg0, abi.arg1, abi.arg2
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _select_display_size_gt1
 	inputs    abi.arg0, abi.arg1
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _select_selected_option
 	inputs    abi.arg0, abi.arg1
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _clear_node_children
 	inputs    abi.arg0, abi.arg1
 	outputs   none
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _clone_multiple_options
 	inputs    abi.arg0, abi.arg1, abi.arg2
 	outputs   none
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _sync_one_select_contents
 	inputs    abi.arg0, abi.arg1
 	outputs   none
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _sync_selected_contents
 	inputs    abi.arg0
 	outputs   none
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _stop_parsing
 	inputs    abi.arg0
 	outputs   none
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _mode_in_table
@@ -1259,13 +1281,13 @@ end
 contract _flush_pending_table_chars
 	inputs    abi.arg0
 	outputs   none
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _mode_in_table_text
 	inputs    abi.arg0
 	outputs   none
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _mode_in_caption
@@ -1295,7 +1317,7 @@ end
 contract _close_cell
 	inputs    abi.arg0
 	outputs   none
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _mode_in_cell
@@ -1349,13 +1371,13 @@ end
 contract _in_scope_heading
 	inputs    abi.arg0
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _in_body_formatting_start
 	inputs    abi.arg0
 	outputs   none
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _mode_in_body
@@ -1367,7 +1389,7 @@ end
 contract _node_name_ci_eq_atom
 	inputs    abi.arg0, abi.arg1, abi.arg2
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _is_foreign_breakout
@@ -1379,7 +1401,7 @@ end
 contract _foreign_breakout
 	inputs    abi.arg0
 	outputs   none
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _process_foreign
@@ -1391,7 +1413,7 @@ end
 contract _use_foreign
 	inputs    abi.arg0
 	outputs   abi.ret0
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 contract _process_html_mode
@@ -1545,6 +1567,45 @@ else
 		stack_net 0
 	end
 end
+// hydro: function parser_set_error_cb(p: *Parser, fn_ptr: u64, ctx: u64)
+contract parser_set_error_cb
+	inputs    abi.arg0, abi.arg1, abi.arg2
+	outputs   none
+	clobbers  abi.volatile, flags
+	stack_net 0
+end
+// hydro: function parser_set_encoding(p: *Parser, enc_id: u32, tentative: u32)
+if_arch x86
+	contract parser_set_encoding
+		inputs    abi.arg0, abi.arg1, abi.arg2
+		outputs   none
+		clobbers  abi.volatile_gp, flags
+		stack_net 0
+	end
+else
+	contract parser_set_encoding
+		inputs    abi.arg0, abi.arg1, abi.arg2
+		outputs   none
+		clobbers  x0, x1, x2, x3, x4, x5, x9, x10, flags
+		stack_net 0
+	end
+end
+// hydro: function parser_detected_encoding(p: *const Parser): u32
+if_arch x86
+	contract parser_detected_encoding
+		inputs    abi.arg0
+		outputs   abi.ret0
+		clobbers  abi.volatile_gp, flags
+		stack_net 0
+	end
+else
+	contract parser_detected_encoding
+		inputs    abi.arg0
+		outputs   abi.ret0
+		clobbers  x0, x1, x2, x3, x4, x5, x9, x10, flags
+		stack_net 0
+	end
+end
 if_arch x86
 	contract _has_no_nul
 		inputs    abi.arg0, abi.arg1
@@ -1574,8 +1635,33 @@ contract parser_run
 	stack_net 0
 end
 region text
-// @hydro-local _pbuf_reset b *PBuf tree.hydro 132 2 0 0 8 7
-// @loc tree.hydro:132
+// @hydro-local _tree_err p const*Parser tree.hydro 143 1 0 0 8 7
+// @hydro-local _tree_err code u32 tree.hydro 143 1 1 0 4 7
+// @loc tree.hydro:143
+align 4
+_tree_err:
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1
+		frame save abi.lr, abi.s0, abi.s1, align 16
+			r_s0 := a0
+			r_s1 := a1
+			r_s1:32 := r_s1:32
+			// @loc tree.hydro:144
+			t0 := r_s0
+			t0 += 8
+			a0 := t0
+			a1 := r_s1
+			invoke tk.tok_report_error
+			.L0:
+		end
+		ret
+	end
+
+// @hydro-local _pbuf_reset b *PBuf tree.hydro 151 2 0 0 8 7
+// @loc tree.hydro:151
 align 4
 _pbuf_reset:
 	do
@@ -1583,16 +1669,16 @@ _pbuf_reset:
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s5 @ abi.arg0
-		// @loc tree.hydro:133
+		// @loc tree.hydro:152
 		t0 = 0
 		mem64[r_s5 + 8] = t0
-		.L0:
+		.L1:
 		ret
 	end
 
-// @hydro-local _pbuf_free b *PBuf tree.hydro 136 1 0 0 8 7
-// @hydro-local _pbuf_free doc *dom.Doc tree.hydro 136 1 1 0 8 7
-// @loc tree.hydro:136
+// @hydro-local _pbuf_free b *PBuf tree.hydro 155 1 0 0 8 7
+// @hydro-local _pbuf_free doc *dom.Doc tree.hydro 155 1 1 0 8 7
+// @loc tree.hydro:155
 align 4
 _pbuf_free:
 	do
@@ -1603,10 +1689,10 @@ _pbuf_free:
 		frame save abi.lr, abi.s0, abi.s1, locals(e0: u64, e1: u64), align 16
 			r_s0 := a0
 			r_s1 := a1
-			// @loc tree.hydro:137
+			// @loc tree.hydro:156
 			t0 = mem64[r_s0 + 16]
 			if t0 >u 0 then
-				// @loc tree.hydro:138
+				// @loc tree.hydro:157
 				t0 = mem64[r_s0]
 				mem64[stack + frame.e0] = t0
 				t0 = mem64[r_s0 + 16]
@@ -1615,30 +1701,30 @@ _pbuf_free:
 				a1 = mem64[stack + frame.e0]
 				a2 = mem64[stack + frame.e1]
 				invoke dom._doc_free
-				.L2:
+				.L3:
 			end
-			// @loc tree.hydro:140
+			// @loc tree.hydro:159
 			t0 = 0
 			mem64[r_s0] = t0
-			// @loc tree.hydro:141
+			// @loc tree.hydro:160
 			t0 = 0
 			mem64[r_s0 + 8] = t0
-			// @loc tree.hydro:142
+			// @loc tree.hydro:161
 			t0 = 0
 			mem64[r_s0 + 16] = t0
-			.L1:
+			.L2:
 		end
 		ret
 	end
 
-// @hydro-local _pbuf_append b *PBuf tree.hydro 145 1 0 0 8 7
-// @hydro-local _pbuf_append doc *dom.Doc tree.hydro 145 0 0 0 8 3
-// @hydro-local _pbuf_append src const*u8 tree.hydro 145 0 0 8 8 3
-// @hydro-local _pbuf_append len u64 tree.hydro 145 1 3 0 8 7
-// @hydro-local _pbuf_append need u64 tree.hydro 149 1 2 0 8 6
-// @hydro-local _pbuf_append nc u64 tree.hydro 151 1 1 0 8 6
-// @hydro-local _pbuf_append np *u8 tree.hydro 158 1 4 0 8 6
-// @loc tree.hydro:145
+// @hydro-local _pbuf_append b *PBuf tree.hydro 164 1 0 0 8 7
+// @hydro-local _pbuf_append doc *dom.Doc tree.hydro 164 0 0 0 8 3
+// @hydro-local _pbuf_append src const*u8 tree.hydro 164 0 0 8 8 3
+// @hydro-local _pbuf_append len u64 tree.hydro 164 1 3 0 8 7
+// @hydro-local _pbuf_append need u64 tree.hydro 168 1 2 0 8 6
+// @hydro-local _pbuf_append nc u64 tree.hydro 170 1 1 0 8 6
+// @hydro-local _pbuf_append np *u8 tree.hydro 177 1 4 0 8 6
+// @loc tree.hydro:164
 align 4
 _pbuf_append:
 	do
@@ -1651,56 +1737,56 @@ _pbuf_append:
 			mem64[stack + frame.l1] = a1
 			mem64[stack + frame.l2] = a2
 			r_s3 := a3
-			// @loc tree.hydro:146
+			// @loc tree.hydro:165
 			if r_s3 == 0 then
-				// @loc tree.hydro:147
+				// @loc tree.hydro:166
 				r0 = 1
-				goto .L3
+				goto .L4
 			end
-			// @loc tree.hydro:149
+			// @loc tree.hydro:168
 			t0 = mem64[r_s0 + 8]
 			t0 += r_s3
 			r_s2 := t0
-			// @loc tree.hydro:150
+			// @loc tree.hydro:169
 			t0 = mem64[r_s0 + 16]
 			if r_s2 >u t0 then
-				// @loc tree.hydro:151
+				// @loc tree.hydro:170
 				r_s1 = 128
-				// @loc tree.hydro:152
+				// @loc tree.hydro:171
 				t0 = mem64[r_s0 + 16]
 				if t0 >u 0 then
-					// @loc tree.hydro:153
+					// @loc tree.hydro:172
 					t0 = mem64[r_s0 + 16]
 					t0 <<= 1
 					r_s1 := t0
 				end
-				// @loc tree.hydro:155
-				.L4:
-				if r_s1 >=u r_s2 then
-					goto .L5
-				end
-				// @loc tree.hydro:156
-				r_s1 <<= 1
-				goto .L4
+				// @loc tree.hydro:174
 				.L5:
-				// @loc tree.hydro:158
+				if r_s1 >=u r_s2 then
+					goto .L6
+				end
+				// @loc tree.hydro:175
+				r_s1 <<= 1
+				goto .L5
+				.L6:
+				// @loc tree.hydro:177
 				a0 = mem64[stack + frame.l1]
 				a1 := r_s1
 				invoke dom._doc_alloc
 				t0 := r0
-				.L6:
+				.L7:
 				r_s4 := t0
-				// @loc tree.hydro:159
+				// @loc tree.hydro:178
 				t0 := r_s4
 				if t0 == 0 then
-					// @loc tree.hydro:160
+					// @loc tree.hydro:179
 					r0 = 0
-					goto .L3
+					goto .L4
 				end
-				// @loc tree.hydro:162
+				// @loc tree.hydro:181
 				t0 = mem64[r_s0 + 8]
 				if t0 >u 0 then
-					// @loc tree.hydro:163
+					// @loc tree.hydro:182
 					a0 := r_s4
 					t0 = mem64[r_s0]
 					a1 := t0
@@ -1709,10 +1795,10 @@ _pbuf_append:
 					invoke mem.copy
 					t0 := r0
 				end
-				// @loc tree.hydro:165
+				// @loc tree.hydro:184
 				t0 = mem64[r_s0 + 16]
 				if t0 >u 0 then
-					// @loc tree.hydro:166
+					// @loc tree.hydro:185
 					t0 = mem64[r_s0]
 					mem64[stack + frame.e0] = t0
 					t0 = mem64[r_s0 + 16]
@@ -1721,16 +1807,16 @@ _pbuf_append:
 					a1 = mem64[stack + frame.e0]
 					a2 = mem64[stack + frame.e1]
 					invoke dom._doc_free
-					.L7:
+					.L8:
 				end
-				// @loc tree.hydro:168
+				// @loc tree.hydro:187
 				t0 := r_s4
 				mem64[r_s0] = t0
-				// @loc tree.hydro:169
+				// @loc tree.hydro:188
 				t0 := r_s1
 				mem64[r_s0 + 16] = t0
 			end
-			// @loc tree.hydro:171
+			// @loc tree.hydro:190
 			t0 = mem64[r_s0]
 			t1 = mem64[r_s0 + 8]
 			t0 += t1
@@ -1740,22 +1826,22 @@ _pbuf_append:
 			a2 := t0
 			invoke mem.copy
 			t0 := r0
-			// @loc tree.hydro:172
+			// @loc tree.hydro:191
 			t0 := r_s2
 			mem64[r_s0 + 8] = t0
-			// @loc tree.hydro:173
+			// @loc tree.hydro:192
 			r0 = 1
-			.L3:
+			.L4:
 		end
 		ret
 	end
 
-// @hydro-local _oe_reserve p *Parser tree.hydro 180 1 1 0 8 7
-// @hydro-local _oe_reserve needed u32 tree.hydro 180 1 2 0 4 7
-// @hydro-local _oe_reserve nc u32 tree.hydro 184 1 0 0 4 6
-// @hydro-local _oe_reserve bytes u64 tree.hydro 191 1 2 0 8 6
-// @hydro-local _oe_reserve np *u8 tree.hydro 192 1 2 0 8 6
-// @loc tree.hydro:180
+// @hydro-local _oe_reserve p *Parser tree.hydro 199 1 1 0 8 7
+// @hydro-local _oe_reserve needed u32 tree.hydro 199 1 2 0 4 7
+// @hydro-local _oe_reserve nc u32 tree.hydro 203 1 0 0 4 6
+// @hydro-local _oe_reserve bytes u64 tree.hydro 210 1 2 0 8 6
+// @hydro-local _oe_reserve np *u8 tree.hydro 211 1 2 0 8 6
+// @loc tree.hydro:199
 align 4
 _oe_reserve:
 	do
@@ -1767,103 +1853,103 @@ _oe_reserve:
 			r_s1 := a0
 			r_s2 := a1
 			r_s2:32 := r_s2:32
-			// @loc tree.hydro:181
-			t0 = mem32[r_s1 + 580]
+			// @loc tree.hydro:200
+			t0 = mem32[r_s1 + 604]
 			if r_s2 <=u t0 then
-				// @loc tree.hydro:182
+				// @loc tree.hydro:201
 				r0 = 1
-				goto .L8
+				goto .L9
 			end
-			// @loc tree.hydro:184
+			// @loc tree.hydro:203
 			r_s0 = 16
-			// @loc tree.hydro:185
-			t0 = mem32[r_s1 + 580]
+			// @loc tree.hydro:204
+			t0 = mem32[r_s1 + 604]
 			if t0 >u 0 then
-				// @loc tree.hydro:186
-				t0 = mem32[r_s1 + 580]
+				// @loc tree.hydro:205
+				t0 = mem32[r_s1 + 604]
 				t0 <<= 1
 				t0:32 := t0:32
 				r_s0 := t0
 			end
-			// @loc tree.hydro:188
-			.L9:
+			// @loc tree.hydro:207
+			.L10:
 			if r_s0 >=u r_s2 then
-				goto .L10
+				goto .L11
 			end
-			// @loc tree.hydro:189
+			// @loc tree.hydro:208
 			r_s0 <<= 1
 			r_s0:32 := r_s0:32
-			goto .L9
-			.L10:
-			// @loc tree.hydro:191
+			goto .L10
+			.L11:
+			// @loc tree.hydro:210
 			t0 := r_s0
 			t0 <<= 3
 			r_s2 := t0
-			// @loc tree.hydro:192
+			// @loc tree.hydro:211
 			t0 = mem64[r_s1]
 			mem64[stack + frame.e0] = t0
 			a0 := t0
 			a1 := r_s2
 			invoke dom._doc_alloc
 			t0 := r0
-			.L11:
+			.L12:
 			r_s2 := t0
-			// @loc tree.hydro:193
+			// @loc tree.hydro:212
 			t0 := r_s2
 			if t0 == 0 then
-				// @loc tree.hydro:194
+				// @loc tree.hydro:213
 				r0 = 0
-				goto .L8
+				goto .L9
 			end
-			// @loc tree.hydro:196
-			t0 = mem32[r_s1 + 576]
+			// @loc tree.hydro:215
+			t0 = mem32[r_s1 + 600]
 			if t0 >u 0 then
-				// @loc tree.hydro:197
+				// @loc tree.hydro:216
 				a0 := r_s2
-				t0 = mem64[r_s1 + 568]
+				t0 = mem64[r_s1 + 592]
 				a1 := t0
-				t0 = mem32[r_s1 + 576]
+				t0 = mem32[r_s1 + 600]
 				t0 <<= 3
 				a2 := t0
 				invoke mem.copy
 				t0 := r0
 			end
-			// @loc tree.hydro:199
-			t0 = mem32[r_s1 + 580]
+			// @loc tree.hydro:218
+			t0 = mem32[r_s1 + 604]
 			if t0 >u 0 then
-				// @loc tree.hydro:200
+				// @loc tree.hydro:219
 				t0 = mem64[r_s1]
 				mem64[stack + frame.e0] = t0
-				t0 = mem64[r_s1 + 568]
+				t0 = mem64[r_s1 + 592]
 				mem64[stack + frame.e1] = t0
-				t0 = mem32[r_s1 + 580]
+				t0 = mem32[r_s1 + 604]
 				t0 <<= 3
 				mem64[stack + frame.e2] = t0
 				a0 = mem64[stack + frame.e0]
 				a1 = mem64[stack + frame.e1]
 				a2 = mem64[stack + frame.e2]
 				invoke dom._doc_free
-				.L12:
+				.L13:
 			end
-			// @loc tree.hydro:202
+			// @loc tree.hydro:221
 			t0 := r_s2
-			mem64[r_s1 + 568] = t0
-			// @loc tree.hydro:203
+			mem64[r_s1 + 592] = t0
+			// @loc tree.hydro:222
 			t0 := r_s0
-			mem32[r_s1 + 580] = t0
-			// @loc tree.hydro:204
+			mem32[r_s1 + 604] = t0
+			// @loc tree.hydro:223
 			r0 = 1
-			.L8:
+			.L9:
 		end
 		ret
 	end
 
-// @hydro-local _afe_reserve p *Parser tree.hydro 207 1 1 0 8 7
-// @hydro-local _afe_reserve needed u32 tree.hydro 207 1 2 0 4 7
-// @hydro-local _afe_reserve nc u32 tree.hydro 211 1 0 0 4 6
-// @hydro-local _afe_reserve bytes u64 tree.hydro 218 1 2 0 8 6
-// @hydro-local _afe_reserve np *u8 tree.hydro 219 1 2 0 8 6
-// @loc tree.hydro:207
+// @hydro-local _afe_reserve p *Parser tree.hydro 226 1 1 0 8 7
+// @hydro-local _afe_reserve needed u32 tree.hydro 226 1 2 0 4 7
+// @hydro-local _afe_reserve nc u32 tree.hydro 230 1 0 0 4 6
+// @hydro-local _afe_reserve bytes u64 tree.hydro 237 1 2 0 8 6
+// @hydro-local _afe_reserve np *u8 tree.hydro 238 1 2 0 8 6
+// @loc tree.hydro:226
 align 4
 _afe_reserve:
 	do
@@ -1875,103 +1961,103 @@ _afe_reserve:
 			r_s1 := a0
 			r_s2 := a1
 			r_s2:32 := r_s2:32
-			// @loc tree.hydro:208
-			t0 = mem32[r_s1 + 596]
+			// @loc tree.hydro:227
+			t0 = mem32[r_s1 + 620]
 			if r_s2 <=u t0 then
-				// @loc tree.hydro:209
+				// @loc tree.hydro:228
 				r0 = 1
-				goto .L13
+				goto .L14
 			end
-			// @loc tree.hydro:211
+			// @loc tree.hydro:230
 			r_s0 = 16
-			// @loc tree.hydro:212
-			t0 = mem32[r_s1 + 596]
+			// @loc tree.hydro:231
+			t0 = mem32[r_s1 + 620]
 			if t0 >u 0 then
-				// @loc tree.hydro:213
-				t0 = mem32[r_s1 + 596]
+				// @loc tree.hydro:232
+				t0 = mem32[r_s1 + 620]
 				t0 <<= 1
 				t0:32 := t0:32
 				r_s0 := t0
 			end
-			// @loc tree.hydro:215
-			.L14:
+			// @loc tree.hydro:234
+			.L15:
 			if r_s0 >=u r_s2 then
-				goto .L15
+				goto .L16
 			end
-			// @loc tree.hydro:216
+			// @loc tree.hydro:235
 			r_s0 <<= 1
 			r_s0:32 := r_s0:32
-			goto .L14
-			.L15:
-			// @loc tree.hydro:218
+			goto .L15
+			.L16:
+			// @loc tree.hydro:237
 			t0 := r_s0
 			t0 <<= 4
 			r_s2 := t0
-			// @loc tree.hydro:219
+			// @loc tree.hydro:238
 			t0 = mem64[r_s1]
 			mem64[stack + frame.e0] = t0
 			a0 := t0
 			a1 := r_s2
 			invoke dom._doc_alloc
 			t0 := r0
-			.L16:
+			.L17:
 			r_s2 := t0
-			// @loc tree.hydro:220
+			// @loc tree.hydro:239
 			t0 := r_s2
 			if t0 == 0 then
-				// @loc tree.hydro:221
+				// @loc tree.hydro:240
 				r0 = 0
-				goto .L13
+				goto .L14
 			end
-			// @loc tree.hydro:223
-			t0 = mem32[r_s1 + 592]
+			// @loc tree.hydro:242
+			t0 = mem32[r_s1 + 616]
 			if t0 >u 0 then
-				// @loc tree.hydro:224
+				// @loc tree.hydro:243
 				a0 := r_s2
-				t0 = mem64[r_s1 + 584]
+				t0 = mem64[r_s1 + 608]
 				a1 := t0
-				t0 = mem32[r_s1 + 592]
+				t0 = mem32[r_s1 + 616]
 				t0 <<= 4
 				a2 := t0
 				invoke mem.copy
 				t0 := r0
 			end
-			// @loc tree.hydro:226
-			t0 = mem32[r_s1 + 596]
+			// @loc tree.hydro:245
+			t0 = mem32[r_s1 + 620]
 			if t0 >u 0 then
-				// @loc tree.hydro:227
+				// @loc tree.hydro:246
 				t0 = mem64[r_s1]
 				mem64[stack + frame.e0] = t0
-				t0 = mem64[r_s1 + 584]
+				t0 = mem64[r_s1 + 608]
 				mem64[stack + frame.e1] = t0
-				t0 = mem32[r_s1 + 596]
+				t0 = mem32[r_s1 + 620]
 				t0 <<= 4
 				mem64[stack + frame.e2] = t0
 				a0 = mem64[stack + frame.e0]
 				a1 = mem64[stack + frame.e1]
 				a2 = mem64[stack + frame.e2]
 				invoke dom._doc_free
-				.L17:
+				.L18:
 			end
-			// @loc tree.hydro:229
+			// @loc tree.hydro:248
 			t0 := r_s2
-			mem64[r_s1 + 584] = t0
-			// @loc tree.hydro:230
+			mem64[r_s1 + 608] = t0
+			// @loc tree.hydro:249
 			t0 := r_s0
-			mem32[r_s1 + 596] = t0
-			// @loc tree.hydro:231
+			mem32[r_s1 + 620] = t0
+			// @loc tree.hydro:250
 			r0 = 1
-			.L13:
+			.L14:
 		end
 		ret
 	end
 
-// @hydro-local _tmpl_reserve p *Parser tree.hydro 234 1 1 0 8 7
-// @hydro-local _tmpl_reserve needed u32 tree.hydro 234 1 2 0 4 7
-// @hydro-local _tmpl_reserve nc u32 tree.hydro 238 1 0 0 4 6
-// @hydro-local _tmpl_reserve bytes u64 tree.hydro 245 1 2 0 8 6
-// @hydro-local _tmpl_reserve np *u8 tree.hydro 246 1 2 0 8 6
-// @loc tree.hydro:234
+// @hydro-local _tmpl_reserve p *Parser tree.hydro 253 1 1 0 8 7
+// @hydro-local _tmpl_reserve needed u32 tree.hydro 253 1 2 0 4 7
+// @hydro-local _tmpl_reserve nc u32 tree.hydro 257 1 0 0 4 6
+// @hydro-local _tmpl_reserve bytes u64 tree.hydro 264 1 2 0 8 6
+// @hydro-local _tmpl_reserve np *u8 tree.hydro 265 1 2 0 8 6
+// @loc tree.hydro:253
 align 4
 _tmpl_reserve:
 	do
@@ -1983,103 +2069,103 @@ _tmpl_reserve:
 			r_s1 := a0
 			r_s2 := a1
 			r_s2:32 := r_s2:32
-			// @loc tree.hydro:235
-			t0 = mem32[r_s1 + 612]
+			// @loc tree.hydro:254
+			t0 = mem32[r_s1 + 636]
 			if r_s2 <=u t0 then
-				// @loc tree.hydro:236
+				// @loc tree.hydro:255
 				r0 = 1
-				goto .L18
+				goto .L19
 			end
-			// @loc tree.hydro:238
+			// @loc tree.hydro:257
 			r_s0 = 8
-			// @loc tree.hydro:239
-			t0 = mem32[r_s1 + 612]
+			// @loc tree.hydro:258
+			t0 = mem32[r_s1 + 636]
 			if t0 >u 0 then
-				// @loc tree.hydro:240
-				t0 = mem32[r_s1 + 612]
+				// @loc tree.hydro:259
+				t0 = mem32[r_s1 + 636]
 				t0 <<= 1
 				t0:32 := t0:32
 				r_s0 := t0
 			end
-			// @loc tree.hydro:242
-			.L19:
+			// @loc tree.hydro:261
+			.L20:
 			if r_s0 >=u r_s2 then
-				goto .L20
+				goto .L21
 			end
-			// @loc tree.hydro:243
+			// @loc tree.hydro:262
 			r_s0 <<= 1
 			r_s0:32 := r_s0:32
-			goto .L19
-			.L20:
-			// @loc tree.hydro:245
+			goto .L20
+			.L21:
+			// @loc tree.hydro:264
 			t0 := r_s0
 			t0 <<= 2
 			r_s2 := t0
-			// @loc tree.hydro:246
+			// @loc tree.hydro:265
 			t0 = mem64[r_s1]
 			mem64[stack + frame.e0] = t0
 			a0 := t0
 			a1 := r_s2
 			invoke dom._doc_alloc
 			t0 := r0
-			.L21:
+			.L22:
 			r_s2 := t0
-			// @loc tree.hydro:247
+			// @loc tree.hydro:266
 			t0 := r_s2
 			if t0 == 0 then
-				// @loc tree.hydro:248
+				// @loc tree.hydro:267
 				r0 = 0
-				goto .L18
+				goto .L19
 			end
-			// @loc tree.hydro:250
-			t0 = mem32[r_s1 + 608]
+			// @loc tree.hydro:269
+			t0 = mem32[r_s1 + 632]
 			if t0 >u 0 then
-				// @loc tree.hydro:251
+				// @loc tree.hydro:270
 				a0 := r_s2
-				t0 = mem64[r_s1 + 600]
+				t0 = mem64[r_s1 + 624]
 				a1 := t0
-				t0 = mem32[r_s1 + 608]
+				t0 = mem32[r_s1 + 632]
 				t0 <<= 2
 				a2 := t0
 				invoke mem.copy
 				t0 := r0
 			end
-			// @loc tree.hydro:253
-			t0 = mem32[r_s1 + 612]
+			// @loc tree.hydro:272
+			t0 = mem32[r_s1 + 636]
 			if t0 >u 0 then
-				// @loc tree.hydro:254
+				// @loc tree.hydro:273
 				t0 = mem64[r_s1]
 				mem64[stack + frame.e0] = t0
-				t0 = mem64[r_s1 + 600]
+				t0 = mem64[r_s1 + 624]
 				mem64[stack + frame.e1] = t0
-				t0 = mem32[r_s1 + 612]
+				t0 = mem32[r_s1 + 636]
 				t0 <<= 2
 				mem64[stack + frame.e2] = t0
 				a0 = mem64[stack + frame.e0]
 				a1 = mem64[stack + frame.e1]
 				a2 = mem64[stack + frame.e2]
 				invoke dom._doc_free
-				.L22:
+				.L23:
 			end
-			// @loc tree.hydro:256
+			// @loc tree.hydro:275
 			t0 := r_s2
-			mem64[r_s1 + 600] = t0
-			// @loc tree.hydro:257
+			mem64[r_s1 + 624] = t0
+			// @loc tree.hydro:276
 			t0 := r_s0
-			mem32[r_s1 + 612] = t0
-			// @loc tree.hydro:258
+			mem32[r_s1 + 636] = t0
+			// @loc tree.hydro:277
 			r0 = 1
-			.L18:
+			.L19:
 		end
 		ret
 	end
 
-// @hydro-local _adj_reserve p *Parser tree.hydro 261 1 1 0 8 7
-// @hydro-local _adj_reserve needed u32 tree.hydro 261 1 2 0 4 7
-// @hydro-local _adj_reserve nc u32 tree.hydro 265 1 0 0 4 6
-// @hydro-local _adj_reserve bytes u64 tree.hydro 272 1 2 0 8 6
-// @hydro-local _adj_reserve np *u8 tree.hydro 273 1 2 0 8 6
-// @loc tree.hydro:261
+// @hydro-local _adj_reserve p *Parser tree.hydro 280 1 1 0 8 7
+// @hydro-local _adj_reserve needed u32 tree.hydro 280 1 2 0 4 7
+// @hydro-local _adj_reserve nc u32 tree.hydro 284 1 0 0 4 6
+// @hydro-local _adj_reserve bytes u64 tree.hydro 291 1 2 0 8 6
+// @hydro-local _adj_reserve np *u8 tree.hydro 292 1 2 0 8 6
+// @loc tree.hydro:280
 align 4
 _adj_reserve:
 	do
@@ -2091,87 +2177,87 @@ _adj_reserve:
 			r_s1 := a0
 			r_s2 := a1
 			r_s2:32 := r_s2:32
-			// @loc tree.hydro:262
-			t0 = mem32[r_s1 + 624]
+			// @loc tree.hydro:281
+			t0 = mem32[r_s1 + 648]
 			if r_s2 <=u t0 then
-				// @loc tree.hydro:263
+				// @loc tree.hydro:282
 				r0 = 1
-				goto .L23
+				goto .L24
 			end
-			// @loc tree.hydro:265
+			// @loc tree.hydro:284
 			r_s0 = 8
-			// @loc tree.hydro:266
-			t0 = mem32[r_s1 + 624]
+			// @loc tree.hydro:285
+			t0 = mem32[r_s1 + 648]
 			if t0 >u 0 then
-				// @loc tree.hydro:267
-				t0 = mem32[r_s1 + 624]
+				// @loc tree.hydro:286
+				t0 = mem32[r_s1 + 648]
 				t0 <<= 1
 				t0:32 := t0:32
 				r_s0 := t0
 			end
-			// @loc tree.hydro:269
-			.L24:
+			// @loc tree.hydro:288
+			.L25:
 			if r_s0 >=u r_s2 then
-				goto .L25
+				goto .L26
 			end
-			// @loc tree.hydro:270
+			// @loc tree.hydro:289
 			r_s0 <<= 1
 			r_s0:32 := r_s0:32
-			goto .L24
-			.L25:
-			// @loc tree.hydro:272
+			goto .L25
+			.L26:
+			// @loc tree.hydro:291
 			t0 := r_s0
 			t0 <<= 4
 			r_s2 := t0
-			// @loc tree.hydro:273
+			// @loc tree.hydro:292
 			t0 = mem64[r_s1]
 			mem64[stack + frame.e0] = t0
 			a0 := t0
 			a1 := r_s2
 			invoke dom._doc_alloc
 			t0 := r0
-			.L26:
+			.L27:
 			r_s2 := t0
-			// @loc tree.hydro:274
+			// @loc tree.hydro:293
 			t0 := r_s2
 			if t0 == 0 then
-				// @loc tree.hydro:275
+				// @loc tree.hydro:294
 				r0 = 0
-				goto .L23
+				goto .L24
 			end
-			// @loc tree.hydro:277
-			t0 = mem32[r_s1 + 624]
+			// @loc tree.hydro:296
+			t0 = mem32[r_s1 + 648]
 			if t0 >u 0 then
-				// @loc tree.hydro:278
+				// @loc tree.hydro:297
 				t0 = mem64[r_s1]
 				mem64[stack + frame.e0] = t0
-				t0 = mem64[r_s1 + 616]
+				t0 = mem64[r_s1 + 640]
 				mem64[stack + frame.e1] = t0
-				t0 = mem32[r_s1 + 624]
+				t0 = mem32[r_s1 + 648]
 				t0 <<= 4
 				mem64[stack + frame.e2] = t0
 				a0 = mem64[stack + frame.e0]
 				a1 = mem64[stack + frame.e1]
 				a2 = mem64[stack + frame.e2]
 				invoke dom._doc_free
-				.L27:
+				.L28:
 			end
-			// @loc tree.hydro:280
+			// @loc tree.hydro:299
 			t0 := r_s2
-			mem64[r_s1 + 616] = t0
-			// @loc tree.hydro:281
+			mem64[r_s1 + 640] = t0
+			// @loc tree.hydro:300
 			t0 := r_s0
-			mem32[r_s1 + 624] = t0
-			// @loc tree.hydro:282
+			mem32[r_s1 + 648] = t0
+			// @loc tree.hydro:301
 			r0 = 1
-			.L23:
+			.L24:
 		end
 		ret
 	end
 
-// @hydro-local _oe_meta p const*Parser tree.hydro 285 2 0 0 8 7
-// @hydro-local _oe_meta i u32 tree.hydro 285 2 1 0 4 7
-// @loc tree.hydro:285
+// @hydro-local _oe_meta p const*Parser tree.hydro 304 2 0 0 8 7
+// @hydro-local _oe_meta i u32 tree.hydro 304 2 1 0 4 7
+// @loc tree.hydro:304
 align 4
 _oe_meta:
 	do
@@ -2181,8 +2267,8 @@ _oe_meta:
 		let r_s5 @ abi.arg0, r_s6 @ abi.arg1
 		frame locals(e0: u64), align 16
 			r_s6:32 := r_s6:32
-			// @loc tree.hydro:286
-			t0 = mem64[r_s5 + 568]
+			// @loc tree.hydro:305
+			t0 = mem64[r_s5 + 592]
 			mem64[stack + frame.e0] = t0
 			t0 := r_s6
 			t0 <<= 3
@@ -2190,14 +2276,14 @@ _oe_meta:
 			t0 += t1
 			t0 = mem32[t0 + 4]
 			r0 := t0
-			.L28:
+			.L29:
 		end
 		ret
 	end
 
-// @hydro-local _oe_atom p const*Parser tree.hydro 289 2 0 0 8 7
-// @hydro-local _oe_atom i u32 tree.hydro 289 2 1 0 4 7
-// @loc tree.hydro:289
+// @hydro-local _oe_atom p const*Parser tree.hydro 308 2 0 0 8 7
+// @hydro-local _oe_atom i u32 tree.hydro 308 2 1 0 4 7
+// @loc tree.hydro:308
 align 4
 _oe_atom:
 	do
@@ -2207,8 +2293,8 @@ _oe_atom:
 		let r_s5 @ abi.arg0, r_s6 @ abi.arg1
 		frame locals(e0: u64), align 16
 			r_s6:32 := r_s6:32
-			// @loc tree.hydro:290
-			t0 = mem64[r_s5 + 568]
+			// @loc tree.hydro:309
+			t0 = mem64[r_s5 + 592]
 			mem64[stack + frame.e0] = t0
 			t0 := r_s6
 			t0 <<= 3
@@ -2218,14 +2304,14 @@ _oe_atom:
 			t0 &= 65535
 			t0:32 := t0:32
 			r0 := t0
-			.L29:
+			.L30:
 		end
 		ret
 	end
 
-// @hydro-local _oe_ns p const*Parser tree.hydro 293 2 0 0 8 7
-// @hydro-local _oe_ns i u32 tree.hydro 293 2 1 0 4 7
-// @loc tree.hydro:293
+// @hydro-local _oe_ns p const*Parser tree.hydro 312 2 0 0 8 7
+// @hydro-local _oe_ns i u32 tree.hydro 312 2 1 0 4 7
+// @loc tree.hydro:312
 align 4
 _oe_ns:
 	do
@@ -2235,8 +2321,8 @@ _oe_ns:
 		let r_s5 @ abi.arg0, r_s6 @ abi.arg1
 		frame locals(e0: u64), align 16
 			r_s6:32 := r_s6:32
-			// @loc tree.hydro:294
-			t0 = mem64[r_s5 + 568]
+			// @loc tree.hydro:313
+			t0 = mem64[r_s5 + 592]
 			mem64[stack + frame.e0] = t0
 			t0 := r_s6
 			t0 <<= 3
@@ -2245,15 +2331,15 @@ _oe_ns:
 			t0 = mem32[t0 + 4]
 			t0 >>= 16
 			r0 := t0
-			.L30:
+			.L31:
 		end
 		ret
 	end
 
-// @hydro-local _oe_track_add p *Parser tree.hydro 297 2 0 0 8 7
-// @hydro-local _oe_track_add meta u32 tree.hydro 297 2 1 0 4 7
-// @hydro-local _oe_track_add ns u32 tree.hydro 298 2 3 0 4 6
-// @loc tree.hydro:297
+// @hydro-local _oe_track_add p *Parser tree.hydro 316 2 0 0 8 7
+// @hydro-local _oe_track_add meta u32 tree.hydro 316 2 1 0 4 7
+// @hydro-local _oe_track_add ns u32 tree.hydro 317 2 3 0 4 6
+// @loc tree.hydro:316
 align 4
 _oe_track_add:
 	do
@@ -2263,57 +2349,57 @@ _oe_track_add:
 		let r_s5 @ abi.arg0, r_s6 @ abi.arg1, r_s8 @ abi.arg3
 		frame locals(e0: u64), align 16
 			r_s6:32 := r_s6:32
-			// @loc tree.hydro:298
+			// @loc tree.hydro:317
 			t0 := r_s6
 			t0 >>= 16
 			r_s8 := t0
-			// @loc tree.hydro:299
+			// @loc tree.hydro:318
 			if r_s8 ~= 0 then
-				// @loc tree.hydro:300
-				t0 = mem16[r_s5 + 628]
+				// @loc tree.hydro:319
+				t0 = mem16[r_s5 + 652]
 				mem64[stack + frame.e0] = t0
 				t0 = 65535
 				t0 = zext16(t0)
 				t1 := t0
 				t0 = mem64[stack + frame.e0]
 				if t0 <u t1 then
-					// @loc tree.hydro:301
-					t0 = mem16[r_s5 + 628]
+					// @loc tree.hydro:320
+					t0 = mem16[r_s5 + 652]
 					t0 += 1
 					t0 = zext16(t0)
-					mem16[r_s5 + 628] = t0
+					mem16[r_s5 + 652] = t0
 				end
 			else
-				// @loc tree.hydro:303
+				// @loc tree.hydro:322
 				t0 := r_s6
 				t0 &= 65535
 				t0:32 := t0:32
 				if t0 == 130 then
-					// @loc tree.hydro:304
-					t0 = mem16[r_s5 + 630]
+					// @loc tree.hydro:323
+					t0 = mem16[r_s5 + 654]
 					mem64[stack + frame.e0] = t0
 					t0 = 65535
 					t0 = zext16(t0)
 					t1 := t0
 					t0 = mem64[stack + frame.e0]
 					if t0 <u t1 then
-						// @loc tree.hydro:305
-						t0 = mem16[r_s5 + 630]
+						// @loc tree.hydro:324
+						t0 = mem16[r_s5 + 654]
 						t0 += 1
 						t0 = zext16(t0)
-						mem16[r_s5 + 630] = t0
+						mem16[r_s5 + 654] = t0
 					end
 				end
 			end
-			.L31:
+			.L32:
 		end
 		ret
 	end
 
-// @hydro-local _oe_track_sub p *Parser tree.hydro 310 2 0 0 8 7
-// @hydro-local _oe_track_sub meta u32 tree.hydro 310 2 1 0 4 7
-// @hydro-local _oe_track_sub ns u32 tree.hydro 311 2 3 0 4 6
-// @loc tree.hydro:310
+// @hydro-local _oe_track_sub p *Parser tree.hydro 329 2 0 0 8 7
+// @hydro-local _oe_track_sub meta u32 tree.hydro 329 2 1 0 4 7
+// @hydro-local _oe_track_sub ns u32 tree.hydro 330 2 3 0 4 6
+// @loc tree.hydro:329
 align 4
 _oe_track_sub:
 	do
@@ -2323,69 +2409,69 @@ _oe_track_sub:
 		let r_s5 @ abi.arg0, r_s6 @ abi.arg1, r_s8 @ abi.arg3
 		frame locals(e0: u64), align 16
 			r_s6:32 := r_s6:32
-			// @loc tree.hydro:311
+			// @loc tree.hydro:330
 			t0 := r_s6
 			t0 >>= 16
 			r_s8 := t0
-			// @loc tree.hydro:312
+			// @loc tree.hydro:331
 			if r_s8 ~= 0 then
-				// @loc tree.hydro:313
-				t0 = mem16[r_s5 + 628]
+				// @loc tree.hydro:332
+				t0 = mem16[r_s5 + 652]
 				if t0 <=u 0 then
-					goto .L33
+					goto .L34
 				end
-				t0 = mem16[r_s5 + 628]
+				t0 = mem16[r_s5 + 652]
 				mem64[stack + frame.e0] = t0
 				t0 = 65535
 				t0 = zext16(t0)
 				t1 := t0
 				t0 = mem64[stack + frame.e0]
 				if t0 >=u t1 then
-					goto .L33
+					goto .L34
 				end
-				// @loc tree.hydro:314
-				t0 = mem16[r_s5 + 628]
+				// @loc tree.hydro:333
+				t0 = mem16[r_s5 + 652]
 				t0 -= 1
 				t0 = zext16(t0)
-				mem16[r_s5 + 628] = t0
-				.L33:
+				mem16[r_s5 + 652] = t0
+				.L34:
 			else
-				// @loc tree.hydro:316
+				// @loc tree.hydro:335
 				t0 := r_s6
 				t0 &= 65535
 				t0:32 := t0:32
 				if t0 == 130 then
-					// @loc tree.hydro:317
-					t0 = mem16[r_s5 + 630]
+					// @loc tree.hydro:336
+					t0 = mem16[r_s5 + 654]
 					if t0 <=u 0 then
-						goto .L34
+						goto .L35
 					end
-					t0 = mem16[r_s5 + 630]
+					t0 = mem16[r_s5 + 654]
 					mem64[stack + frame.e0] = t0
 					t0 = 65535
 					t0 = zext16(t0)
 					t1 := t0
 					t0 = mem64[stack + frame.e0]
 					if t0 >=u t1 then
-						goto .L34
+						goto .L35
 					end
-					// @loc tree.hydro:318
-					t0 = mem16[r_s5 + 630]
+					// @loc tree.hydro:337
+					t0 = mem16[r_s5 + 654]
 					t0 -= 1
 					t0 = zext16(t0)
-					mem16[r_s5 + 630] = t0
-					.L34:
+					mem16[r_s5 + 654] = t0
+					.L35:
 				end
 			end
-			.L32:
+			.L33:
 		end
 		ret
 	end
 
-// @hydro-local _oe_push_meta p *Parser tree.hydro 323 1 0 0 8 7
-// @hydro-local _oe_push_meta el_id u32 tree.hydro 323 1 2 0 4 7
-// @hydro-local _oe_push_meta meta u32 tree.hydro 323 1 1 0 4 7
-// @loc tree.hydro:323
+// @hydro-local _oe_push_meta p *Parser tree.hydro 342 1 0 0 8 7
+// @hydro-local _oe_push_meta el_id u32 tree.hydro 342 1 2 0 4 7
+// @hydro-local _oe_push_meta meta u32 tree.hydro 342 1 1 0 4 7
+// @loc tree.hydro:342
 align 4
 _oe_push_meta:
 	do
@@ -2399,38 +2485,38 @@ _oe_push_meta:
 			r_s2:32 := r_s2:32
 			r_s1 := a2
 			r_s1:32 := r_s1:32
-			// @loc tree.hydro:324
+			// @loc tree.hydro:343
 			a0 := r_s0
-			t0 = mem32[r_s0 + 576]
+			t0 = mem32[r_s0 + 600]
 			t0 += 1
 			t0:32 := t0:32
 			a1 := t0
 			invoke _oe_reserve
 			t0 := r0
 			if t0 ~= 0 then
-				goto .L36
+				goto .L37
 			end
-			// @loc tree.hydro:325
+			// @loc tree.hydro:344
 			t0 = 1
-			mem8[r_s0 + 680] = t0
-			// @loc tree.hydro:326
+			mem8[r_s0 + 704] = t0
+			// @loc tree.hydro:345
 			r0 = 0
-			goto .L35
-			.L36:
-			// @loc tree.hydro:328
-			t0 = mem64[r_s0 + 568]
+			goto .L36
+			.L37:
+			// @loc tree.hydro:347
+			t0 = mem64[r_s0 + 592]
 			mem64[stack + frame.e0] = t0
-			t0 = mem32[r_s0 + 576]
+			t0 = mem32[r_s0 + 600]
 			t0 <<= 3
 			t1 = mem64[stack + frame.e0]
 			t0 += t1
 			t1 := t0
 			t0 := r_s2
 			mem32[t1] = t0
-			// @loc tree.hydro:329
-			t0 = mem64[r_s0 + 568]
+			// @loc tree.hydro:348
+			t0 = mem64[r_s0 + 592]
 			mem64[stack + frame.e0] = t0
-			t0 = mem32[r_s0 + 576]
+			t0 = mem32[r_s0 + 600]
 			t0 <<= 3
 			t1 = mem64[stack + frame.e0]
 			t0 += t1
@@ -2438,62 +2524,62 @@ _oe_push_meta:
 			t1 := t0
 			t0 := r_s1
 			mem32[t1] = t0
-			// @loc tree.hydro:330
-			t0 = mem32[r_s0 + 576]
+			// @loc tree.hydro:349
+			t0 = mem32[r_s0 + 600]
 			t0 += 1
 			t0:32 := t0:32
-			mem32[r_s0 + 576] = t0
-			// @loc tree.hydro:331
+			mem32[r_s0 + 600] = t0
+			// @loc tree.hydro:350
 			t0 := r_s1
 			t0 >>= 16
 			mem64[stack + frame.e0] = t0
 			if t0 ~= 0 then
-				t0 = mem16[r_s0 + 628]
+				t0 = mem16[r_s0 + 652]
 				mem64[stack + frame.e1] = t0
 				t0 = 65535
 				t0 = zext16(t0)
 				t1 := t0
 				t0 = mem64[stack + frame.e1]
 				if t0 <u t1 then
-					t0 = mem16[r_s0 + 628]
+					t0 = mem16[r_s0 + 652]
 					t0 += 1
 					t0 = zext16(t0)
-					mem16[r_s0 + 628] = t0
+					mem16[r_s0 + 652] = t0
 				end
 			else
 				t0 := r_s1
 				t0 &= 65535
 				t0:32 := t0:32
 				if t0 == 130 then
-					t0 = mem16[r_s0 + 630]
+					t0 = mem16[r_s0 + 654]
 					mem64[stack + frame.e1] = t0
 					t0 = 65535
 					t0 = zext16(t0)
 					t1 := t0
 					t0 = mem64[stack + frame.e1]
 					if t0 <u t1 then
-						t0 = mem16[r_s0 + 630]
+						t0 = mem16[r_s0 + 654]
 						t0 += 1
 						t0 = zext16(t0)
-						mem16[r_s0 + 630] = t0
+						mem16[r_s0 + 654] = t0
 					end
 				end
 			end
-			.L37:
-			// @loc tree.hydro:332
+			.L38:
+			// @loc tree.hydro:351
 			r0 = 1
-			.L35:
+			.L36:
 		end
 		ret
 	end
 
-// @hydro-local _oe_push p *Parser tree.hydro 335 1 0 0 8 7
-// @hydro-local _oe_push el_id u32 tree.hydro 335 1 1 0 4 7
-// @hydro-local _oe_push n *dom.DomNode tree.hydro 336 1 2 0 8 6
-// @hydro-local _oe_push atom u32 tree.hydro 337 1 3 0 4 6
-// @hydro-local _oe_push ns u32 tree.hydro 338 1 2 0 4 6
-// @hydro-local _oe_push meta u32 tree.hydro 339 1 2 0 4 6
-// @loc tree.hydro:335
+// @hydro-local _oe_push p *Parser tree.hydro 354 1 0 0 8 7
+// @hydro-local _oe_push el_id u32 tree.hydro 354 1 1 0 4 7
+// @hydro-local _oe_push n *dom.DomNode tree.hydro 355 1 2 0 8 6
+// @hydro-local _oe_push atom u32 tree.hydro 356 1 3 0 4 6
+// @hydro-local _oe_push ns u32 tree.hydro 357 1 2 0 4 6
+// @hydro-local _oe_push meta u32 tree.hydro 358 1 2 0 4 6
+// @loc tree.hydro:354
 align 4
 _oe_push:
 	do
@@ -2505,37 +2591,37 @@ _oe_push:
 			r_s0 := a0
 			r_s1 := a1
 			r_s1:32 := r_s1:32
-			// @loc tree.hydro:336
+			// @loc tree.hydro:355
 			t0 = mem64[r_s0]
 			mem64[stack + frame.e0] = t0
 			if r_s1 == 0 then
-				goto .L41
+				goto .L42
 			end
 			t0 = mem64[stack + frame.e0]
 			t0 = mem32[t0 + 32]
 			if r_s1 <u t0 then
-				goto .L40
+				goto .L41
 			end
-			.L41:
+			.L42:
 			t0 = 0
-			goto .L39
-			.L40:
+			goto .L40
+			.L41:
 			a0 = mem64[stack + frame.e0]
 			a1 := r_s1
 			invoke dom._node_at
 			t0 := r0
-			.L39:
+			.L40:
 			r_s2 := t0
-			// @loc tree.hydro:337
+			// @loc tree.hydro:356
 			t0 = mem16[r_s2 + 2]
 			r_s3 := t0
-			// @loc tree.hydro:338
+			// @loc tree.hydro:357
 			t0 = mem16[r_s2]
 			t0 >>= 3
 			t0 &= 7
 			t0 = zext16(t0)
 			r_s2 := t0
-			// @loc tree.hydro:339
+			// @loc tree.hydro:358
 			t0 := r_s3
 			t0 &= 65535
 			t0:32 := t0:32
@@ -2547,20 +2633,20 @@ _oe_push:
 			t0 = mem64[stack + frame.e0]
 			t0 |= t1
 			r_s2 := t0
-			// @loc tree.hydro:340
+			// @loc tree.hydro:359
 			a0 := r_s0
 			a1 := r_s1
 			a2 := r_s2
 			invoke _oe_push_meta
-			.L38:
+			.L39:
 		end
 		ret
 	end
 
-// @hydro-local _oe_pop p *Parser tree.hydro 343 1 0 0 8 7
-// @hydro-local _oe_pop node u32 tree.hydro 348 1 1 0 4 6
-// @hydro-local _oe_pop meta u32 tree.hydro 349 1 2 0 4 6
-// @loc tree.hydro:343
+// @hydro-local _oe_pop p *Parser tree.hydro 362 1 0 0 8 7
+// @hydro-local _oe_pop node u32 tree.hydro 367 1 1 0 4 6
+// @hydro-local _oe_pop meta u32 tree.hydro 368 1 2 0 4 6
+// @loc tree.hydro:362
 align 4
 _oe_pop:
 	do
@@ -2570,51 +2656,51 @@ _oe_pop:
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
 		frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(e0: u64), align 16
 			r_s0 := a0
-			// @loc tree.hydro:344
-			t0 = mem32[r_s0 + 576]
+			// @loc tree.hydro:363
+			t0 = mem32[r_s0 + 600]
 			if t0 == 0 then
-				// @loc tree.hydro:345
+				// @loc tree.hydro:364
 				r0 = 0
-				goto .L42
+				goto .L43
 			end
-			// @loc tree.hydro:347
-			t0 = mem32[r_s0 + 576]
+			// @loc tree.hydro:366
+			t0 = mem32[r_s0 + 600]
 			t0 -= 1
 			t0:32 := t0:32
-			mem32[r_s0 + 576] = t0
-			// @loc tree.hydro:348
-			t0 = mem64[r_s0 + 568]
+			mem32[r_s0 + 600] = t0
+			// @loc tree.hydro:367
+			t0 = mem64[r_s0 + 592]
 			mem64[stack + frame.e0] = t0
-			t0 = mem32[r_s0 + 576]
+			t0 = mem32[r_s0 + 600]
 			t0 <<= 3
 			t1 = mem64[stack + frame.e0]
 			t0 += t1
 			t0 = mem32[t0]
 			r_s1 := t0
-			// @loc tree.hydro:349
-			t0 = mem64[r_s0 + 568]
+			// @loc tree.hydro:368
+			t0 = mem64[r_s0 + 592]
 			mem64[stack + frame.e0] = t0
-			t0 = mem32[r_s0 + 576]
+			t0 = mem32[r_s0 + 600]
 			t0 <<= 3
 			t1 = mem64[stack + frame.e0]
 			t0 += t1
 			t0 = mem32[t0 + 4]
 			r_s2 := t0
-			// @loc tree.hydro:350
+			// @loc tree.hydro:369
 			a0 := r_s0
 			a1 := r_s2
 			invoke _oe_track_sub
-			// @loc tree.hydro:351
+			// @loc tree.hydro:370
 			r0 := r_s1
-			.L42:
+			.L43:
 		end
 		ret
 	end
 
-// @hydro-local _oe_index p const*Parser tree.hydro 354 2 0 0 8 7
-// @hydro-local _oe_index node_id u32 tree.hydro 354 2 1 0 4 7
-// @hydro-local _oe_index i i32 tree.hydro 355 2 3 0 4 6
-// @loc tree.hydro:354
+// @hydro-local _oe_index p const*Parser tree.hydro 373 2 0 0 8 7
+// @hydro-local _oe_index node_id u32 tree.hydro 373 2 1 0 4 7
+// @hydro-local _oe_index i i32 tree.hydro 374 2 3 0 4 6
+// @loc tree.hydro:373
 align 4
 _oe_index:
 	do
@@ -2624,19 +2710,19 @@ _oe_index:
 		let r_s5 @ abi.arg0, r_s6 @ abi.arg1, r_s8 @ abi.arg3
 		frame locals(e0: u64), align 16
 			r_s6:32 := r_s6:32
-			// @loc tree.hydro:355
-			t0 = mem32[r_s5 + 576]
+			// @loc tree.hydro:374
+			t0 = mem32[r_s5 + 600]
 			t0 = sext32(t0)
 			t0 -= 1
 			t0 = sext32(t0)
 			r_s8 := t0
-			// @loc tree.hydro:356
-			.L44:
+			// @loc tree.hydro:375
+			.L45:
 			if r_s8 <s 0 then
-				goto .L45
+				goto .L46
 			end
-			// @loc tree.hydro:357
-			t0 = mem64[r_s5 + 568]
+			// @loc tree.hydro:376
+			t0 = mem64[r_s5 + 592]
 			mem64[stack + frame.e0] = t0
 			t0 := r_s8
 			t0 <<= 3
@@ -2644,30 +2730,30 @@ _oe_index:
 			t0 += t1
 			t0 = mem32[t0]
 			if t0 == r_s6 then
-				// @loc tree.hydro:358
+				// @loc tree.hydro:377
 				r0 := r_s8
-				goto .L43
+				goto .L44
 			end
-			// @loc tree.hydro:360
+			// @loc tree.hydro:379
 			r_s8 -= 1
 			r_s8 = sext32(r_s8)
-			goto .L44
-			.L45:
-			// @loc tree.hydro:362
+			goto .L45
+			.L46:
+			// @loc tree.hydro:381
 			movi @t0, 18446744073709551615
 			r0 := t0
-			.L43:
+			.L44:
 		end
 		ret
 	end
 
-// @hydro-local _oe_remove_node p *Parser tree.hydro 365 1 1 0 8 7
-// @hydro-local _oe_remove_node node_id u32 tree.hydro 365 1 0 0 4 7
-// @hydro-local _oe_remove_node idx i32 tree.hydro 366 1 0 0 4 6
-// @hydro-local _oe_remove_node i u32 tree.hydro 370 1 0 0 4 6
-// @hydro-local _oe_remove_node old_meta u32 tree.hydro 371 1 3 0 4 6
-// @hydro-local _oe_remove_node last u32 tree.hydro 372 1 2 0 4 6
-// @loc tree.hydro:365
+// @hydro-local _oe_remove_node p *Parser tree.hydro 384 1 1 0 8 7
+// @hydro-local _oe_remove_node node_id u32 tree.hydro 384 1 0 0 4 7
+// @hydro-local _oe_remove_node idx i32 tree.hydro 385 1 0 0 4 6
+// @hydro-local _oe_remove_node i u32 tree.hydro 389 1 0 0 4 6
+// @hydro-local _oe_remove_node old_meta u32 tree.hydro 390 1 3 0 4 6
+// @hydro-local _oe_remove_node last u32 tree.hydro 391 1 2 0 4 6
+// @loc tree.hydro:384
 align 4
 _oe_remove_node:
 	do
@@ -2679,25 +2765,25 @@ _oe_remove_node:
 			r_s1 := a0
 			r_s0 := a1
 			r_s0:32 := r_s0:32
-			// @loc tree.hydro:366
+			// @loc tree.hydro:385
 			a0 := r_s1
 			a1 := r_s0
 			invoke _oe_index
 			t0 := r0
 			t0 = sext32(t0)
 			r_s0 := t0
-			// @loc tree.hydro:367
+			// @loc tree.hydro:386
 			if r_s0 <s 0 then
-				// @loc tree.hydro:368
+				// @loc tree.hydro:387
 				r0 = 0
-				goto .L46
+				goto .L47
 			end
-			// @loc tree.hydro:370
+			// @loc tree.hydro:389
 			t0 := r_s0
 			t0:32 := t0:32
 			r_s0 := t0
-			// @loc tree.hydro:371
-			t0 = mem64[r_s1 + 568]
+			// @loc tree.hydro:390
+			t0 = mem64[r_s1 + 592]
 			mem64[stack + frame.e0] = t0
 			t0 := r_s0
 			t0 <<= 3
@@ -2705,25 +2791,25 @@ _oe_remove_node:
 			t0 += t1
 			t0 = mem32[t0 + 4]
 			r_s3 := t0
-			// @loc tree.hydro:372
-			t0 = mem32[r_s1 + 576]
+			// @loc tree.hydro:391
+			t0 = mem32[r_s1 + 600]
 			t0 -= 1
 			t0:32 := t0:32
 			r_s2 := t0
-			// @loc tree.hydro:373
-			.L47:
+			// @loc tree.hydro:392
+			.L48:
 			if r_s0 >=u r_s2 then
-				goto .L48
+				goto .L49
 			end
-			// @loc tree.hydro:374
-			t0 = mem64[r_s1 + 568]
+			// @loc tree.hydro:393
+			t0 = mem64[r_s1 + 592]
 			mem64[stack + frame.e0] = t0
 			t0 := r_s0
 			t0 <<= 3
 			t1 = mem64[stack + frame.e0]
 			t0 += t1
 			mem64[stack + frame.e0] = t0
-			t0 = mem64[r_s1 + 568]
+			t0 = mem64[r_s1 + 592]
 			mem64[stack + frame.e1] = t0
 			t0 := r_s0
 			t0 += 1
@@ -2734,8 +2820,8 @@ _oe_remove_node:
 			t0 = mem32[t0]
 			t1 = mem64[stack + frame.e0]
 			mem32[t1] = t0
-			// @loc tree.hydro:375
-			t0 = mem64[r_s1 + 568]
+			// @loc tree.hydro:394
+			t0 = mem64[r_s1 + 592]
 			mem64[stack + frame.e0] = t0
 			t0 := r_s0
 			t0 <<= 3
@@ -2743,7 +2829,7 @@ _oe_remove_node:
 			t0 += t1
 			t0 += 4
 			mem64[stack + frame.e0] = t0
-			t0 = mem64[r_s1 + 568]
+			t0 = mem64[r_s1 + 592]
 			mem64[stack + frame.e1] = t0
 			t0 := r_s0
 			t0 += 1
@@ -2754,37 +2840,37 @@ _oe_remove_node:
 			t0 = mem32[t0 + 4]
 			t1 = mem64[stack + frame.e0]
 			mem32[t1] = t0
-			// @loc tree.hydro:376
+			// @loc tree.hydro:395
 			r_s0 += 1
 			r_s0:32 := r_s0:32
-			goto .L47
-			.L48:
-			// @loc tree.hydro:378
-			t0 = mem32[r_s1 + 576]
+			goto .L48
+			.L49:
+			// @loc tree.hydro:397
+			t0 = mem32[r_s1 + 600]
 			t0 -= 1
 			t0:32 := t0:32
-			mem32[r_s1 + 576] = t0
-			// @loc tree.hydro:379
+			mem32[r_s1 + 600] = t0
+			// @loc tree.hydro:398
 			a0 := r_s1
 			a1 := r_s3
 			invoke _oe_track_sub
-			// @loc tree.hydro:380
+			// @loc tree.hydro:399
 			r0 = 1
-			.L46:
+			.L47:
 		end
 		ret
 	end
 
-// @hydro-local _oe_replace_node p *Parser tree.hydro 383 1 0 0 8 7
-// @hydro-local _oe_replace_node old_node u32 tree.hydro 383 1 1 0 4 7
-// @hydro-local _oe_replace_node new_node u32 tree.hydro 383 1 2 0 4 7
-// @hydro-local _oe_replace_node idx i32 tree.hydro 384 1 1 0 4 6
-// @hydro-local _oe_replace_node old_meta u32 tree.hydro 388 1 4 0 4 6
-// @hydro-local _oe_replace_node n *dom.DomNode tree.hydro 389 1 3 0 8 6
-// @hydro-local _oe_replace_node atom u32 tree.hydro 390 0 0 0 4 2
-// @hydro-local _oe_replace_node ns u32 tree.hydro 391 1 3 0 4 6
-// @hydro-local _oe_replace_node new_meta u32 tree.hydro 392 1 3 0 4 6
-// @loc tree.hydro:383
+// @hydro-local _oe_replace_node p *Parser tree.hydro 402 1 0 0 8 7
+// @hydro-local _oe_replace_node old_node u32 tree.hydro 402 1 1 0 4 7
+// @hydro-local _oe_replace_node new_node u32 tree.hydro 402 1 2 0 4 7
+// @hydro-local _oe_replace_node idx i32 tree.hydro 403 1 1 0 4 6
+// @hydro-local _oe_replace_node old_meta u32 tree.hydro 407 1 4 0 4 6
+// @hydro-local _oe_replace_node n *dom.DomNode tree.hydro 408 1 3 0 8 6
+// @hydro-local _oe_replace_node atom u32 tree.hydro 409 0 0 0 4 2
+// @hydro-local _oe_replace_node ns u32 tree.hydro 410 1 3 0 4 6
+// @hydro-local _oe_replace_node new_meta u32 tree.hydro 411 1 3 0 4 6
+// @loc tree.hydro:402
 align 4
 _oe_replace_node:
 	do
@@ -2798,21 +2884,21 @@ _oe_replace_node:
 			r_s1:32 := r_s1:32
 			r_s2 := a2
 			r_s2:32 := r_s2:32
-			// @loc tree.hydro:384
+			// @loc tree.hydro:403
 			a0 := r_s0
 			a1 := r_s1
 			invoke _oe_index
 			t0 := r0
 			t0 = sext32(t0)
 			r_s1 := t0
-			// @loc tree.hydro:385
+			// @loc tree.hydro:404
 			if r_s1 <s 0 then
-				// @loc tree.hydro:386
+				// @loc tree.hydro:405
 				r0 = 0
-				goto .L49
+				goto .L50
 			end
-			// @loc tree.hydro:388
-			t0 = mem64[r_s0 + 568]
+			// @loc tree.hydro:407
+			t0 = mem64[r_s0 + 592]
 			mem64[stack + frame.e0] = t0
 			t0 := r_s1
 			t0 <<= 3
@@ -2820,37 +2906,37 @@ _oe_replace_node:
 			t0 += t1
 			t0 = mem32[t0 + 4]
 			r_s4 := t0
-			// @loc tree.hydro:389
+			// @loc tree.hydro:408
 			t0 = mem64[r_s0]
 			mem64[stack + frame.e0] = t0
 			if r_s2 == 0 then
-				goto .L52
+				goto .L53
 			end
 			t0 = mem64[stack + frame.e0]
 			t0 = mem32[t0 + 32]
 			if r_s2 <u t0 then
-				goto .L51
+				goto .L52
 			end
-			.L52:
+			.L53:
 			t0 = 0
-			goto .L50
-			.L51:
+			goto .L51
+			.L52:
 			a0 = mem64[stack + frame.e0]
 			a1 := r_s2
 			invoke dom._node_at
 			t0 := r0
-			.L50:
+			.L51:
 			r_s3 := t0
-			// @loc tree.hydro:390
+			// @loc tree.hydro:409
 			t0 = mem16[r_s3 + 2]
 			mem64[stack + frame.l6] = t0
-			// @loc tree.hydro:391
+			// @loc tree.hydro:410
 			t0 = mem16[r_s3]
 			t0 >>= 3
 			t0 &= 7
 			t0 = zext16(t0)
 			r_s3 := t0
-			// @loc tree.hydro:392
+			// @loc tree.hydro:411
 			t0 = mem64[stack + frame.l6]
 			t0 &= 65535
 			t0:32 := t0:32
@@ -2862,8 +2948,8 @@ _oe_replace_node:
 			t0 = mem64[stack + frame.e0]
 			t0 |= t1
 			r_s3 := t0
-			// @loc tree.hydro:393
-			t0 = mem64[r_s0 + 568]
+			// @loc tree.hydro:412
+			t0 = mem64[r_s0 + 592]
 			mem64[stack + frame.e0] = t0
 			t0 := r_s1
 			t0 <<= 3
@@ -2872,8 +2958,8 @@ _oe_replace_node:
 			t1 := t0
 			t0 := r_s2
 			mem32[t1] = t0
-			// @loc tree.hydro:394
-			t0 = mem64[r_s0 + 568]
+			// @loc tree.hydro:413
+			t0 = mem64[r_s0 + 592]
 			mem64[stack + frame.e0] = t0
 			t0 := r_s1
 			t0 <<= 3
@@ -2883,65 +2969,65 @@ _oe_replace_node:
 			t1 := t0
 			t0 := r_s3
 			mem32[t1] = t0
-			// @loc tree.hydro:395
+			// @loc tree.hydro:414
 			a0 := r_s0
 			a1 := r_s4
 			invoke _oe_track_sub
-			// @loc tree.hydro:396
+			// @loc tree.hydro:415
 			t0 := r_s3
 			t0 >>= 16
 			mem64[stack + frame.e0] = t0
 			if t0 ~= 0 then
-				t0 = mem16[r_s0 + 628]
+				t0 = mem16[r_s0 + 652]
 				mem64[stack + frame.e1] = t0
 				t0 = 65535
 				t0 = zext16(t0)
 				t1 := t0
 				t0 = mem64[stack + frame.e1]
 				if t0 <u t1 then
-					t0 = mem16[r_s0 + 628]
+					t0 = mem16[r_s0 + 652]
 					t0 += 1
 					t0 = zext16(t0)
-					mem16[r_s0 + 628] = t0
+					mem16[r_s0 + 652] = t0
 				end
 			else
 				t0 := r_s3
 				t0 &= 65535
 				t0:32 := t0:32
 				if t0 == 130 then
-					t0 = mem16[r_s0 + 630]
+					t0 = mem16[r_s0 + 654]
 					mem64[stack + frame.e1] = t0
 					t0 = 65535
 					t0 = zext16(t0)
 					t1 := t0
 					t0 = mem64[stack + frame.e1]
 					if t0 <u t1 then
-						t0 = mem16[r_s0 + 630]
+						t0 = mem16[r_s0 + 654]
 						t0 += 1
 						t0 = zext16(t0)
-						mem16[r_s0 + 630] = t0
+						mem16[r_s0 + 654] = t0
 					end
 				end
 			end
-			.L53:
-			// @loc tree.hydro:397
+			.L54:
+			// @loc tree.hydro:416
 			r0 = 1
-			.L49:
+			.L50:
 		end
 		ret
 	end
 
-// @hydro-local _oe_insert_below p *Parser tree.hydro 400 1 1 0 8 7
-// @hydro-local _oe_insert_below node_id u32 tree.hydro 400 1 3 0 4 7
-// @hydro-local _oe_insert_below below_node u32 tree.hydro 400 1 0 0 4 7
-// @hydro-local _oe_insert_below idx i32 tree.hydro 402 1 0 0 4 6
-// @hydro-local _oe_insert_below pos u32 tree.hydro 410 1 2 0 4 6
-// @hydro-local _oe_insert_below last u32 tree.hydro 411 1 0 0 4 6
-// @hydro-local _oe_insert_below n *dom.DomNode tree.hydro 417 1 0 0 8 6
-// @hydro-local _oe_insert_below atom u32 tree.hydro 418 1 4 0 4 6
-// @hydro-local _oe_insert_below ns u32 tree.hydro 419 1 0 0 4 6
-// @hydro-local _oe_insert_below new_meta u32 tree.hydro 420 1 0 0 4 6
-// @loc tree.hydro:400
+// @hydro-local _oe_insert_below p *Parser tree.hydro 419 1 1 0 8 7
+// @hydro-local _oe_insert_below node_id u32 tree.hydro 419 1 3 0 4 7
+// @hydro-local _oe_insert_below below_node u32 tree.hydro 419 1 0 0 4 7
+// @hydro-local _oe_insert_below idx i32 tree.hydro 421 1 0 0 4 6
+// @hydro-local _oe_insert_below pos u32 tree.hydro 429 1 2 0 4 6
+// @hydro-local _oe_insert_below last u32 tree.hydro 430 1 0 0 4 6
+// @hydro-local _oe_insert_below n *dom.DomNode tree.hydro 436 1 0 0 8 6
+// @hydro-local _oe_insert_below atom u32 tree.hydro 437 1 4 0 4 6
+// @hydro-local _oe_insert_below ns u32 tree.hydro 438 1 0 0 4 6
+// @hydro-local _oe_insert_below new_meta u32 tree.hydro 439 1 0 0 4 6
+// @loc tree.hydro:419
 align 4
 _oe_insert_below:
 	do
@@ -2955,60 +3041,60 @@ _oe_insert_below:
 			r_s3:32 := r_s3:32
 			r_s0 := a2
 			r_s0:32 := r_s0:32
-			// @loc tree.hydro:402
+			// @loc tree.hydro:421
 			a0 := r_s1
 			a1 := r_s0
 			invoke _oe_index
 			t0 := r0
 			t0 = sext32(t0)
 			r_s0 := t0
-			// @loc tree.hydro:403
+			// @loc tree.hydro:422
 			if r_s0 <s 0 then
-				// @loc tree.hydro:404
+				// @loc tree.hydro:423
 				r0 = 0
-				goto .L54
+				goto .L55
 			end
-			// @loc tree.hydro:406
+			// @loc tree.hydro:425
 			a0 := r_s1
-			t0 = mem32[r_s1 + 576]
+			t0 = mem32[r_s1 + 600]
 			t0 += 1
 			t0:32 := t0:32
 			a1 := t0
 			invoke _oe_reserve
 			t0 := r0
 			if t0 ~= 0 then
-				goto .L55
+				goto .L56
 			end
-			// @loc tree.hydro:407
+			// @loc tree.hydro:426
 			t0 = 1
-			mem8[r_s1 + 680] = t0
-			// @loc tree.hydro:408
+			mem8[r_s1 + 704] = t0
+			// @loc tree.hydro:427
 			r0 = 0
-			goto .L54
-			.L55:
-			// @loc tree.hydro:410
+			goto .L55
+			.L56:
+			// @loc tree.hydro:429
 			t0 := r_s0
 			t0:32 := t0:32
 			t0 += 1
 			t0:32 := t0:32
 			r_s2 := t0
-			// @loc tree.hydro:411
-			t0 = mem32[r_s1 + 576]
+			// @loc tree.hydro:430
+			t0 = mem32[r_s1 + 600]
 			r_s0 := t0
-			// @loc tree.hydro:412
-			.L56:
+			// @loc tree.hydro:431
+			.L57:
 			if r_s0 <=u r_s2 then
-				goto .L57
+				goto .L58
 			end
-			// @loc tree.hydro:413
-			t0 = mem64[r_s1 + 568]
+			// @loc tree.hydro:432
+			t0 = mem64[r_s1 + 592]
 			mem64[stack + frame.e0] = t0
 			t0 := r_s0
 			t0 <<= 3
 			t1 = mem64[stack + frame.e0]
 			t0 += t1
 			mem64[stack + frame.e0] = t0
-			t0 = mem64[r_s1 + 568]
+			t0 = mem64[r_s1 + 592]
 			mem64[stack + frame.e1] = t0
 			t0 := r_s0
 			t0 -= 1
@@ -3019,8 +3105,8 @@ _oe_insert_below:
 			t0 = mem32[t0]
 			t1 = mem64[stack + frame.e0]
 			mem32[t1] = t0
-			// @loc tree.hydro:414
-			t0 = mem64[r_s1 + 568]
+			// @loc tree.hydro:433
+			t0 = mem64[r_s1 + 592]
 			mem64[stack + frame.e0] = t0
 			t0 := r_s0
 			t0 <<= 3
@@ -3028,7 +3114,7 @@ _oe_insert_below:
 			t0 += t1
 			t0 += 4
 			mem64[stack + frame.e0] = t0
-			t0 = mem64[r_s1 + 568]
+			t0 = mem64[r_s1 + 592]
 			mem64[stack + frame.e1] = t0
 			t0 := r_s0
 			t0 -= 1
@@ -3039,42 +3125,42 @@ _oe_insert_below:
 			t0 = mem32[t0 + 4]
 			t1 = mem64[stack + frame.e0]
 			mem32[t1] = t0
-			// @loc tree.hydro:415
+			// @loc tree.hydro:434
 			r_s0 -= 1
 			r_s0:32 := r_s0:32
-			goto .L56
-			.L57:
-			// @loc tree.hydro:417
+			goto .L57
+			.L58:
+			// @loc tree.hydro:436
 			t0 = mem64[r_s1]
 			mem64[stack + frame.e0] = t0
 			if r_s3 == 0 then
-				goto .L60
+				goto .L61
 			end
 			t0 = mem64[stack + frame.e0]
 			t0 = mem32[t0 + 32]
 			if r_s3 <u t0 then
-				goto .L59
+				goto .L60
 			end
-			.L60:
+			.L61:
 			t0 = 0
-			goto .L58
-			.L59:
+			goto .L59
+			.L60:
 			a0 = mem64[stack + frame.e0]
 			a1 := r_s3
 			invoke dom._node_at
 			t0 := r0
-			.L58:
+			.L59:
 			r_s0 := t0
-			// @loc tree.hydro:418
+			// @loc tree.hydro:437
 			t0 = mem16[r_s0 + 2]
 			r_s4 := t0
-			// @loc tree.hydro:419
+			// @loc tree.hydro:438
 			t0 = mem16[r_s0]
 			t0 >>= 3
 			t0 &= 7
 			t0 = zext16(t0)
 			r_s0 := t0
-			// @loc tree.hydro:420
+			// @loc tree.hydro:439
 			t0 := r_s4
 			t0 &= 65535
 			t0:32 := t0:32
@@ -3086,8 +3172,8 @@ _oe_insert_below:
 			t0 = mem64[stack + frame.e0]
 			t0 |= t1
 			r_s0 := t0
-			// @loc tree.hydro:421
-			t0 = mem64[r_s1 + 568]
+			// @loc tree.hydro:440
+			t0 = mem64[r_s1 + 592]
 			mem64[stack + frame.e0] = t0
 			t0 := r_s2
 			t0 <<= 3
@@ -3096,8 +3182,8 @@ _oe_insert_below:
 			t1 := t0
 			t0 := r_s3
 			mem32[t1] = t0
-			// @loc tree.hydro:422
-			t0 = mem64[r_s1 + 568]
+			// @loc tree.hydro:441
+			t0 = mem64[r_s1 + 592]
 			mem64[stack + frame.e0] = t0
 			t0 := r_s2
 			t0 <<= 3
@@ -3107,57 +3193,57 @@ _oe_insert_below:
 			t1 := t0
 			t0 := r_s0
 			mem32[t1] = t0
-			// @loc tree.hydro:423
-			t0 = mem32[r_s1 + 576]
+			// @loc tree.hydro:442
+			t0 = mem32[r_s1 + 600]
 			t0 += 1
 			t0:32 := t0:32
-			mem32[r_s1 + 576] = t0
-			// @loc tree.hydro:424
+			mem32[r_s1 + 600] = t0
+			// @loc tree.hydro:443
 			t0 := r_s0
 			t0 >>= 16
 			mem64[stack + frame.e0] = t0
 			if t0 ~= 0 then
-				t0 = mem16[r_s1 + 628]
+				t0 = mem16[r_s1 + 652]
 				mem64[stack + frame.e1] = t0
 				t0 = 65535
 				t0 = zext16(t0)
 				t1 := t0
 				t0 = mem64[stack + frame.e1]
 				if t0 <u t1 then
-					t0 = mem16[r_s1 + 628]
+					t0 = mem16[r_s1 + 652]
 					t0 += 1
 					t0 = zext16(t0)
-					mem16[r_s1 + 628] = t0
+					mem16[r_s1 + 652] = t0
 				end
 			else
 				t0 := r_s0
 				t0 &= 65535
 				t0:32 := t0:32
 				if t0 == 130 then
-					t0 = mem16[r_s1 + 630]
+					t0 = mem16[r_s1 + 654]
 					mem64[stack + frame.e1] = t0
 					t0 = 65535
 					t0 = zext16(t0)
 					t1 := t0
 					t0 = mem64[stack + frame.e1]
 					if t0 <u t1 then
-						t0 = mem16[r_s1 + 630]
+						t0 = mem16[r_s1 + 654]
 						t0 += 1
 						t0 = zext16(t0)
-						mem16[r_s1 + 630] = t0
+						mem16[r_s1 + 654] = t0
 					end
 				end
 			end
-			.L61:
-			// @loc tree.hydro:425
+			.L62:
+			// @loc tree.hydro:444
 			r0 = 1
-			.L54:
+			.L55:
 		end
 		ret
 	end
 
-// @hydro-local _current_node p const*Parser tree.hydro 428 2 0 0 8 7
-// @loc tree.hydro:428
+// @hydro-local _current_node p const*Parser tree.hydro 447 2 0 0 8 7
+// @loc tree.hydro:447
 align 4
 _current_node:
 	do
@@ -3166,17 +3252,17 @@ _current_node:
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s5 @ abi.arg0
 		frame locals(e0: u64), align 16
-			// @loc tree.hydro:429
-			t0 = mem32[r_s5 + 576]
+			// @loc tree.hydro:448
+			t0 = mem32[r_s5 + 600]
 			if t0 == 0 then
-				// @loc tree.hydro:430
+				// @loc tree.hydro:449
 				r0 = 0
-				goto .L62
+				goto .L63
 			end
-			// @loc tree.hydro:432
-			t0 = mem64[r_s5 + 568]
+			// @loc tree.hydro:451
+			t0 = mem64[r_s5 + 592]
 			mem64[stack + frame.e0] = t0
-			t0 = mem32[r_s5 + 576]
+			t0 = mem32[r_s5 + 600]
 			t0 -= 1
 			t0:32 := t0:32
 			t0 <<= 3
@@ -3184,13 +3270,13 @@ _current_node:
 			t0 += t1
 			t0 = mem32[t0]
 			r0 := t0
-			.L62:
+			.L63:
 		end
 		ret
 	end
 
-// @hydro-local _adjusted_current_node p const*Parser tree.hydro 435 1 0 0 8 7
-// @loc tree.hydro:435
+// @hydro-local _adjusted_current_node p const*Parser tree.hydro 454 1 0 0 8 7
+// @loc tree.hydro:454
 align 4
 _adjusted_current_node:
 	do
@@ -3200,44 +3286,44 @@ _adjusted_current_node:
 		let r_s0 @ abi.s0
 		frame save abi.lr, abi.s0, locals(e0: u64), align 16
 			r_s0 := a0
-			// @loc tree.hydro:436
-			t0 = mem8[r_s0 + 675]
+			// @loc tree.hydro:455
+			t0 = mem8[r_s0 + 699]
 			if t0 == 0 then
-				goto .L64
-			end
-			t0 = mem32[r_s0 + 576]
-			if t0 ~= 1 then
-				goto .L64
-			end
-			// @loc tree.hydro:437
-			t0 = mem32[r_s0 + 664]
-			r0 := t0
-			goto .L63
-			.L64:
-			// @loc tree.hydro:439
-			t0 = mem32[r_s0 + 576]
-			if t0 == 0 then
-				t0 = 0
 				goto .L65
 			end
-			t0 = mem64[r_s0 + 568]
+			t0 = mem32[r_s0 + 600]
+			if t0 ~= 1 then
+				goto .L65
+			end
+			// @loc tree.hydro:456
+			t0 = mem32[r_s0 + 688]
+			r0 := t0
+			goto .L64
+			.L65:
+			// @loc tree.hydro:458
+			t0 = mem32[r_s0 + 600]
+			if t0 == 0 then
+				t0 = 0
+				goto .L66
+			end
+			t0 = mem64[r_s0 + 592]
 			mem64[stack + frame.e0] = t0
-			t0 = mem32[r_s0 + 576]
+			t0 = mem32[r_s0 + 600]
 			t0 -= 1
 			t0:32 := t0:32
 			t0 <<= 3
 			t1 = mem64[stack + frame.e0]
 			t0 += t1
 			t0 = mem32[t0]
-			.L65:
+			.L66:
 			r0 := t0
-			.L63:
+			.L64:
 		end
 		ret
 	end
 
-// @hydro-local _current_atom p const*Parser tree.hydro 442 2 0 0 8 7
-// @loc tree.hydro:442
+// @hydro-local _current_atom p const*Parser tree.hydro 461 2 0 0 8 7
+// @loc tree.hydro:461
 align 4
 _current_atom:
 	do
@@ -3246,17 +3332,17 @@ _current_atom:
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s5 @ abi.arg0
 		frame locals(e0: u64), align 16
-			// @loc tree.hydro:443
-			t0 = mem32[r_s5 + 576]
+			// @loc tree.hydro:462
+			t0 = mem32[r_s5 + 600]
 			if t0 == 0 then
-				// @loc tree.hydro:444
+				// @loc tree.hydro:463
 				r0 = 0
-				goto .L66
+				goto .L67
 			end
-			// @loc tree.hydro:446
-			t0 = mem64[r_s5 + 568]
+			// @loc tree.hydro:465
+			t0 = mem64[r_s5 + 592]
 			mem64[stack + frame.e0] = t0
-			t0 = mem32[r_s5 + 576]
+			t0 = mem32[r_s5 + 600]
 			t0 -= 1
 			t0:32 := t0:32
 			t0 <<= 3
@@ -3266,13 +3352,13 @@ _current_atom:
 			t0 &= 65535
 			t0:32 := t0:32
 			r0 := t0
-			.L66:
+			.L67:
 		end
 		ret
 	end
 
-// @hydro-local _current_ns p const*Parser tree.hydro 449 2 0 0 8 7
-// @loc tree.hydro:449
+// @hydro-local _current_ns p const*Parser tree.hydro 468 2 0 0 8 7
+// @loc tree.hydro:468
 align 4
 _current_ns:
 	do
@@ -3281,17 +3367,17 @@ _current_ns:
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s5 @ abi.arg0
 		frame locals(e0: u64), align 16
-			// @loc tree.hydro:450
-			t0 = mem32[r_s5 + 576]
+			// @loc tree.hydro:469
+			t0 = mem32[r_s5 + 600]
 			if t0 == 0 then
-				// @loc tree.hydro:451
+				// @loc tree.hydro:470
 				r0 = 0
-				goto .L67
+				goto .L68
 			end
-			// @loc tree.hydro:453
-			t0 = mem64[r_s5 + 568]
+			// @loc tree.hydro:472
+			t0 = mem64[r_s5 + 592]
 			mem64[stack + frame.e0] = t0
-			t0 = mem32[r_s5 + 576]
+			t0 = mem32[r_s5 + 600]
 			t0 -= 1
 			t0:32 := t0:32
 			t0 <<= 3
@@ -3300,14 +3386,14 @@ _current_ns:
 			t0 = mem32[t0 + 4]
 			t0 >>= 16
 			r0 := t0
-			.L67:
+			.L68:
 		end
 		ret
 	end
 
-// @hydro-local _tmpl_push p *Parser tree.hydro 456 1 0 0 8 7
-// @hydro-local _tmpl_push mode u16 tree.hydro 456 1 1 0 2 7
-// @loc tree.hydro:456
+// @hydro-local _tmpl_push p *Parser tree.hydro 475 1 0 0 8 7
+// @hydro-local _tmpl_push mode u16 tree.hydro 475 1 1 0 2 7
+// @loc tree.hydro:475
 align 4
 _tmpl_push:
 	do
@@ -3319,27 +3405,27 @@ _tmpl_push:
 			r_s0 := a0
 			r_s1 := a1
 			r_s1 = zext16(r_s1)
-			// @loc tree.hydro:457
+			// @loc tree.hydro:476
 			a0 := r_s0
-			t0 = mem32[r_s0 + 608]
+			t0 = mem32[r_s0 + 632]
 			t0 += 1
 			t0:32 := t0:32
 			a1 := t0
 			invoke _tmpl_reserve
 			t0 := r0
 			if t0 ~= 0 then
-				goto .L69
+				goto .L70
 			end
-			// @loc tree.hydro:458
+			// @loc tree.hydro:477
 			t0 = 1
-			mem8[r_s0 + 680] = t0
-			// @loc tree.hydro:459
-			goto .L68
-			.L69:
-			// @loc tree.hydro:461
-			t0 = mem64[r_s0 + 600]
+			mem8[r_s0 + 704] = t0
+			// @loc tree.hydro:478
+			goto .L69
+			.L70:
+			// @loc tree.hydro:480
+			t0 = mem64[r_s0 + 624]
 			mem64[stack + frame.e0] = t0
-			t0 = mem32[r_s0 + 608]
+			t0 = mem32[r_s0 + 632]
 			t0 <<= 2
 			t1 = mem64[stack + frame.e0]
 			t0 += t1
@@ -3347,18 +3433,18 @@ _tmpl_push:
 			t0 := r_s1
 			t1 = mem64[stack + frame.e0]
 			mem32[t1] = t0
-			// @loc tree.hydro:462
-			t0 = mem32[r_s0 + 608]
+			// @loc tree.hydro:481
+			t0 = mem32[r_s0 + 632]
 			t0 += 1
 			t0:32 := t0:32
-			mem32[r_s0 + 608] = t0
-			.L68:
+			mem32[r_s0 + 632] = t0
+			.L69:
 		end
 		ret
 	end
 
-// @hydro-local _tmpl_pop p *Parser tree.hydro 465 2 0 0 8 7
-// @loc tree.hydro:465
+// @hydro-local _tmpl_pop p *Parser tree.hydro 484 2 0 0 8 7
+// @loc tree.hydro:484
 align 4
 _tmpl_pop:
 	do
@@ -3366,21 +3452,21 @@ _tmpl_pop:
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s5 @ abi.arg0
-		// @loc tree.hydro:466
-		t0 = mem32[r_s5 + 608]
+		// @loc tree.hydro:485
+		t0 = mem32[r_s5 + 632]
 		if t0 >u 0 then
-			// @loc tree.hydro:467
-			t0 = mem32[r_s5 + 608]
+			// @loc tree.hydro:486
+			t0 = mem32[r_s5 + 632]
 			t0 -= 1
 			t0:32 := t0:32
-			mem32[r_s5 + 608] = t0
+			mem32[r_s5 + 632] = t0
 		end
-		.L70:
+		.L71:
 		ret
 	end
 
-// @hydro-local _tmpl_top p const*Parser tree.hydro 471 2 0 0 8 7
-// @loc tree.hydro:471
+// @hydro-local _tmpl_top p const*Parser tree.hydro 490 2 0 0 8 7
+// @loc tree.hydro:490
 align 4
 _tmpl_top:
 	do
@@ -3389,17 +3475,17 @@ _tmpl_top:
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s5 @ abi.arg0
 		frame locals(e0: u64), align 16
-			// @loc tree.hydro:472
-			t0 = mem32[r_s5 + 608]
+			// @loc tree.hydro:491
+			t0 = mem32[r_s5 + 632]
 			if t0 == 0 then
-				// @loc tree.hydro:473
+				// @loc tree.hydro:492
 				r0 = 15
-				goto .L71
+				goto .L72
 			end
-			// @loc tree.hydro:475
-			t0 = mem64[r_s5 + 600]
+			// @loc tree.hydro:494
+			t0 = mem64[r_s5 + 624]
 			mem64[stack + frame.e0] = t0
-			t0 = mem32[r_s5 + 608]
+			t0 = mem32[r_s5 + 632]
 			t0 -= 1
 			t0:32 := t0:32
 			t0 <<= 2
@@ -3408,18 +3494,18 @@ _tmpl_top:
 			t0 = mem32[t0]
 			t0 = zext16(t0)
 			r0 := t0
-			.L71:
+			.L72:
 		end
 		ret
 	end
 
-// @hydro-local _afe_push_raw p *Parser tree.hydro 482 1 0 0 8 7
-// @hydro-local _afe_push_raw node_id u32 tree.hydro 482 1 2 0 4 7
-// @hydro-local _afe_push_raw tag_ns_atom u32 tree.hydro 482 1 3 0 4 7
-// @hydro-local _afe_push_raw attrs_start u32 tree.hydro 482 1 4 0 4 7
-// @hydro-local _afe_push_raw attrs_count u32 tree.hydro 482 0 0 0 4 3
-// @hydro-local _afe_push_raw idx u64 tree.hydro 487 1 1 0 8 6
-// @loc tree.hydro:482
+// @hydro-local _afe_push_raw p *Parser tree.hydro 501 1 0 0 8 7
+// @hydro-local _afe_push_raw node_id u32 tree.hydro 501 1 2 0 4 7
+// @hydro-local _afe_push_raw tag_ns_atom u32 tree.hydro 501 1 3 0 4 7
+// @hydro-local _afe_push_raw attrs_start u32 tree.hydro 501 1 4 0 4 7
+// @hydro-local _afe_push_raw attrs_count u32 tree.hydro 501 0 0 0 4 3
+// @hydro-local _afe_push_raw idx u64 tree.hydro 506 1 1 0 8 6
+// @loc tree.hydro:501
 align 4
 _afe_push_raw:
 	do
@@ -3444,29 +3530,29 @@ _afe_push_raw:
 			r_s3:32 := r_s3:32
 			r_s4 := a3
 			r_s4:32 := r_s4:32
-			// @loc tree.hydro:483
+			// @loc tree.hydro:502
 			a0 := r_s0
-			t0 = mem32[r_s0 + 592]
+			t0 = mem32[r_s0 + 616]
 			t0 += 1
 			t0:32 := t0:32
 			a1 := t0
 			invoke _afe_reserve
 			t0 := r0
 			if t0 ~= 0 then
-				goto .L73
+				goto .L74
 			end
-			// @loc tree.hydro:484
+			// @loc tree.hydro:503
 			t0 = 1
-			mem8[r_s0 + 680] = t0
-			// @loc tree.hydro:485
+			mem8[r_s0 + 704] = t0
+			// @loc tree.hydro:504
 			r0 = 0
-			goto .L72
-			.L73:
-			// @loc tree.hydro:487
-			t0 = mem32[r_s0 + 592]
+			goto .L73
+			.L74:
+			// @loc tree.hydro:506
+			t0 = mem32[r_s0 + 616]
 			r_s1 := t0
-			// @loc tree.hydro:488
-			t0 = mem64[r_s0 + 584]
+			// @loc tree.hydro:507
+			t0 = mem64[r_s0 + 608]
 			mem64[stack + frame.e0] = t0
 			t0 := r_s1
 			t1 = 16
@@ -3476,8 +3562,8 @@ _afe_push_raw:
 			t1 := t0
 			t0 := r_s2
 			mem32[t1] = t0
-			// @loc tree.hydro:489
-			t0 = mem64[r_s0 + 584]
+			// @loc tree.hydro:508
+			t0 = mem64[r_s0 + 608]
 			mem64[stack + frame.e0] = t0
 			t0 := r_s1
 			t1 = 16
@@ -3488,8 +3574,8 @@ _afe_push_raw:
 			t1 := t0
 			t0 := r_s3
 			mem32[t1] = t0
-			// @loc tree.hydro:490
-			t0 = mem64[r_s0 + 584]
+			// @loc tree.hydro:509
+			t0 = mem64[r_s0 + 608]
 			mem64[stack + frame.e0] = t0
 			t0 := r_s1
 			t1 = 16
@@ -3500,8 +3586,8 @@ _afe_push_raw:
 			t1 := t0
 			t0 := r_s4
 			mem32[t1] = t0
-			// @loc tree.hydro:491
-			t0 = mem64[r_s0 + 584]
+			// @loc tree.hydro:510
+			t0 = mem64[r_s0 + 608]
 			mem64[stack + frame.e0] = t0
 			t0 := r_s1
 			t1 = 16
@@ -3512,21 +3598,21 @@ _afe_push_raw:
 			t1 := t0
 			t0 = mem64[stack + frame.l4]
 			mem32[t1] = t0
-			// @loc tree.hydro:492
-			t0 = mem32[r_s0 + 592]
+			// @loc tree.hydro:511
+			t0 = mem32[r_s0 + 616]
 			t0 += 1
 			t0:32 := t0:32
-			mem32[r_s0 + 592] = t0
-			// @loc tree.hydro:493
+			mem32[r_s0 + 616] = t0
+			// @loc tree.hydro:512
 			r0 = 1
-			.L72:
+			.L73:
 		end
 		ret
 	end
 
-// @hydro-local _afe_insert_marker p *Parser tree.hydro 496 1 0 0 8 7
-// @hydro-local _afe_insert_marker _ bool tree.hydro 497 0 0 0 1 2
-// @loc tree.hydro:496
+// @hydro-local _afe_insert_marker p *Parser tree.hydro 515 1 0 0 8 7
+// @hydro-local _afe_insert_marker _ bool tree.hydro 516 0 0 0 1 2
+// @loc tree.hydro:515
 align 4
 _afe_insert_marker:
 	do
@@ -3536,7 +3622,7 @@ _afe_insert_marker:
 		let r_s0 @ abi.s0
 		frame save abi.lr, abi.s0, locals(l1: u64), outargs 48, align 16
 			r_s0 := a0
-			// @loc tree.hydro:497
+			// @loc tree.hydro:516
 			a0 := r_s0
 			movi @a1, 4294967295
 			a2 = 0
@@ -3552,18 +3638,18 @@ _afe_insert_marker:
 			invoke _afe_push_raw
 			t0 := r0
 			mem64[stack + frame.l1] = t0
-			.L74:
+			.L75:
 		end
 		ret
 	end
 
-// @hydro-local _afe_remove_index p *Parser tree.hydro 500 2 0 0 8 7
-// @hydro-local _afe_remove_index idx u32 tree.hydro 500 2 1 0 4 7
-// @hydro-local _afe_remove_index i u32 tree.hydro 501 2 3 0 4 6
-// @hydro-local _afe_remove_index last u32 tree.hydro 502 1 0 0 4 6
-// @hydro-local _afe_remove_index dst u64 tree.hydro 504 2 2 0 8 6
-// @hydro-local _afe_remove_index src u64 tree.hydro 505 2 1 0 8 6
-// @loc tree.hydro:500
+// @hydro-local _afe_remove_index p *Parser tree.hydro 519 2 0 0 8 7
+// @hydro-local _afe_remove_index idx u32 tree.hydro 519 2 1 0 4 7
+// @hydro-local _afe_remove_index i u32 tree.hydro 520 2 3 0 4 6
+// @hydro-local _afe_remove_index last u32 tree.hydro 521 1 0 0 4 6
+// @hydro-local _afe_remove_index dst u64 tree.hydro 523 2 2 0 8 6
+// @hydro-local _afe_remove_index src u64 tree.hydro 524 2 1 0 8 6
+// @loc tree.hydro:519
 align 4
 _afe_remove_index:
 	do
@@ -3573,28 +3659,28 @@ _afe_remove_index:
 		let r_s0 @ abi.s0, r_s5 @ abi.arg0, r_s6 @ abi.arg1, r_s7 @ abi.arg2, r_s8 @ abi.arg3
 		frame save abi.s0, locals(e0: u64, e1: u64), align 16
 			r_s6:32 := r_s6:32
-			// @loc tree.hydro:501
+			// @loc tree.hydro:520
 			r_s8 := r_s6
-			// @loc tree.hydro:502
-			t0 = mem32[r_s5 + 592]
+			// @loc tree.hydro:521
+			t0 = mem32[r_s5 + 616]
 			t0 -= 1
 			t0:32 := t0:32
 			r_s0 := t0
-			// @loc tree.hydro:503
-			.L76:
+			// @loc tree.hydro:522
+			.L77:
 			if r_s8 >=u r_s0 then
-				goto .L77
+				goto .L78
 			end
-			// @loc tree.hydro:504
+			// @loc tree.hydro:523
 			t0 := r_s8
 			r_s7 := t0
-			// @loc tree.hydro:505
+			// @loc tree.hydro:524
 			t0 := r_s8
 			t0 += 1
 			t0:32 := t0:32
 			r_s6 := t0
-			// @loc tree.hydro:506
-			t0 = mem64[r_s5 + 584]
+			// @loc tree.hydro:525
+			t0 = mem64[r_s5 + 608]
 			mem64[stack + frame.e0] = t0
 			t0 := r_s7
 			t1 = 16
@@ -3602,7 +3688,7 @@ _afe_remove_index:
 			t1 = mem64[stack + frame.e0]
 			t0 += t1
 			mem64[stack + frame.e0] = t0
-			t0 = mem64[r_s5 + 584]
+			t0 = mem64[r_s5 + 608]
 			mem64[stack + frame.e1] = t0
 			t0 := r_s6
 			t1 = 16
@@ -3612,8 +3698,8 @@ _afe_remove_index:
 			t0 = mem32[t0]
 			t1 = mem64[stack + frame.e0]
 			mem32[t1] = t0
-			// @loc tree.hydro:507
-			t0 = mem64[r_s5 + 584]
+			// @loc tree.hydro:526
+			t0 = mem64[r_s5 + 608]
 			mem64[stack + frame.e0] = t0
 			t0 := r_s7
 			t1 = 16
@@ -3622,7 +3708,7 @@ _afe_remove_index:
 			t0 += t1
 			t0 += 4
 			mem64[stack + frame.e0] = t0
-			t0 = mem64[r_s5 + 584]
+			t0 = mem64[r_s5 + 608]
 			mem64[stack + frame.e1] = t0
 			t0 := r_s6
 			t1 = 16
@@ -3632,8 +3718,8 @@ _afe_remove_index:
 			t0 = mem32[t0 + 4]
 			t1 = mem64[stack + frame.e0]
 			mem32[t1] = t0
-			// @loc tree.hydro:508
-			t0 = mem64[r_s5 + 584]
+			// @loc tree.hydro:527
+			t0 = mem64[r_s5 + 608]
 			mem64[stack + frame.e0] = t0
 			t0 := r_s7
 			t1 = 16
@@ -3642,7 +3728,7 @@ _afe_remove_index:
 			t0 += t1
 			t0 += 8
 			mem64[stack + frame.e0] = t0
-			t0 = mem64[r_s5 + 584]
+			t0 = mem64[r_s5 + 608]
 			mem64[stack + frame.e1] = t0
 			t0 := r_s6
 			t1 = 16
@@ -3652,8 +3738,8 @@ _afe_remove_index:
 			t0 = mem32[t0 + 8]
 			t1 = mem64[stack + frame.e0]
 			mem32[t1] = t0
-			// @loc tree.hydro:509
-			t0 = mem64[r_s5 + 584]
+			// @loc tree.hydro:528
+			t0 = mem64[r_s5 + 608]
 			mem64[stack + frame.e0] = t0
 			t0 := r_s7
 			t1 = 16
@@ -3662,7 +3748,7 @@ _afe_remove_index:
 			t0 += t1
 			t0 += 12
 			mem64[stack + frame.e0] = t0
-			t0 = mem64[r_s5 + 584]
+			t0 = mem64[r_s5 + 608]
 			mem64[stack + frame.e1] = t0
 			t0 := r_s6
 			t1 = 16
@@ -3672,29 +3758,29 @@ _afe_remove_index:
 			t0 = mem32[t0 + 12]
 			t1 = mem64[stack + frame.e0]
 			mem32[t1] = t0
-			// @loc tree.hydro:510
+			// @loc tree.hydro:529
 			r_s8 += 1
 			r_s8:32 := r_s8:32
-			goto .L76
-			.L77:
-			// @loc tree.hydro:512
-			t0 = mem32[r_s5 + 592]
+			goto .L77
+			.L78:
+			// @loc tree.hydro:531
+			t0 = mem32[r_s5 + 616]
 			if t0 >u 0 then
-				// @loc tree.hydro:513
-				t0 = mem32[r_s5 + 592]
+				// @loc tree.hydro:532
+				t0 = mem32[r_s5 + 616]
 				t0 -= 1
 				t0:32 := t0:32
-				mem32[r_s5 + 592] = t0
+				mem32[r_s5 + 616] = t0
 			end
-			.L75:
+			.L76:
 		end
 		ret
 	end
 
-// @hydro-local _afe_index_of p const*Parser tree.hydro 517 2 0 0 8 7
-// @hydro-local _afe_index_of node_id u32 tree.hydro 517 2 1 0 4 7
-// @hydro-local _afe_index_of i i32 tree.hydro 518 2 3 0 4 6
-// @loc tree.hydro:517
+// @hydro-local _afe_index_of p const*Parser tree.hydro 536 2 0 0 8 7
+// @hydro-local _afe_index_of node_id u32 tree.hydro 536 2 1 0 4 7
+// @hydro-local _afe_index_of i i32 tree.hydro 537 2 3 0 4 6
+// @loc tree.hydro:536
 align 4
 _afe_index_of:
 	do
@@ -3704,19 +3790,19 @@ _afe_index_of:
 		let r_s5 @ abi.arg0, r_s6 @ abi.arg1, r_s8 @ abi.arg3
 		frame locals(e0: u64), align 16
 			r_s6:32 := r_s6:32
-			// @loc tree.hydro:518
-			t0 = mem32[r_s5 + 592]
+			// @loc tree.hydro:537
+			t0 = mem32[r_s5 + 616]
 			t0 = sext32(t0)
 			t0 -= 1
 			t0 = sext32(t0)
 			r_s8 := t0
-			// @loc tree.hydro:519
-			.L79:
+			// @loc tree.hydro:538
+			.L80:
 			if r_s8 <s 0 then
-				goto .L80
+				goto .L81
 			end
-			// @loc tree.hydro:520
-			t0 = mem64[r_s5 + 584]
+			// @loc tree.hydro:539
+			t0 = mem64[r_s5 + 608]
 			mem64[stack + frame.e0] = t0
 			t0 := r_s8
 			t1 = 16
@@ -3725,26 +3811,26 @@ _afe_index_of:
 			t0 += t1
 			t0 = mem32[t0]
 			if t0 == r_s6 then
-				// @loc tree.hydro:521
+				// @loc tree.hydro:540
 				r0 := r_s8
-				goto .L78
+				goto .L79
 			end
-			// @loc tree.hydro:523
+			// @loc tree.hydro:542
 			r_s8 -= 1
 			r_s8 = sext32(r_s8)
-			goto .L79
-			.L80:
-			// @loc tree.hydro:525
+			goto .L80
+			.L81:
+			// @loc tree.hydro:544
 			movi @t0, 18446744073709551615
 			r0 := t0
-			.L78:
+			.L79:
 		end
 		ret
 	end
 
-// @hydro-local _afe_in_list p const*Parser tree.hydro 528 1 0 0 8 7
-// @hydro-local _afe_in_list node_id u32 tree.hydro 528 1 1 0 4 7
-// @loc tree.hydro:528
+// @hydro-local _afe_in_list p const*Parser tree.hydro 547 1 0 0 8 7
+// @hydro-local _afe_in_list node_id u32 tree.hydro 547 1 1 0 4 7
+// @loc tree.hydro:547
 align 4
 _afe_in_list:
 	do
@@ -3756,7 +3842,7 @@ _afe_in_list:
 			r_s0 := a0
 			r_s1 := a1
 			r_s1:32 := r_s1:32
-			// @loc tree.hydro:529
+			// @loc tree.hydro:548
 			a0 := r_s0
 			a1 := r_s1
 			invoke _afe_index_of
@@ -3772,17 +3858,17 @@ _afe_in_list:
 				movzx @t0:32, r10b
 			end
 			r0 := t0
-			.L81:
+			.L82:
 		end
 		ret
 	end
 
-// @hydro-local _afe_find_last_before_marker p const*Parser tree.hydro 532 2 0 0 8 7
-// @hydro-local _afe_find_last_before_marker atom u32 tree.hydro 532 2 1 0 4 7
-// @hydro-local _afe_find_last_before_marker target_tag u32 tree.hydro 534 2 1 0 4 6
-// @hydro-local _afe_find_last_before_marker i i32 tree.hydro 535 2 3 0 4 6
-// @hydro-local _afe_find_last_before_marker idx u64 tree.hydro 537 2 2 0 8 6
-// @loc tree.hydro:532
+// @hydro-local _afe_find_last_before_marker p const*Parser tree.hydro 551 2 0 0 8 7
+// @hydro-local _afe_find_last_before_marker atom u32 tree.hydro 551 2 1 0 4 7
+// @hydro-local _afe_find_last_before_marker target_tag u32 tree.hydro 553 2 1 0 4 6
+// @hydro-local _afe_find_last_before_marker i i32 tree.hydro 554 2 3 0 4 6
+// @hydro-local _afe_find_last_before_marker idx u64 tree.hydro 556 2 2 0 8 6
+// @loc tree.hydro:551
 align 4
 _afe_find_last_before_marker:
 	do
@@ -3792,26 +3878,26 @@ _afe_find_last_before_marker:
 		let r_s5 @ abi.arg0, r_s6 @ abi.arg1, r_s7 @ abi.arg2, r_s8 @ abi.arg3
 		frame locals(e0: u64), align 16
 			r_s6:32 := r_s6:32
-			// @loc tree.hydro:534
+			// @loc tree.hydro:553
 			t0 = 0
 			t0 |= r_s6
 			r_s6 := t0
-			// @loc tree.hydro:535
-			t0 = mem32[r_s5 + 592]
+			// @loc tree.hydro:554
+			t0 = mem32[r_s5 + 616]
 			t0 = sext32(t0)
 			t0 -= 1
 			t0 = sext32(t0)
 			r_s8 := t0
-			// @loc tree.hydro:536
-			.L83:
+			// @loc tree.hydro:555
+			.L84:
 			if r_s8 <s 0 then
-				goto .L84
+				goto .L85
 			end
-			// @loc tree.hydro:537
+			// @loc tree.hydro:556
 			t0 := r_s8
 			r_s7 := t0
-			// @loc tree.hydro:538
-			t0 = mem64[r_s5 + 584]
+			// @loc tree.hydro:557
+			t0 = mem64[r_s5 + 608]
 			mem64[stack + frame.e0] = t0
 			t0 := r_s7
 			t1 = 16
@@ -3821,13 +3907,13 @@ _afe_find_last_before_marker:
 			t0 = mem32[t0]
 			movi @t1, 4294967295
 			if t0 == t1 then
-				// @loc tree.hydro:539
+				// @loc tree.hydro:558
 				movi @t0, 18446744073709551615
 				r0 := t0
-				goto .L82
+				goto .L83
 			end
-			// @loc tree.hydro:541
-			t0 = mem64[r_s5 + 584]
+			// @loc tree.hydro:560
+			t0 = mem64[r_s5 + 608]
 			mem64[stack + frame.e0] = t0
 			t0 := r_s7
 			t1 = 16
@@ -3836,26 +3922,26 @@ _afe_find_last_before_marker:
 			t0 += t1
 			t0 = mem32[t0 + 4]
 			if t0 == r_s6 then
-				// @loc tree.hydro:542
+				// @loc tree.hydro:561
 				r0 := r_s8
-				goto .L82
+				goto .L83
 			end
-			// @loc tree.hydro:544
+			// @loc tree.hydro:563
 			r_s8 -= 1
 			r_s8 = sext32(r_s8)
-			goto .L83
-			.L84:
-			// @loc tree.hydro:546
+			goto .L84
+			.L85:
+			// @loc tree.hydro:565
 			movi @t0, 18446744073709551615
 			r0 := t0
-			.L82:
+			.L83:
 		end
 		ret
 	end
 
-// @hydro-local _clear_afe_to_marker p *Parser tree.hydro 549 2 0 0 8 7
-// @hydro-local _clear_afe_to_marker e u32 tree.hydro 551 2 3 0 4 6
-// @loc tree.hydro:549
+// @hydro-local _clear_afe_to_marker p *Parser tree.hydro 568 2 0 0 8 7
+// @hydro-local _clear_afe_to_marker e u32 tree.hydro 570 2 3 0 4 6
+// @loc tree.hydro:568
 align 4
 _clear_afe_to_marker:
 	do
@@ -3864,16 +3950,16 @@ _clear_afe_to_marker:
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s5 @ abi.arg0, r_s8 @ abi.arg3
 		frame locals(e0: u64), align 16
-			// @loc tree.hydro:550
-			.L86:
-			t0 = mem32[r_s5 + 592]
+			// @loc tree.hydro:569
+			.L87:
+			t0 = mem32[r_s5 + 616]
 			if t0 <=u 0 then
-				goto .L87
+				goto .L88
 			end
-			// @loc tree.hydro:551
-			t0 = mem64[r_s5 + 584]
+			// @loc tree.hydro:570
+			t0 = mem64[r_s5 + 608]
 			mem64[stack + frame.e0] = t0
-			t0 = mem32[r_s5 + 592]
+			t0 = mem32[r_s5 + 616]
 			t0 -= 1
 			t0:32 := t0:32
 			t1 = 16
@@ -3882,40 +3968,40 @@ _clear_afe_to_marker:
 			t0 += t1
 			t0 = mem32[t0]
 			r_s8 := t0
-			// @loc tree.hydro:552
-			t0 = mem32[r_s5 + 592]
+			// @loc tree.hydro:571
+			t0 = mem32[r_s5 + 616]
 			t0 -= 1
 			t0:32 := t0:32
-			mem32[r_s5 + 592] = t0
-			// @loc tree.hydro:553
+			mem32[r_s5 + 616] = t0
+			// @loc tree.hydro:572
 			movi @t0, 4294967295
 			if r_s8 == t0 then
-				// @loc tree.hydro:554
-				goto .L85
+				// @loc tree.hydro:573
+				goto .L86
 			end
-			goto .L86
-			.L87:
-			.L85:
+			goto .L87
+			.L88:
+			.L86:
 		end
 		ret
 	end
 
-// @hydro-local _attrs_equal_raw doc const*dom.Doc tree.hydro 560 1 3 0 8 7
-// @hydro-local _attrs_equal_raw sa u32 tree.hydro 560 0 0 0 4 3
-// @hydro-local _attrs_equal_raw ca u32 tree.hydro 560 0 0 8 4 3
-// @hydro-local _attrs_equal_raw sb u32 tree.hydro 560 0 0 16 4 3
-// @hydro-local _attrs_equal_raw cb u32 tree.hydro 560 0 0 24 4 3
-// @hydro-local _attrs_equal_raw i u32 tree.hydro 564 0 0 32 4 2
-// @hydro-local _attrs_equal_raw aa *dom.Attr tree.hydro 566 1 0 0 8 6
-// @hydro-local _attrs_equal_raw aname u32 tree.hydro 567 0 0 40 4 2
-// @hydro-local _attrs_equal_raw ans u32 tree.hydro 568 0 0 48 4 2
-// @hydro-local _attrs_equal_raw alen u32 tree.hydro 569 1 2 0 4 6
-// @hydro-local _attrs_equal_raw aptr const*u8 tree.hydro 570 0 0 56 8 2
-// @hydro-local _attrs_equal_raw found bool tree.hydro 574 1 4 0 1 6
-// @hydro-local _attrs_equal_raw j u32 tree.hydro 575 1 1 0 4 6
-// @hydro-local _attrs_equal_raw ab *dom.Attr tree.hydro 577 1 0 0 8 6
-// @hydro-local _attrs_equal_raw bptr const*u8 tree.hydro 583 1 0 0 8 6
-// @loc tree.hydro:560
+// @hydro-local _attrs_equal_raw doc const*dom.Doc tree.hydro 579 1 3 0 8 7
+// @hydro-local _attrs_equal_raw sa u32 tree.hydro 579 0 0 0 4 3
+// @hydro-local _attrs_equal_raw ca u32 tree.hydro 579 0 0 8 4 3
+// @hydro-local _attrs_equal_raw sb u32 tree.hydro 579 0 0 16 4 3
+// @hydro-local _attrs_equal_raw cb u32 tree.hydro 579 0 0 24 4 3
+// @hydro-local _attrs_equal_raw i u32 tree.hydro 583 0 0 32 4 2
+// @hydro-local _attrs_equal_raw aa *dom.Attr tree.hydro 585 1 0 0 8 6
+// @hydro-local _attrs_equal_raw aname u32 tree.hydro 586 0 0 40 4 2
+// @hydro-local _attrs_equal_raw ans u32 tree.hydro 587 0 0 48 4 2
+// @hydro-local _attrs_equal_raw alen u32 tree.hydro 588 1 2 0 4 6
+// @hydro-local _attrs_equal_raw aptr const*u8 tree.hydro 589 0 0 56 8 2
+// @hydro-local _attrs_equal_raw found bool tree.hydro 593 1 4 0 1 6
+// @hydro-local _attrs_equal_raw j u32 tree.hydro 594 1 1 0 4 6
+// @hydro-local _attrs_equal_raw ab *dom.Attr tree.hydro 596 1 0 0 8 6
+// @hydro-local _attrs_equal_raw bptr const*u8 tree.hydro 602 1 0 0 8 6
+// @loc tree.hydro:579
 align 4
 _attrs_equal_raw:
 	do
@@ -3943,25 +4029,25 @@ _attrs_equal_raw:
 			t0 := a3
 			t0:32 := t0:32
 			mem64[stack + frame.l3] = t0
-			// @loc tree.hydro:561
+			// @loc tree.hydro:580
 			t0 = mem64[stack + frame.l2]
 			t1 = mem64[stack + frame.l4]
 			if t0 ~= t1 then
-				// @loc tree.hydro:562
+				// @loc tree.hydro:581
 				r0 = 0
-				goto .L88
+				goto .L89
 			end
-			// @loc tree.hydro:564
+			// @loc tree.hydro:583
 			t0 = 0
 			mem64[stack + frame.l5] = t0
-			// @loc tree.hydro:565
-			.L89:
+			// @loc tree.hydro:584
+			.L90:
 			t0 = mem64[stack + frame.l5]
 			t1 = mem64[stack + frame.l2]
 			if t0 >=u t1 then
-				goto .L90
+				goto .L91
 			end
-			// @loc tree.hydro:566
+			// @loc tree.hydro:585
 			t0 = mem64[stack + frame.l1]
 			t1 = mem64[stack + frame.l5]
 			t0 += t1
@@ -3970,29 +4056,29 @@ _attrs_equal_raw:
 			t1 = mem32[r_s3 + 36]
 			if t0 >=u t1 then
 				t0 = 0
-				goto .L91
+				goto .L92
 			end
 			a0 := r_s3
 			a1 = mem64[stack + frame.e0]
 			invoke dom._attr_at
 			t0 := r0
-			.L91:
+			.L92:
 			r_s0 := t0
-			// @loc tree.hydro:567
+			// @loc tree.hydro:586
 			t0 = mem16[r_s0]
 			mem64[stack + frame.l7] = t0
-			// @loc tree.hydro:568
+			// @loc tree.hydro:587
 			t0 = mem16[r_s0 + 2]
 			mem64[stack + frame.l8] = t0
-			// @loc tree.hydro:569
+			// @loc tree.hydro:588
 			t0 = mem32[r_s0 + 8]
 			r_s2 := t0
-			// @loc tree.hydro:570
+			// @loc tree.hydro:589
 			t0 = 0
 			mem64[stack + frame.l10] = t0
-			// @loc tree.hydro:571
+			// @loc tree.hydro:590
 			if r_s2 >u 0 then
-				// @loc tree.hydro:572
+				// @loc tree.hydro:591
 				a0 := r_s3
 				t0 = mem32[r_s0 + 4]
 				a1 := t0
@@ -4000,17 +4086,17 @@ _attrs_equal_raw:
 				t0 := r0
 				mem64[stack + frame.l10] = t0
 			end
-			// @loc tree.hydro:574
+			// @loc tree.hydro:593
 			r_s4 = 0
-			// @loc tree.hydro:575
+			// @loc tree.hydro:594
 			r_s1 = 0
-			// @loc tree.hydro:576
-			.L92:
+			// @loc tree.hydro:595
+			.L93:
 			t0 = mem64[stack + frame.l4]
 			if r_s1 >=u t0 then
-				goto .L93
+				goto .L94
 			end
-			// @loc tree.hydro:577
+			// @loc tree.hydro:596
 			t0 = mem64[stack + frame.l3]
 			t0 += r_s1
 			t0:32 := t0:32
@@ -4018,44 +4104,44 @@ _attrs_equal_raw:
 			t1 = mem32[r_s3 + 36]
 			if t0 >=u t1 then
 				t0 = 0
-				goto .L94
+				goto .L95
 			end
 			a0 := r_s3
 			a1 = mem64[stack + frame.e0]
 			invoke dom._attr_at
 			t0 := r0
-			.L94:
+			.L95:
 			r_s0 := t0
-			// @loc tree.hydro:578
+			// @loc tree.hydro:597
 			t0 = mem16[r_s0]
 			t1 = mem64[stack + frame.l7]
 			if t0 ~= t1 then
-				goto .L95
+				goto .L96
 			end
 			t0 = mem16[r_s0 + 2]
 			t1 = mem64[stack + frame.l8]
 			if t0 ~= t1 then
-				goto .L95
+				goto .L96
 			end
 			t0 = mem32[r_s0 + 8]
 			if t0 ~= r_s2 then
-				goto .L95
+				goto .L96
 			end
-			// @loc tree.hydro:579
+			// @loc tree.hydro:598
 			if r_s2 == 0 then
-				// @loc tree.hydro:580
+				// @loc tree.hydro:599
 				r_s4 = 1
-				// @loc tree.hydro:581
-				goto .L93
+				// @loc tree.hydro:600
+				goto .L94
 			end
-			// @loc tree.hydro:583
+			// @loc tree.hydro:602
 			a0 := r_s3
 			t0 = mem32[r_s0 + 4]
 			a1 := t0
 			invoke dom.str_ptr
 			t0 := r0
 			r_s0 := t0
-			// @loc tree.hydro:584
+			// @loc tree.hydro:603
 			a0 = mem64[stack + frame.l10]
 			a1 := r_s0
 			t0 := r_s2
@@ -4063,53 +4149,53 @@ _attrs_equal_raw:
 			invoke mem.eq
 			t0 := r0
 			if t0 ~= 0 then
-				// @loc tree.hydro:585
+				// @loc tree.hydro:604
 				r_s4 = 1
-				// @loc tree.hydro:586
-				goto .L93
+				// @loc tree.hydro:605
+				goto .L94
 			end
-			.L95:
-			// @loc tree.hydro:589
+			.L96:
+			// @loc tree.hydro:608
 			r_s1 += 1
 			r_s1:32 := r_s1:32
-			goto .L92
-			.L93:
-			// @loc tree.hydro:591
+			goto .L93
+			.L94:
+			// @loc tree.hydro:610
 			if r_s4 ~= 0 then
-				goto .L96
+				goto .L97
 			end
-			// @loc tree.hydro:592
+			// @loc tree.hydro:611
 			r0 = 0
-			goto .L88
-			.L96:
-			// @loc tree.hydro:594
+			goto .L89
+			.L97:
+			// @loc tree.hydro:613
 			t0 = mem64[stack + frame.l5]
 			t0 += 1
 			t0:32 := t0:32
 			mem64[stack + frame.l5] = t0
-			goto .L89
-			.L90:
-			// @loc tree.hydro:596
+			goto .L90
+			.L91:
+			// @loc tree.hydro:615
 			r0 = 1
-			.L88:
+			.L89:
 		end
 		ret
 	end
 
-// @hydro-local _afe_push p *Parser tree.hydro 599 1 0 0 8 7
-// @hydro-local _afe_push el_id u32 tree.hydro 599 0 0 0 4 3
-// @hydro-local _afe_push n *dom.DomNode tree.hydro 601 1 1 0 8 6
-// @hydro-local _afe_push atom u32 tree.hydro 602 1 2 0 4 6
-// @hydro-local _afe_push ns u32 tree.hydro 603 1 1 0 4 6
-// @hydro-local _afe_push new_tag_ns_atom u32 tree.hydro 604 0 0 8 4 2
-// @hydro-local _afe_push astart u32 tree.hydro 605 1 4 0 4 6
-// @hydro-local _afe_push acnt u32 tree.hydro 605 0 0 16 4 2
-// @hydro-local _afe_push matches u64 tree.hydro 610 1 3 0 8 6
-// @hydro-local _afe_push earliest i32 tree.hydro 611 0 0 24 4 2
-// @hydro-local _afe_push i i32 tree.hydro 612 1 1 0 4 6
-// @hydro-local _afe_push idx u64 tree.hydro 614 1 2 0 8 6
-// @hydro-local _afe_push _ bool tree.hydro 629 0 0 32 1 2
-// @loc tree.hydro:599
+// @hydro-local _afe_push p *Parser tree.hydro 618 1 0 0 8 7
+// @hydro-local _afe_push el_id u32 tree.hydro 618 0 0 0 4 3
+// @hydro-local _afe_push n *dom.DomNode tree.hydro 620 1 1 0 8 6
+// @hydro-local _afe_push atom u32 tree.hydro 621 1 2 0 4 6
+// @hydro-local _afe_push ns u32 tree.hydro 622 1 1 0 4 6
+// @hydro-local _afe_push new_tag_ns_atom u32 tree.hydro 623 0 0 8 4 2
+// @hydro-local _afe_push astart u32 tree.hydro 624 1 4 0 4 6
+// @hydro-local _afe_push acnt u32 tree.hydro 624 0 0 16 4 2
+// @hydro-local _afe_push matches u64 tree.hydro 629 1 3 0 8 6
+// @hydro-local _afe_push earliest i32 tree.hydro 630 0 0 24 4 2
+// @hydro-local _afe_push i i32 tree.hydro 631 1 1 0 4 6
+// @hydro-local _afe_push idx u64 tree.hydro 633 1 2 0 8 6
+// @hydro-local _afe_push _ bool tree.hydro 648 0 0 32 1 2
+// @loc tree.hydro:618
 align 4
 _afe_push:
 	do
@@ -4122,46 +4208,46 @@ _afe_push:
 			t0 := a1
 			t0:32 := t0:32
 			mem64[stack + frame.l1] = t0
-			// @loc tree.hydro:601
+			// @loc tree.hydro:620
 			t0 = mem64[r_s0]
 			mem64[stack + frame.e0] = t0
 			t0 = mem64[stack + frame.l1]
 			if t0 == 0 then
-				goto .L100
+				goto .L101
 			end
 			t0 = mem64[stack + frame.e0]
 			t0 = mem32[t0 + 32]
 			t1 := t0
 			t0 = mem64[stack + frame.l1]
 			if t0 <u t1 then
-				goto .L99
+				goto .L100
 			end
-			.L100:
+			.L101:
 			t0 = 0
-			goto .L98
-			.L99:
+			goto .L99
+			.L100:
 			a0 = mem64[stack + frame.e0]
 			a1 = mem64[stack + frame.l1]
 			invoke dom._node_at
 			t0 := r0
-			.L98:
+			.L99:
 			r_s1 := t0
-			// @loc tree.hydro:602
+			// @loc tree.hydro:621
 			t0 = mem16[r_s1 + 2]
 			r_s2 := t0
-			// @loc tree.hydro:603
+			// @loc tree.hydro:622
 			t0 = mem16[r_s1]
 			t0 >>= 3
 			t0 &= 7
 			t0 = zext16(t0)
 			r_s1 := t0
-			// @loc tree.hydro:604
+			// @loc tree.hydro:623
 			t0 := r_s1
 			t0 <<= 16
 			t0:32 := t0:32
 			t0 |= r_s2
 			mem64[stack + frame.l5] = t0
-			// @loc tree.hydro:605
+			// @loc tree.hydro:624
 			t0 = mem64[r_s0]
 			a0 := t0
 			a1 = mem64[stack + frame.l1]
@@ -4172,36 +4258,36 @@ _afe_push:
 			t0 := r1
 			t0:32 := t0:32
 			mem64[stack + frame.l7] = t0
-			// @loc tree.hydro:606
+			// @loc tree.hydro:625
 			movi @t0, 4294967295
 			if r_s4 == t0 then
-				// @loc tree.hydro:607
+				// @loc tree.hydro:626
 				t0 = 1
-				mem8[r_s0 + 680] = t0
-				// @loc tree.hydro:608
-				goto .L97
+				mem8[r_s0 + 704] = t0
+				// @loc tree.hydro:627
+				goto .L98
 			end
-			// @loc tree.hydro:610
+			// @loc tree.hydro:629
 			r_s3 = 0
-			// @loc tree.hydro:611
+			// @loc tree.hydro:630
 			movi @t0, 18446744073709551615
 			mem64[stack + frame.l9] = t0
-			// @loc tree.hydro:612
-			t0 = mem32[r_s0 + 592]
+			// @loc tree.hydro:631
+			t0 = mem32[r_s0 + 616]
 			t0 = sext32(t0)
 			t0 -= 1
 			t0 = sext32(t0)
 			r_s1 := t0
-			// @loc tree.hydro:613
-			.L101:
+			// @loc tree.hydro:632
+			.L102:
 			if r_s1 <s 0 then
-				goto .L102
+				goto .L103
 			end
-			// @loc tree.hydro:614
+			// @loc tree.hydro:633
 			t0 := r_s1
 			r_s2 := t0
-			// @loc tree.hydro:615
-			t0 = mem64[r_s0 + 584]
+			// @loc tree.hydro:634
+			t0 = mem64[r_s0 + 608]
 			mem64[stack + frame.e0] = t0
 			t0 := r_s2
 			t1 = 16
@@ -4211,11 +4297,11 @@ _afe_push:
 			t0 = mem32[t0]
 			movi @t1, 4294967295
 			if t0 == t1 then
-				// @loc tree.hydro:616
-				goto .L102
+				// @loc tree.hydro:635
+				goto .L103
 			end
-			// @loc tree.hydro:618
-			t0 = mem64[r_s0 + 584]
+			// @loc tree.hydro:637
+			t0 = mem64[r_s0 + 608]
 			mem64[stack + frame.e0] = t0
 			t0 := r_s2
 			t1 = 16
@@ -4225,10 +4311,10 @@ _afe_push:
 			t0 = mem32[t0 + 4]
 			t1 = mem64[stack + frame.l5]
 			if t0 == t1 then
-				// @loc tree.hydro:619
+				// @loc tree.hydro:638
 				t0 = mem64[r_s0]
 				a0 := t0
-				t0 = mem64[r_s0 + 584]
+				t0 = mem64[r_s0 + 608]
 				mem64[stack + frame.e0] = t0
 				t0 := r_s2
 				t1 = 16
@@ -4237,7 +4323,7 @@ _afe_push:
 				t0 += t1
 				t0 = mem32[t0 + 8]
 				a1 := t0
-				t0 = mem64[r_s0 + 584]
+				t0 = mem64[r_s0 + 608]
 				mem64[stack + frame.e0] = t0
 				t0 := r_s2
 				t1 = 16
@@ -4258,34 +4344,34 @@ _afe_push:
 				invoke _attrs_equal_raw
 				t0 := r0
 				if t0 ~= 0 then
-					// @loc tree.hydro:620
+					// @loc tree.hydro:639
 					r_s3 += 1
-					// @loc tree.hydro:621
+					// @loc tree.hydro:640
 					t0 := r_s1
 					mem64[stack + frame.l9] = t0
 				end
 			end
-			// @loc tree.hydro:624
+			// @loc tree.hydro:643
 			r_s1 -= 1
 			r_s1 = sext32(r_s1)
-			goto .L101
-			.L102:
-			// @loc tree.hydro:626
+			goto .L102
+			.L103:
+			// @loc tree.hydro:645
 			if r_s3 <u 3 then
-				goto .L103
+				goto .L104
 			end
 			t0 = mem64[stack + frame.l9]
 			if t0 <s 0 then
-				goto .L103
+				goto .L104
 			end
-			// @loc tree.hydro:627
+			// @loc tree.hydro:646
 			a0 := r_s0
 			t0 = mem64[stack + frame.l9]
 			t0:32 := t0:32
 			a1 := t0
 			invoke _afe_remove_index
-			.L103:
-			// @loc tree.hydro:629
+			.L104:
+			// @loc tree.hydro:648
 			a0 := r_s0
 			a1 = mem64[stack + frame.l1]
 			a2 = mem64[stack + frame.l5]
@@ -4301,16 +4387,16 @@ _afe_push:
 			invoke _afe_push_raw
 			t0 := r0
 			mem64[stack + frame.l12] = t0
-			.L97:
+			.L98:
 		end
 		ret
 	end
 
-// @hydro-local _node_is_html_el doc const*dom.Doc tree.hydro 636 1 0 0 8 7
-// @hydro-local _node_is_html_el id u32 tree.hydro 636 1 1 0 4 7
-// @hydro-local _node_is_html_el atom u32 tree.hydro 636 1 2 0 4 7
-// @hydro-local _node_is_html_el n *dom.DomNode tree.hydro 637 1 0 0 8 6
-// @loc tree.hydro:636
+// @hydro-local _node_is_html_el doc const*dom.Doc tree.hydro 655 1 0 0 8 7
+// @hydro-local _node_is_html_el id u32 tree.hydro 655 1 1 0 4 7
+// @hydro-local _node_is_html_el atom u32 tree.hydro 655 1 2 0 4 7
+// @hydro-local _node_is_html_el n *dom.DomNode tree.hydro 656 1 0 0 8 6
+// @loc tree.hydro:655
 align 4
 _node_is_html_el:
 	do
@@ -4324,32 +4410,32 @@ _node_is_html_el:
 			r_s1:32 := r_s1:32
 			r_s2 := a2
 			r_s2:32 := r_s2:32
-			// @loc tree.hydro:637
+			// @loc tree.hydro:656
 			if r_s1 == 0 then
-				goto .L107
+				goto .L108
 			end
 			t0 = mem32[r_s0 + 32]
 			if r_s1 <u t0 then
-				goto .L106
+				goto .L107
 			end
-			.L107:
+			.L108:
 			t0 = 0
-			goto .L105
-			.L106:
+			goto .L106
+			.L107:
 			a0 := r_s0
 			a1 := r_s1
 			invoke dom._node_at
 			t0 := r0
-			.L105:
+			.L106:
 			r_s0 := t0
-			// @loc tree.hydro:638
+			// @loc tree.hydro:657
 			t0 := r_s0
 			if t0 == 0 then
-				// @loc tree.hydro:639
+				// @loc tree.hydro:658
 				r0 = 0
-				goto .L104
+				goto .L105
 			end
-			// @loc tree.hydro:641
+			// @loc tree.hydro:660
 			t0 = mem16[r_s0]
 			t0 &= 7
 			t0 = zext16(t0)
@@ -4363,7 +4449,7 @@ _node_is_html_el:
 				movzx @t0:32, r10b
 			end
 			if t0 == 0 then
-				goto .L109
+				goto .L110
 			end
 			t0 = mem16[r_s0]
 			t0 >>= 3
@@ -4378,9 +4464,9 @@ _node_is_html_el:
 				sete r10b
 				movzx @t0:32, r10b
 			end
-			.L109:
+			.L110:
 			if t0 == 0 then
-				goto .L108
+				goto .L109
 			end
 			t0 = mem16[r_s0 + 2]
 			t1 := r_s2
@@ -4392,20 +4478,20 @@ _node_is_html_el:
 				sete r10b
 				movzx @t0:32, r10b
 			end
-			.L108:
+			.L109:
 			r0 := t0
-			.L104:
+			.L105:
 		end
 		ret
 	end
 
-// @hydro-local _atom_str_eq doc const*dom.Doc tree.hydro 644 1 0 0 8 7
-// @hydro-local _atom_str_eq atom u32 tree.hydro 644 1 1 0 4 7
-// @hydro-local _atom_str_eq lit const*u8 tree.hydro 644 1 2 0 8 7
-// @hydro-local _atom_str_eq lit_len u64 tree.hydro 644 1 3 0 8 7
-// @hydro-local _atom_str_eq p const*u8 tree.hydro 645 1 1 0 8 6
-// @hydro-local _atom_str_eq l u64 tree.hydro 645 1 0 0 8 6
-// @loc tree.hydro:644
+// @hydro-local _atom_str_eq doc const*dom.Doc tree.hydro 663 1 0 0 8 7
+// @hydro-local _atom_str_eq atom u32 tree.hydro 663 1 1 0 4 7
+// @hydro-local _atom_str_eq lit const*u8 tree.hydro 663 1 2 0 8 7
+// @hydro-local _atom_str_eq lit_len u64 tree.hydro 663 1 3 0 8 7
+// @hydro-local _atom_str_eq p const*u8 tree.hydro 664 1 1 0 8 6
+// @hydro-local _atom_str_eq l u64 tree.hydro 664 1 0 0 8 6
+// @loc tree.hydro:663
 align 4
 _atom_str_eq:
 	do
@@ -4419,45 +4505,45 @@ _atom_str_eq:
 			r_s1:32 := r_s1:32
 			r_s2 := a2
 			r_s3 := a3
-			// @loc tree.hydro:645
+			// @loc tree.hydro:664
 			a0 := r_s0
 			a1 := r_s1
 			invoke dom.atom_str
 			r_s1 := r0
 			r_s0 := r1
-			// @loc tree.hydro:646
+			// @loc tree.hydro:665
 			if r_s0 ~= r_s3 then
-				// @loc tree.hydro:647
+				// @loc tree.hydro:666
 				r0 = 0
-				goto .L110
+				goto .L111
 			end
-			// @loc tree.hydro:649
+			// @loc tree.hydro:668
 			if r_s0 == 0 then
-				// @loc tree.hydro:650
+				// @loc tree.hydro:669
 				r0 = 1
-				goto .L110
+				goto .L111
 			end
-			// @loc tree.hydro:652
+			// @loc tree.hydro:671
 			a0 := r_s1
 			a1 := r_s2
 			t0 := r_s0
 			a2 := t0
 			invoke mem.eq
-			.L110:
+			.L111:
 		end
 		ret
 	end
 
-// @hydro-local _atom_str_eq_ci doc const*dom.Doc tree.hydro 655 1 0 0 8 7
-// @hydro-local _atom_str_eq_ci atom u32 tree.hydro 655 1 1 0 4 7
-// @hydro-local _atom_str_eq_ci lit const*u8 tree.hydro 655 1 4 0 8 7
-// @hydro-local _atom_str_eq_ci lit_len u64 tree.hydro 655 1 2 0 8 7
-// @hydro-local _atom_str_eq_ci p const*u8 tree.hydro 656 0 0 0 8 2
-// @hydro-local _atom_str_eq_ci l u64 tree.hydro 656 1 3 0 8 6
-// @hydro-local _atom_str_eq_ci i u64 tree.hydro 660 1 2 0 8 6
-// @hydro-local _atom_str_eq_ci a u8 tree.hydro 662 1 0 0 1 6
-// @hydro-local _atom_str_eq_ci b u8 tree.hydro 666 1 1 0 1 6
-// @loc tree.hydro:655
+// @hydro-local _atom_str_eq_ci doc const*dom.Doc tree.hydro 674 1 0 0 8 7
+// @hydro-local _atom_str_eq_ci atom u32 tree.hydro 674 1 1 0 4 7
+// @hydro-local _atom_str_eq_ci lit const*u8 tree.hydro 674 1 4 0 8 7
+// @hydro-local _atom_str_eq_ci lit_len u64 tree.hydro 674 1 2 0 8 7
+// @hydro-local _atom_str_eq_ci p const*u8 tree.hydro 675 0 0 0 8 2
+// @hydro-local _atom_str_eq_ci l u64 tree.hydro 675 1 3 0 8 6
+// @hydro-local _atom_str_eq_ci i u64 tree.hydro 679 1 2 0 8 6
+// @hydro-local _atom_str_eq_ci a u8 tree.hydro 681 1 0 0 1 6
+// @hydro-local _atom_str_eq_ci b u8 tree.hydro 685 1 1 0 1 6
+// @loc tree.hydro:674
 align 4
 _atom_str_eq_ci:
 	do
@@ -4471,83 +4557,83 @@ _atom_str_eq_ci:
 			r_s1:32 := r_s1:32
 			r_s4 := a2
 			r_s2 := a3
-			// @loc tree.hydro:656
+			// @loc tree.hydro:675
 			a0 := r_s0
 			a1 := r_s1
 			invoke dom.atom_str
 			mem64[stack + frame.l4] = r0
 			r_s3 := r1
-			// @loc tree.hydro:657
+			// @loc tree.hydro:676
 			if r_s3 ~= r_s2 then
-				// @loc tree.hydro:658
+				// @loc tree.hydro:677
 				r0 = 0
-				goto .L111
+				goto .L112
 			end
-			// @loc tree.hydro:660
+			// @loc tree.hydro:679
 			r_s2 = 0
-			// @loc tree.hydro:661
-			.L112:
+			// @loc tree.hydro:680
+			.L113:
 			if r_s2 >=u r_s3 then
-				goto .L113
+				goto .L114
 			end
-			// @loc tree.hydro:662
+			// @loc tree.hydro:681
 			t1 = mem64[stack + frame.l4]
 			t0 = mem8[t1 + r_s2]
 			r_s0 := t0
-			// @loc tree.hydro:663
+			// @loc tree.hydro:682
 			if r_s0 <u 65 then
-				goto .L114
+				goto .L115
 			end
 			if r_s0 >u 90 then
-				goto .L114
+				goto .L115
 			end
-			// @loc tree.hydro:664
+			// @loc tree.hydro:683
 			t0 := r_s0
 			t0 += 32
 			t0 = zext8(t0)
 			r_s0 := t0
-			.L114:
-			// @loc tree.hydro:666
+			.L115:
+			// @loc tree.hydro:685
 			t0 = mem8[r_s4 + r_s2]
 			r_s1 := t0
-			// @loc tree.hydro:667
+			// @loc tree.hydro:686
 			if r_s1 <u 65 then
-				goto .L115
+				goto .L116
 			end
 			if r_s1 >u 90 then
-				goto .L115
+				goto .L116
 			end
-			// @loc tree.hydro:668
+			// @loc tree.hydro:687
 			t0 := r_s1
 			t0 += 32
 			t0 = zext8(t0)
 			r_s1 := t0
-			.L115:
-			// @loc tree.hydro:670
+			.L116:
+			// @loc tree.hydro:689
 			if r_s0 ~= r_s1 then
-				// @loc tree.hydro:671
+				// @loc tree.hydro:690
 				r0 = 0
-				goto .L111
+				goto .L112
 			end
-			// @loc tree.hydro:673
+			// @loc tree.hydro:692
 			r_s2 += 1
-			goto .L112
-			.L113:
-			// @loc tree.hydro:675
+			goto .L113
+			.L114:
+			// @loc tree.hydro:694
 			r0 = 1
-			.L111:
+			.L112:
 		end
 		ret
 	end
 
-// @hydro-local _ci_bytes_eq a const*u8 tree.hydro 678 2 0 0 8 7
-// @hydro-local _ci_bytes_eq alen u64 tree.hydro 678 1 0 0 8 7
-// @hydro-local _ci_bytes_eq b const*u8 tree.hydro 678 1 1 0 8 7
-// @hydro-local _ci_bytes_eq blen u64 tree.hydro 678 2 3 0 8 7
-// @hydro-local _ci_bytes_eq i u64 tree.hydro 682 2 1 0 8 6
-// @hydro-local _ci_bytes_eq ca u8 tree.hydro 684 2 3 0 1 6
-// @hydro-local _ci_bytes_eq cb u8 tree.hydro 688 2 2 0 1 6
-// @loc tree.hydro:678
+// @hydro-local _ci_bytes_eq a const*u8 tree.hydro 697 2 0 0 8 7
+// @hydro-local _ci_bytes_eq alen u64 tree.hydro 697 1 0 0 8 7
+// @hydro-local _ci_bytes_eq b const*u8 tree.hydro 697 1 1 0 8 7
+// @hydro-local _ci_bytes_eq blen u64 tree.hydro 697 2 3 0 8 7
+// @hydro-local _ci_bytes_eq i u64 tree.hydro 701 2 1 0 8 6
+// @hydro-local _ci_bytes_eq ca u8 tree.hydro 703 2 3 0 1 6
+// @hydro-local _ci_bytes_eq cb u8 tree.hydro 707 2 2 0 1 6
+// @loc tree.hydro:697
 align 4
 _ci_bytes_eq:
 	do
@@ -4558,70 +4644,70 @@ _ci_bytes_eq:
 		frame save abi.s0, abi.s1, align 16
 			r_s0 := a1
 			r_s1 := a2
-			// @loc tree.hydro:679
+			// @loc tree.hydro:698
 			if r_s0 ~= r_s8 then
-				// @loc tree.hydro:680
+				// @loc tree.hydro:699
 				r0 = 0
-				goto .L116
+				goto .L117
 			end
-			// @loc tree.hydro:682
+			// @loc tree.hydro:701
 			r_s6 = 0
-			// @loc tree.hydro:683
-			.L117:
+			// @loc tree.hydro:702
+			.L118:
 			if r_s6 >=u r_s0 then
-				goto .L118
+				goto .L119
 			end
-			// @loc tree.hydro:684
+			// @loc tree.hydro:703
 			t0 = mem8[r_s5 + r_s6]
 			r_s8 := t0
-			// @loc tree.hydro:685
+			// @loc tree.hydro:704
 			if r_s8 <u 65 then
-				goto .L119
+				goto .L120
 			end
 			if r_s8 >u 90 then
-				goto .L119
+				goto .L120
 			end
-			// @loc tree.hydro:686
+			// @loc tree.hydro:705
 			t0 := r_s8
 			t0 += 32
 			t0 = zext8(t0)
 			r_s8 := t0
-			.L119:
-			// @loc tree.hydro:688
+			.L120:
+			// @loc tree.hydro:707
 			t0 = mem8[r_s1 + r_s6]
 			r_s7 := t0
-			// @loc tree.hydro:689
+			// @loc tree.hydro:708
 			if r_s7 <u 65 then
-				goto .L120
+				goto .L121
 			end
 			if r_s7 >u 90 then
-				goto .L120
+				goto .L121
 			end
-			// @loc tree.hydro:690
+			// @loc tree.hydro:709
 			t0 := r_s7
 			t0 += 32
 			t0 = zext8(t0)
 			r_s7 := t0
-			.L120:
-			// @loc tree.hydro:692
+			.L121:
+			// @loc tree.hydro:711
 			if r_s8 ~= r_s7 then
-				// @loc tree.hydro:693
+				// @loc tree.hydro:712
 				r0 = 0
-				goto .L116
+				goto .L117
 			end
-			// @loc tree.hydro:695
+			// @loc tree.hydro:714
 			r_s6 += 1
-			goto .L117
-			.L118:
-			// @loc tree.hydro:697
+			goto .L118
+			.L119:
+			// @loc tree.hydro:716
 			r0 = 1
-			.L116:
+			.L117:
 		end
 		ret
 	end
 
-// @hydro-local _tok_attr_count p const*Parser tree.hydro 701 2 0 0 8 7
-// @loc tree.hydro:701
+// @hydro-local _tok_attr_count p const*Parser tree.hydro 720 2 0 0 8 7
+// @loc tree.hydro:720
 align 4
 _tok_attr_count:
 	do
@@ -4629,30 +4715,30 @@ _tok_attr_count:
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s5 @ abi.arg0
-		// @loc tree.hydro:702
+		// @loc tree.hydro:721
 		t0 := r_s5
-		t0 += 480
+		t0 += 504
 		t0 = mem32[t0]
 		if t0 ~= 1 then
-			// @loc tree.hydro:703
+			// @loc tree.hydro:722
 			r0 = 0
-			goto .L121
+			goto .L122
 		end
-		// @loc tree.hydro:705
+		// @loc tree.hydro:724
 		t0 := r_s5
-		t0 += 480
+		t0 += 504
 		t0 = mem32[t0 + 24]
 		r0 := t0
-		.L121:
+		.L122:
 		ret
 	end
 
-// @hydro-local _tok_has_attr p const*Parser tree.hydro 708 1 1 0 8 7
-// @hydro-local _tok_has_attr atom u32 tree.hydro 708 1 2 0 4 7
-// @hydro-local _tok_has_attr n u32 tree.hydro 709 1 3 0 4 6
-// @hydro-local _tok_has_attr i u32 tree.hydro 710 1 0 0 4 6
-// @hydro-local _tok_has_attr a dom.Attr tree.hydro 712 0 0 0 16 2
-// @loc tree.hydro:708
+// @hydro-local _tok_has_attr p const*Parser tree.hydro 727 1 1 0 8 7
+// @hydro-local _tok_has_attr atom u32 tree.hydro 727 1 2 0 4 7
+// @hydro-local _tok_has_attr n u32 tree.hydro 728 1 3 0 4 6
+// @hydro-local _tok_has_attr i u32 tree.hydro 729 1 0 0 4 6
+// @hydro-local _tok_has_attr a dom.Attr tree.hydro 731 0 0 0 16 2
+// @loc tree.hydro:727
 align 4
 _tok_has_attr:
 	do
@@ -4664,29 +4750,29 @@ _tok_has_attr:
 			r_s1 := a0
 			r_s2 := a1
 			r_s2:32 := r_s2:32
-			// @loc tree.hydro:709
+			// @loc tree.hydro:728
 			t0 := r_s1
-			t0 += 480
+			t0 += 504
 			t0 = mem32[t0]
 			if t0 ~= 1 then
 				t0 = 0
-				goto .L123
+				goto .L124
 			end
 			t0 := r_s1
-			t0 += 480
+			t0 += 504
 			t0 = mem32[t0 + 24]
-			.L123:
-			r_s3 := t0
-			// @loc tree.hydro:710
-			r_s0 = 0
-			// @loc tree.hydro:711
 			.L124:
+			r_s3 := t0
+			// @loc tree.hydro:729
+			r_s0 = 0
+			// @loc tree.hydro:730
+			.L125:
 			if r_s0 >=u r_s3 then
-				goto .L125
+				goto .L126
 			end
-			// @loc tree.hydro:712
+			// @loc tree.hydro:731
 			t0 := r_s1
-			t0 += 480
+			t0 += 504
 			t0 = mem64[t0 + 16]
 			mem64[stack + frame.e0] = t0
 			t0 := r_s0
@@ -4699,39 +4785,39 @@ _tok_has_attr:
 			mem64[t1] = a0
 			a0 = mem64[t0 + 8]
 			mem64[t1 + 8] = a0
-			// @loc tree.hydro:713
+			// @loc tree.hydro:732
 			addr_stack @t0, frame.l4
 			t0 = mem16[t0]
 			if t0 ~= r_s2 then
-				goto .L126
+				goto .L127
 			end
 			addr_stack @t0, frame.l4
 			t0 = mem16[t0 + 2]
 			if t0 ~= 0 then
-				goto .L126
+				goto .L127
 			end
-			// @loc tree.hydro:714
+			// @loc tree.hydro:733
 			r0 = 1
-			goto .L122
-			.L126:
-			// @loc tree.hydro:716
+			goto .L123
+			.L127:
+			// @loc tree.hydro:735
 			r_s0 += 1
 			r_s0:32 := r_s0:32
-			goto .L124
-			.L125:
-			// @loc tree.hydro:718
+			goto .L125
+			.L126:
+			// @loc tree.hydro:737
 			r0 = 0
-			.L122:
+			.L123:
 		end
 		ret
 	end
 
-// @hydro-local _tok_attr_val p const*Parser tree.hydro 721 1 1 0 8 7
-// @hydro-local _tok_attr_val atom u32 tree.hydro 721 1 2 0 4 7
-// @hydro-local _tok_attr_val n u32 tree.hydro 722 1 3 0 4 6
-// @hydro-local _tok_attr_val i u32 tree.hydro 723 1 0 0 4 6
-// @hydro-local _tok_attr_val a dom.Attr tree.hydro 725 0 0 0 16 2
-// @loc tree.hydro:721
+// @hydro-local _tok_attr_val p const*Parser tree.hydro 740 1 1 0 8 7
+// @hydro-local _tok_attr_val atom u32 tree.hydro 740 1 2 0 4 7
+// @hydro-local _tok_attr_val n u32 tree.hydro 741 1 3 0 4 6
+// @hydro-local _tok_attr_val i u32 tree.hydro 742 1 0 0 4 6
+// @hydro-local _tok_attr_val a dom.Attr tree.hydro 744 0 0 0 16 2
+// @loc tree.hydro:740
 align 4
 _tok_attr_val:
 	do
@@ -4743,29 +4829,29 @@ _tok_attr_val:
 			r_s1 := a0
 			r_s2 := a1
 			r_s2:32 := r_s2:32
-			// @loc tree.hydro:722
+			// @loc tree.hydro:741
 			t0 := r_s1
-			t0 += 480
+			t0 += 504
 			t0 = mem32[t0]
 			if t0 ~= 1 then
 				t0 = 0
-				goto .L128
+				goto .L129
 			end
 			t0 := r_s1
-			t0 += 480
+			t0 += 504
 			t0 = mem32[t0 + 24]
-			.L128:
-			r_s3 := t0
-			// @loc tree.hydro:723
-			r_s0 = 0
-			// @loc tree.hydro:724
 			.L129:
+			r_s3 := t0
+			// @loc tree.hydro:742
+			r_s0 = 0
+			// @loc tree.hydro:743
+			.L130:
 			if r_s0 >=u r_s3 then
-				goto .L130
+				goto .L131
 			end
-			// @loc tree.hydro:725
+			// @loc tree.hydro:744
 			t0 := r_s1
-			t0 += 480
+			t0 += 504
 			t0 = mem64[t0 + 16]
 			mem64[stack + frame.e0] = t0
 			t0 := r_s0
@@ -4778,30 +4864,30 @@ _tok_attr_val:
 			mem64[t1] = a0
 			a0 = mem64[t0 + 8]
 			mem64[t1 + 8] = a0
-			// @loc tree.hydro:726
+			// @loc tree.hydro:745
 			addr_stack @t0, frame.l4
 			t0 = mem16[t0]
 			if t0 ~= r_s2 then
-				goto .L131
+				goto .L132
 			end
 			addr_stack @t0, frame.l4
 			t0 = mem16[t0 + 2]
 			if t0 ~= 0 then
-				goto .L131
+				goto .L132
 			end
-			// @loc tree.hydro:727
+			// @loc tree.hydro:746
 			addr_stack @t0, frame.l4
 			t0 = mem32[t0 + 8]
 			if t0 == 0 then
-				// @loc tree.hydro:728
+				// @loc tree.hydro:747
 				t0 = 0
 				mem64[stack + frame.e0] = t0
 				t0 = 0
 				r1 := t0
 				r0 = mem64[stack + frame.e0]
-				goto .L127
+				goto .L128
 			end
-			// @loc tree.hydro:730
+			// @loc tree.hydro:749
 			t0 = mem64[r_s1]
 			mem64[stack + frame.e0] = t0
 			addr_stack @t0, frame.l4
@@ -4816,7 +4902,7 @@ _tok_attr_val:
 			t0 = mem64[stack + frame.e2]
 			if t0 >=u t1 then
 				t0 = 0
-				goto .L132
+				goto .L133
 			end
 			t0 = mem64[stack + frame.e1]
 			t0 &= 65535
@@ -4836,37 +4922,37 @@ _tok_attr_val:
 			t1 := t0
 			t0 = mem64[stack + frame.e5]
 			t0 += t1
-			.L132:
+			.L133:
 			mem64[stack + frame.e0] = t0
 			addr_stack @t0, frame.l4
 			t0 = mem32[t0 + 8]
 			r1 := t0
 			r0 = mem64[stack + frame.e0]
-			goto .L127
-			.L131:
-			// @loc tree.hydro:732
+			goto .L128
+			.L132:
+			// @loc tree.hydro:751
 			r_s0 += 1
 			r_s0:32 := r_s0:32
-			goto .L129
-			.L130:
-			// @loc tree.hydro:734
+			goto .L130
+			.L131:
+			// @loc tree.hydro:753
 			t0 = 0
 			mem64[stack + frame.e0] = t0
 			movi @t0, 4294967295
 			r1 := t0
 			r0 = mem64[stack + frame.e0]
-			.L127:
+			.L128:
 		end
 		ret
 	end
 
-// @hydro-local _tok_attr_ci_eq p const*Parser tree.hydro 737 1 0 0 8 7
-// @hydro-local _tok_attr_ci_eq atom u32 tree.hydro 737 1 2 0 4 7
-// @hydro-local _tok_attr_ci_eq lit const*u8 tree.hydro 737 1 3 0 8 7
-// @hydro-local _tok_attr_ci_eq lit_len u64 tree.hydro 737 1 1 0 8 7
-// @hydro-local _tok_attr_ci_eq vp const*u8 tree.hydro 738 1 2 0 8 6
-// @hydro-local _tok_attr_ci_eq vl u32 tree.hydro 738 1 0 0 4 6
-// @loc tree.hydro:737
+// @hydro-local _tok_attr_ci_eq p const*Parser tree.hydro 756 1 0 0 8 7
+// @hydro-local _tok_attr_ci_eq atom u32 tree.hydro 756 1 2 0 4 7
+// @hydro-local _tok_attr_ci_eq lit const*u8 tree.hydro 756 1 3 0 8 7
+// @hydro-local _tok_attr_ci_eq lit_len u64 tree.hydro 756 1 1 0 8 7
+// @hydro-local _tok_attr_ci_eq vp const*u8 tree.hydro 757 1 2 0 8 6
+// @hydro-local _tok_attr_ci_eq vl u32 tree.hydro 757 1 0 0 4 6
+// @loc tree.hydro:756
 align 4
 _tok_attr_ci_eq:
 	do
@@ -4880,7 +4966,7 @@ _tok_attr_ci_eq:
 			r_s2:32 := r_s2:32
 			r_s3 := a2
 			r_s1 := a3
-			// @loc tree.hydro:738
+			// @loc tree.hydro:757
 			a0 := r_s0
 			a1 := r_s2
 			invoke _tok_attr_val
@@ -4888,16 +4974,16 @@ _tok_attr_ci_eq:
 			t0 := r1
 			t0:32 := t0:32
 			r_s0 := t0
-			// @loc tree.hydro:739
+			// @loc tree.hydro:758
 			movi @t0, 4294967295
 			if r_s0 == t0 then
-				// @loc tree.hydro:740
+				// @loc tree.hydro:759
 				r0 = 0
-				goto .L133
+				goto .L134
 			end
-			// @loc tree.hydro:742
+			// @loc tree.hydro:761
 			if r_s0 == 0 then
-				// @loc tree.hydro:743
+				// @loc tree.hydro:762
 				t0 := r_s1
 				t1 = 0
 				if_arch aarch64
@@ -4909,28 +4995,28 @@ _tok_attr_ci_eq:
 					movzx @t0:32, r10b
 				end
 				r0 := t0
-				goto .L133
+				goto .L134
 			end
-			// @loc tree.hydro:745
+			// @loc tree.hydro:764
 			a0 := r_s2
 			t0 := r_s0
 			a1 := t0
 			a2 := r_s3
 			a3 := r_s1
 			invoke _ci_bytes_eq
-			.L133:
+			.L134:
 		end
 		ret
 	end
 
-// @hydro-local _node_attr_ci_eq doc const*dom.Doc tree.hydro 748 1 0 0 8 7
-// @hydro-local _node_attr_ci_eq el_id u32 tree.hydro 748 1 2 0 4 7
-// @hydro-local _node_attr_ci_eq atom u32 tree.hydro 748 1 3 0 4 7
-// @hydro-local _node_attr_ci_eq lit const*u8 tree.hydro 748 1 4 0 8 7
-// @hydro-local _node_attr_ci_eq lit_len u64 tree.hydro 748 1 1 0 8 7
-// @hydro-local _node_attr_ci_eq vp const*u8 tree.hydro 749 1 2 0 8 6
-// @hydro-local _node_attr_ci_eq vl u32 tree.hydro 749 1 0 0 4 6
-// @loc tree.hydro:748
+// @hydro-local _node_attr_ci_eq doc const*dom.Doc tree.hydro 767 1 0 0 8 7
+// @hydro-local _node_attr_ci_eq el_id u32 tree.hydro 767 1 2 0 4 7
+// @hydro-local _node_attr_ci_eq atom u32 tree.hydro 767 1 3 0 4 7
+// @hydro-local _node_attr_ci_eq lit const*u8 tree.hydro 767 1 4 0 8 7
+// @hydro-local _node_attr_ci_eq lit_len u64 tree.hydro 767 1 1 0 8 7
+// @hydro-local _node_attr_ci_eq vp const*u8 tree.hydro 768 1 2 0 8 6
+// @hydro-local _node_attr_ci_eq vl u32 tree.hydro 768 1 0 0 4 6
+// @loc tree.hydro:767
 align 4
 _node_attr_ci_eq:
 	do
@@ -4953,7 +5039,7 @@ _node_attr_ci_eq:
 			r_s3 := a2
 			r_s3:32 := r_s3:32
 			r_s4 := a3
-			// @loc tree.hydro:749
+			// @loc tree.hydro:768
 			a0 := r_s0
 			a1 := r_s2
 			a2 := r_s3
@@ -4963,16 +5049,16 @@ _node_attr_ci_eq:
 			t0 := r1
 			t0:32 := t0:32
 			r_s0 := t0
-			// @loc tree.hydro:750
+			// @loc tree.hydro:769
 			movi @t0, 4294967295
 			if r_s0 == t0 then
-				// @loc tree.hydro:751
+				// @loc tree.hydro:770
 				r0 = 0
-				goto .L134
+				goto .L135
 			end
-			// @loc tree.hydro:753
+			// @loc tree.hydro:772
 			if r_s0 == 0 then
-				// @loc tree.hydro:754
+				// @loc tree.hydro:773
 				t0 := r_s1
 				t1 = 0
 				if_arch aarch64
@@ -4984,32 +5070,32 @@ _node_attr_ci_eq:
 					movzx @t0:32, r10b
 				end
 				r0 := t0
-				goto .L134
+				goto .L135
 			end
-			// @loc tree.hydro:756
+			// @loc tree.hydro:775
 			a0 := r_s2
 			t0 := r_s0
 			a1 := t0
 			a2 := r_s4
 			a3 := r_s1
 			invoke _ci_bytes_eq
-			.L134:
+			.L135:
 		end
 		ret
 	end
 
-// @hydro-local _merge_token_attrs p *Parser tree.hydro 760 1 1 0 8 7
-// @hydro-local _merge_token_attrs el_id u32 tree.hydro 760 1 3 0 4 7
-// @hydro-local _merge_token_attrs attrs_ptr const*dom.Attr tree.hydro 760 1 4 0 8 7
-// @hydro-local _merge_token_attrs count u32 tree.hydro 760 0 0 0 4 3
-// @hydro-local _merge_token_attrs i u32 tree.hydro 761 1 0 0 4 6
-// @hydro-local _merge_token_attrs a dom.Attr tree.hydro 763 0 0 8 16 2
-// @hydro-local _merge_token_attrs existing_p const*u8 tree.hydro 764 0 0 24 8 2
-// @hydro-local _merge_token_attrs existing_len u32 tree.hydro 764 1 2 0 4 6
-// @hydro-local _merge_token_attrs vp const*u8 tree.hydro 766 1 2 0 8 6
-// @hydro-local _merge_token_attrs ok bool tree.hydro 770 1 2 0 1 6
-// @hydro-local _merge_token_attrs _ bool tree.hydro 771 1 2 0 1 6
-// @loc tree.hydro:760
+// @hydro-local _merge_token_attrs p *Parser tree.hydro 779 1 1 0 8 7
+// @hydro-local _merge_token_attrs el_id u32 tree.hydro 779 1 3 0 4 7
+// @hydro-local _merge_token_attrs attrs_ptr const*dom.Attr tree.hydro 779 1 4 0 8 7
+// @hydro-local _merge_token_attrs count u32 tree.hydro 779 0 0 0 4 3
+// @hydro-local _merge_token_attrs i u32 tree.hydro 780 1 0 0 4 6
+// @hydro-local _merge_token_attrs a dom.Attr tree.hydro 782 0 0 8 16 2
+// @hydro-local _merge_token_attrs existing_p const*u8 tree.hydro 783 0 0 24 8 2
+// @hydro-local _merge_token_attrs existing_len u32 tree.hydro 783 1 2 0 4 6
+// @hydro-local _merge_token_attrs vp const*u8 tree.hydro 785 1 2 0 8 6
+// @hydro-local _merge_token_attrs ok bool tree.hydro 789 1 2 0 1 6
+// @hydro-local _merge_token_attrs _ bool tree.hydro 790 1 2 0 1 6
+// @loc tree.hydro:779
 align 4
 _merge_token_attrs:
 	do
@@ -5025,15 +5111,15 @@ _merge_token_attrs:
 			t0 := a3
 			t0:32 := t0:32
 			mem64[stack + frame.l3] = t0
-			// @loc tree.hydro:761
+			// @loc tree.hydro:780
 			r_s0 = 0
-			// @loc tree.hydro:762
-			.L136:
+			// @loc tree.hydro:781
+			.L137:
 			t0 = mem64[stack + frame.l3]
 			if r_s0 >=u t0 then
-				goto .L137
+				goto .L138
 			end
-			// @loc tree.hydro:763
+			// @loc tree.hydro:782
 			t0 := r_s0
 			t1 = 16
 			t0 *= t1
@@ -5044,7 +5130,7 @@ _merge_token_attrs:
 			mem64[t1] = a0
 			a0 = mem64[t0 + 8]
 			mem64[t1 + 8] = a0
-			// @loc tree.hydro:764
+			// @loc tree.hydro:783
 			t0 = mem64[r_s1]
 			a0 := t0
 			a1 := r_s3
@@ -5057,17 +5143,17 @@ _merge_token_attrs:
 			t0 := r1
 			t0:32 := t0:32
 			r_s2 := t0
-			// @loc tree.hydro:765
+			// @loc tree.hydro:784
 			movi @t0, 4294967295
 			if r_s2 == t0 then
-				// @loc tree.hydro:766
+				// @loc tree.hydro:785
 				t0 = 0
 				r_s2 := t0
-				// @loc tree.hydro:767
+				// @loc tree.hydro:786
 				addr_stack @t0, frame.l5
 				t0 = mem32[t0 + 8]
 				if t0 >u 0 then
-					// @loc tree.hydro:768
+					// @loc tree.hydro:787
 					t0 = mem64[r_s1]
 					mem64[stack + frame.e0] = t0
 					addr_stack @t0, frame.l5
@@ -5082,7 +5168,7 @@ _merge_token_attrs:
 					t0 = mem64[stack + frame.e2]
 					if t0 >=u t1 then
 						t0 = 0
-						goto .L138
+						goto .L139
 					end
 					t0 = mem64[stack + frame.e1]
 					t0 &= 65535
@@ -5102,10 +5188,10 @@ _merge_token_attrs:
 					t1 := t0
 					t0 = mem64[stack + frame.e5]
 					t0 += t1
-					.L138:
+					.L139:
 					r_s2 := t0
 				end
-				// @loc tree.hydro:770
+				// @loc tree.hydro:789
 				t0 = mem64[r_s1]
 				a0 := t0
 				a1 := r_s3
@@ -5133,46 +5219,46 @@ _merge_token_attrs:
 				invoke dom.set_attr_raw
 				t0 := r0
 				r_s2 := t0
-				// @loc tree.hydro:771
+				// @loc tree.hydro:790
 			end
-			// @loc tree.hydro:773
+			// @loc tree.hydro:792
 			r_s0 += 1
 			r_s0:32 := r_s0:32
-			goto .L136
-			.L137:
-			.L135:
+			goto .L137
+			.L138:
+			.L136:
 		end
 		ret
 	end
 
-// @hydro-local _create_el p *Parser tree.hydro 779 1 0 0 8 7
-// @hydro-local _create_el name_atom u32 tree.hydro 779 1 1 0 4 7
-// @hydro-local _create_el ns u32 tree.hydro 779 1 3 0 4 7
-// @hydro-local _create_el use_attrs bool tree.hydro 779 1 2 0 1 7
-// @hydro-local _create_el attrs_n u32 tree.hydro 780 0 0 0 4 2
-// @hydro-local _create_el attrs_ptr const*dom.Attr tree.hydro 781 0 0 8 8 2
-// @hydro-local _create_el el u32 tree.hydro 787 1 2 0 4 6
-// @hydro-local _create_el local_atom u32 tree.hydro 804 1 2 0 4 6
-// @hydro-local _create_el sp const*u8 tree.hydro 806 1 1 0 8 6
-// @hydro-local _create_el sl u64 tree.hydro 806 1 4 0 8 6
-// @hydro-local _create_el adj u32 tree.hydro 808 1 1 0 4 6
-// @hydro-local _create_el el u32 tree.hydro 814 0 0 16 4 2
-// @hydro-local _create_el i u32 tree.hydro 824 1 1 0 4 6
-// @hydro-local _create_el a dom.Attr tree.hydro 826 0 0 24 16 2
-// @hydro-local _create_el aname u32 tree.hydro 827 1 2 0 4 6
-// @hydro-local _create_el ans u32 tree.hydro 828 1 4 0 4 6
-// @hydro-local _create_el vp const*u8 tree.hydro 829 0 0 40 8 2
-// @hydro-local _create_el fns u32 tree.hydro 834 0 0 48 4 2
-// @hydro-local _create_el lp const*u8 tree.hydro 836 0 0 56 8 2
-// @hydro-local _create_el ll u64 tree.hydro 836 0 0 64 8 2
-// @hydro-local _create_el la u32 tree.hydro 838 0 0 72 4 2
-// @hydro-local _create_el sp2 const*u8 tree.hydro 847 0 0 80 8 2
-// @hydro-local _create_el sl2 u64 tree.hydro 847 0 0 88 8 2
-// @hydro-local _create_el adj2 u32 tree.hydro 849 0 0 96 4 2
-// @hydro-local _create_el sp3 const*u8 tree.hydro 855 0 0 104 8 2
-// @hydro-local _create_el sl3 u64 tree.hydro 855 0 0 112 8 2
-// @hydro-local _create_el adj3 u32 tree.hydro 857 0 0 120 4 2
-// @loc tree.hydro:779
+// @hydro-local _create_el p *Parser tree.hydro 798 1 0 0 8 7
+// @hydro-local _create_el name_atom u32 tree.hydro 798 1 1 0 4 7
+// @hydro-local _create_el ns u32 tree.hydro 798 1 3 0 4 7
+// @hydro-local _create_el use_attrs bool tree.hydro 798 1 2 0 1 7
+// @hydro-local _create_el attrs_n u32 tree.hydro 799 0 0 0 4 2
+// @hydro-local _create_el attrs_ptr const*dom.Attr tree.hydro 800 0 0 8 8 2
+// @hydro-local _create_el el u32 tree.hydro 806 1 2 0 4 6
+// @hydro-local _create_el local_atom u32 tree.hydro 823 1 2 0 4 6
+// @hydro-local _create_el sp const*u8 tree.hydro 825 1 1 0 8 6
+// @hydro-local _create_el sl u64 tree.hydro 825 1 4 0 8 6
+// @hydro-local _create_el adj u32 tree.hydro 827 1 1 0 4 6
+// @hydro-local _create_el el u32 tree.hydro 833 0 0 16 4 2
+// @hydro-local _create_el i u32 tree.hydro 843 1 1 0 4 6
+// @hydro-local _create_el a dom.Attr tree.hydro 845 0 0 24 16 2
+// @hydro-local _create_el aname u32 tree.hydro 846 1 2 0 4 6
+// @hydro-local _create_el ans u32 tree.hydro 847 1 4 0 4 6
+// @hydro-local _create_el vp const*u8 tree.hydro 848 0 0 40 8 2
+// @hydro-local _create_el fns u32 tree.hydro 853 0 0 48 4 2
+// @hydro-local _create_el lp const*u8 tree.hydro 855 0 0 56 8 2
+// @hydro-local _create_el ll u64 tree.hydro 855 0 0 64 8 2
+// @hydro-local _create_el la u32 tree.hydro 857 0 0 72 4 2
+// @hydro-local _create_el sp2 const*u8 tree.hydro 866 0 0 80 8 2
+// @hydro-local _create_el sl2 u64 tree.hydro 866 0 0 88 8 2
+// @hydro-local _create_el adj2 u32 tree.hydro 868 0 0 96 4 2
+// @hydro-local _create_el sp3 const*u8 tree.hydro 874 0 0 104 8 2
+// @hydro-local _create_el sl3 u64 tree.hydro 874 0 0 112 8 2
+// @hydro-local _create_el adj3 u32 tree.hydro 876 0 0 120 4 2
+// @loc tree.hydro:798
 align 4
 _create_el:
 	do
@@ -5187,36 +5273,36 @@ _create_el:
 			r_s3 := a2
 			r_s3:32 := r_s3:32
 			r_s2 := a3
-			// @loc tree.hydro:780
+			// @loc tree.hydro:799
 			t0 = 0
 			mem64[stack + frame.l4] = t0
-			// @loc tree.hydro:781
+			// @loc tree.hydro:800
 			t0 = 0
 			mem64[stack + frame.l5] = t0
-			// @loc tree.hydro:782
+			// @loc tree.hydro:801
 			if r_s2 ~= 0 then
-				// @loc tree.hydro:783
+				// @loc tree.hydro:802
 				t0 := r_s0
-				t0 += 480
+				t0 += 504
 				t0 = mem32[t0]
 				if t0 ~= 1 then
 					t0 = 0
-					goto .L140
+					goto .L141
 				end
 				t0 := r_s0
-				t0 += 480
+				t0 += 504
 				t0 = mem32[t0 + 24]
-				.L140:
+				.L141:
 				mem64[stack + frame.l4] = t0
-				// @loc tree.hydro:784
+				// @loc tree.hydro:803
 				t0 := r_s0
-				t0 += 480
+				t0 += 504
 				t0 = mem64[t0 + 16]
 				mem64[stack + frame.l5] = t0
 			end
-			// @loc tree.hydro:786
+			// @loc tree.hydro:805
 			if r_s3 == 0 then
-				// @loc tree.hydro:787
+				// @loc tree.hydro:806
 				t0 = mem64[r_s0]
 				a0 := t0
 				a1 = 0
@@ -5225,19 +5311,19 @@ _create_el:
 				t0 := r0
 				t0:32 := t0:32
 				r_s2 := t0
-				// @loc tree.hydro:788
+				// @loc tree.hydro:807
 				if r_s2 == 0 then
-					// @loc tree.hydro:789
+					// @loc tree.hydro:808
 					t0 = 1
-					mem8[r_s0 + 680] = t0
-					// @loc tree.hydro:790
+					mem8[r_s0 + 704] = t0
+					// @loc tree.hydro:809
 					r0 = 0
-					goto .L139
+					goto .L140
 				end
-				// @loc tree.hydro:792
+				// @loc tree.hydro:811
 				t0 = mem64[stack + frame.l4]
 				if t0 >u 0 then
-					// @loc tree.hydro:793
+					// @loc tree.hydro:812
 					t0 = mem64[r_s0]
 					a0 := t0
 					a1 := r_s2
@@ -5246,39 +5332,39 @@ _create_el:
 					invoke dom.attach_attrs
 					t0 := r0
 					if t0 ~= 0 then
-						goto .L141
+						goto .L142
 					end
-					// @loc tree.hydro:794
+					// @loc tree.hydro:813
 					t0 = 1
-					mem8[r_s0 + 680] = t0
-					// @loc tree.hydro:795
+					mem8[r_s0 + 704] = t0
+					// @loc tree.hydro:814
 					r0 = 0
-					goto .L139
-					.L141:
+					goto .L140
+					.L142:
 				end
-				// @loc tree.hydro:798
+				// @loc tree.hydro:817
 				if r_s1 == 467 then
-					// @loc tree.hydro:799
+					// @loc tree.hydro:818
 					t0 = 1
-					mem8[r_s0 + 681] = t0
+					mem8[r_s0 + 705] = t0
 				end
-				// @loc tree.hydro:801
+				// @loc tree.hydro:820
 				r0 := r_s2
-				goto .L139
+				goto .L140
 			end
-			// @loc tree.hydro:804
+			// @loc tree.hydro:823
 			r_s2 := r_s1
-			// @loc tree.hydro:805
+			// @loc tree.hydro:824
 			if r_s3 == 1 then
-				// @loc tree.hydro:806
+				// @loc tree.hydro:825
 				a0 := r_s1
 				invoke tables.svg_tag_adjusted_str
 				r_s1 := r0
 				r_s4 := r1
-				// @loc tree.hydro:807
+				// @loc tree.hydro:826
 				t0 := r_s1
 				if t0 ~= 0 then
-					// @loc tree.hydro:808
+					// @loc tree.hydro:827
 					t0 = mem64[r_s0]
 					a0 := t0
 					a1 := r_s1
@@ -5287,14 +5373,14 @@ _create_el:
 					t0 := r0
 					t0:32 := t0:32
 					r_s1 := t0
-					// @loc tree.hydro:809
+					// @loc tree.hydro:828
 					if r_s1 ~= 0 then
-						// @loc tree.hydro:810
+						// @loc tree.hydro:829
 						r_s2 := r_s1
 					end
 				end
 			end
-			// @loc tree.hydro:814
+			// @loc tree.hydro:833
 			t0 = mem64[r_s0]
 			a0 := t0
 			a1 := r_s3
@@ -5303,42 +5389,42 @@ _create_el:
 			t0 := r0
 			t0:32 := t0:32
 			mem64[stack + frame.l11] = t0
-			// @loc tree.hydro:815
+			// @loc tree.hydro:834
 			if t0 == 0 then
-				// @loc tree.hydro:816
+				// @loc tree.hydro:835
 				t0 = 1
-				mem8[r_s0 + 680] = t0
-				// @loc tree.hydro:817
+				mem8[r_s0 + 704] = t0
+				// @loc tree.hydro:836
 				r0 = 0
-				goto .L139
+				goto .L140
 			end
-			// @loc tree.hydro:819
+			// @loc tree.hydro:838
 			t0 = mem64[stack + frame.l4]
 			if t0 >u 0 then
-				// @loc tree.hydro:820
+				// @loc tree.hydro:839
 				a0 := r_s0
 				a1 = mem64[stack + frame.l4]
 				invoke _adj_reserve
 				t0 := r0
 				if t0 ~= 0 then
-					goto .L142
+					goto .L143
 				end
-				// @loc tree.hydro:821
+				// @loc tree.hydro:840
 				t0 = 1
-				mem8[r_s0 + 680] = t0
-				// @loc tree.hydro:822
+				mem8[r_s0 + 704] = t0
+				// @loc tree.hydro:841
 				r0 = 0
-				goto .L139
-				.L142:
-				// @loc tree.hydro:824
-				r_s1 = 0
-				// @loc tree.hydro:825
+				goto .L140
 				.L143:
+				// @loc tree.hydro:843
+				r_s1 = 0
+				// @loc tree.hydro:844
+				.L144:
 				t0 = mem64[stack + frame.l4]
 				if r_s1 >=u t0 then
-					goto .L144
+					goto .L145
 				end
-				// @loc tree.hydro:826
+				// @loc tree.hydro:845
 				t0 := r_s1
 				t1 = 16
 				t0 *= t1
@@ -5349,20 +5435,20 @@ _create_el:
 				mem64[t1] = a0
 				a0 = mem64[t0 + 8]
 				mem64[t1 + 8] = a0
-				// @loc tree.hydro:827
+				// @loc tree.hydro:846
 				addr_stack @t0, frame.l13
 				t0 = mem16[t0]
 				r_s2 := t0
-				// @loc tree.hydro:828
+				// @loc tree.hydro:847
 				r_s4 = 0
-				// @loc tree.hydro:829
+				// @loc tree.hydro:848
 				t0 = 0
 				mem64[stack + frame.l16] = t0
-				// @loc tree.hydro:830
+				// @loc tree.hydro:849
 				addr_stack @t0, frame.l13
 				t0 = mem32[t0 + 8]
 				if t0 >u 0 then
-					// @loc tree.hydro:831
+					// @loc tree.hydro:850
 					t0 = mem64[r_s0]
 					a0 := t0
 					addr_stack @t0, frame.l13
@@ -5372,23 +5458,23 @@ _create_el:
 					t0 := r0
 					mem64[stack + frame.l16] = t0
 				end
-				// @loc tree.hydro:834
+				// @loc tree.hydro:853
 				a0 := r_s2
 				invoke tables.foreign_attr_ns
 				t0 := r0
 				t0:32 := t0:32
 				mem64[stack + frame.l17] = t0
-				// @loc tree.hydro:835
+				// @loc tree.hydro:854
 				if t0 ~= 0 then
-					// @loc tree.hydro:836
+					// @loc tree.hydro:855
 					a0 := r_s2
 					invoke tables.foreign_attr_local
 					mem64[stack + frame.l18] = r0
 					mem64[stack + frame.l19] = r1
-					// @loc tree.hydro:837
+					// @loc tree.hydro:856
 					t0 = mem64[stack + frame.l18]
 					if t0 ~= 0 then
-						// @loc tree.hydro:838
+						// @loc tree.hydro:857
 						t0 = mem64[r_s0]
 						a0 := t0
 						a1 = mem64[stack + frame.l18]
@@ -5397,26 +5483,26 @@ _create_el:
 						t0 := r0
 						t0:32 := t0:32
 						mem64[stack + frame.l20] = t0
-						// @loc tree.hydro:839
+						// @loc tree.hydro:858
 						if t0 ~= 0 then
-							// @loc tree.hydro:840
+							// @loc tree.hydro:859
 							r_s2 = mem64[stack + frame.l20]
 						end
 					end
-					// @loc tree.hydro:843
+					// @loc tree.hydro:862
 					r_s4 = mem64[stack + frame.l17]
 				else
-					// @loc tree.hydro:846
+					// @loc tree.hydro:865
 					if r_s3 == 1 then
-						// @loc tree.hydro:847
+						// @loc tree.hydro:866
 						a0 := r_s2
 						invoke tables.svg_attr_adjusted_str
 						mem64[stack + frame.l21] = r0
 						mem64[stack + frame.l22] = r1
-						// @loc tree.hydro:848
+						// @loc tree.hydro:867
 						t0 = mem64[stack + frame.l21]
 						if t0 ~= 0 then
-							// @loc tree.hydro:849
+							// @loc tree.hydro:868
 							t0 = mem64[r_s0]
 							a0 := t0
 							a1 = mem64[stack + frame.l21]
@@ -5425,24 +5511,24 @@ _create_el:
 							t0 := r0
 							t0:32 := t0:32
 							mem64[stack + frame.l23] = t0
-							// @loc tree.hydro:850
+							// @loc tree.hydro:869
 							if t0 ~= 0 then
-								// @loc tree.hydro:851
+								// @loc tree.hydro:870
 								r_s2 = mem64[stack + frame.l23]
 							end
 						end
 					else
-						// @loc tree.hydro:854
+						// @loc tree.hydro:873
 						if r_s3 == 2 then
-							// @loc tree.hydro:855
+							// @loc tree.hydro:874
 							a0 := r_s2
 							invoke tables.mathml_attr_adjusted_str
 							mem64[stack + frame.l24] = r0
 							mem64[stack + frame.l25] = r1
-							// @loc tree.hydro:856
+							// @loc tree.hydro:875
 							t0 = mem64[stack + frame.l24]
 							if t0 ~= 0 then
-								// @loc tree.hydro:857
+								// @loc tree.hydro:876
 								t0 = mem64[r_s0]
 								a0 := t0
 								a1 = mem64[stack + frame.l24]
@@ -5451,17 +5537,17 @@ _create_el:
 								t0 := r0
 								t0:32 := t0:32
 								mem64[stack + frame.l26] = t0
-								// @loc tree.hydro:858
+								// @loc tree.hydro:877
 								if t0 ~= 0 then
-									// @loc tree.hydro:859
+									// @loc tree.hydro:878
 									r_s2 = mem64[stack + frame.l26]
 								end
 							end
 						end
 					end
 				end
-				// @loc tree.hydro:864
-				t0 = mem64[r_s0 + 616]
+				// @loc tree.hydro:883
+				t0 = mem64[r_s0 + 640]
 				mem64[stack + frame.e0] = t0
 				t0 := r_s1
 				t1 = 16
@@ -5473,8 +5559,8 @@ _create_el:
 				t0 = zext16(t0)
 				t1 = mem64[stack + frame.e0]
 				mem16[t1] = t0
-				// @loc tree.hydro:865
-				t0 = mem64[r_s0 + 616]
+				// @loc tree.hydro:884
+				t0 = mem64[r_s0 + 640]
 				mem64[stack + frame.e0] = t0
 				t0 := r_s1
 				t1 = 16
@@ -5487,8 +5573,8 @@ _create_el:
 				t0 = zext16(t0)
 				t1 = mem64[stack + frame.e0]
 				mem16[t1] = t0
-				// @loc tree.hydro:866
-				t0 = mem64[r_s0 + 616]
+				// @loc tree.hydro:885
+				t0 = mem64[r_s0 + 640]
 				mem64[stack + frame.e0] = t0
 				t0 := r_s1
 				t1 = 16
@@ -5501,8 +5587,8 @@ _create_el:
 				t0 = mem32[t0 + 4]
 				t1 = mem64[stack + frame.e0]
 				mem32[t1] = t0
-				// @loc tree.hydro:867
-				t0 = mem64[r_s0 + 616]
+				// @loc tree.hydro:886
+				t0 = mem64[r_s0 + 640]
 				mem64[stack + frame.e0] = t0
 				t0 := r_s1
 				t1 = 16
@@ -5515,8 +5601,8 @@ _create_el:
 				t0 = mem32[t0 + 8]
 				t1 = mem64[stack + frame.e0]
 				mem32[t1] = t0
-				// @loc tree.hydro:868
-				t0 = mem64[r_s0 + 616]
+				// @loc tree.hydro:887
+				t0 = mem64[r_s0 + 640]
 				mem64[stack + frame.e0] = t0
 				t0 := r_s1
 				t1 = 16
@@ -5527,49 +5613,49 @@ _create_el:
 				t1 := t0
 				t0 = 0
 				mem32[t1] = t0
-				// @loc tree.hydro:869
+				// @loc tree.hydro:888
 				r_s1 += 1
 				r_s1:32 := r_s1:32
-				goto .L143
-				.L144:
-				// @loc tree.hydro:871
+				goto .L144
+				.L145:
+				// @loc tree.hydro:890
 				t0 = mem64[r_s0]
 				a0 := t0
 				a1 = mem64[stack + frame.l11]
-				t0 = mem64[r_s0 + 616]
+				t0 = mem64[r_s0 + 640]
 				a2 := t0
 				a3 = mem64[stack + frame.l4]
 				invoke dom.attach_attrs
 				t0 := r0
 				if t0 ~= 0 then
-					goto .L145
+					goto .L146
 				end
-				// @loc tree.hydro:872
+				// @loc tree.hydro:891
 				t0 = 1
-				mem8[r_s0 + 680] = t0
-				// @loc tree.hydro:873
+				mem8[r_s0 + 704] = t0
+				// @loc tree.hydro:892
 				r0 = 0
-				goto .L139
-				.L145:
+				goto .L140
+				.L146:
 			end
-			// @loc tree.hydro:876
+			// @loc tree.hydro:895
 			t0 = mem64[stack + frame.l11]
 			r0 := t0
-			.L139:
+			.L140:
 		end
 		ret
 	end
 
-// @hydro-local _clone_element_from_afe p *Parser tree.hydro 880 1 1 0 8 7
-// @hydro-local _clone_element_from_afe tag_ns_atom u32 tree.hydro 880 1 0 0 4 7
-// @hydro-local _clone_element_from_afe attrs_start u32 tree.hydro 880 1 4 0 4 7
-// @hydro-local _clone_element_from_afe attrs_count u32 tree.hydro 880 1 3 0 4 7
-// @hydro-local _clone_element_from_afe ns u32 tree.hydro 881 1 2 0 4 6
-// @hydro-local _clone_element_from_afe atom u32 tree.hydro 882 1 0 0 4 6
-// @hydro-local _clone_element_from_afe el u32 tree.hydro 883 0 0 0 4 2
-// @hydro-local _clone_element_from_afe i u32 tree.hydro 893 1 0 0 4 6
-// @hydro-local _clone_element_from_afe a *dom.Attr tree.hydro 895 1 2 0 8 6
-// @loc tree.hydro:880
+// @hydro-local _clone_element_from_afe p *Parser tree.hydro 899 1 1 0 8 7
+// @hydro-local _clone_element_from_afe tag_ns_atom u32 tree.hydro 899 1 0 0 4 7
+// @hydro-local _clone_element_from_afe attrs_start u32 tree.hydro 899 1 4 0 4 7
+// @hydro-local _clone_element_from_afe attrs_count u32 tree.hydro 899 1 3 0 4 7
+// @hydro-local _clone_element_from_afe ns u32 tree.hydro 900 1 2 0 4 6
+// @hydro-local _clone_element_from_afe atom u32 tree.hydro 901 1 0 0 4 6
+// @hydro-local _clone_element_from_afe el u32 tree.hydro 902 0 0 0 4 2
+// @hydro-local _clone_element_from_afe i u32 tree.hydro 912 1 0 0 4 6
+// @hydro-local _clone_element_from_afe a *dom.Attr tree.hydro 914 1 2 0 8 6
+// @loc tree.hydro:899
 align 4
 _clone_element_from_afe:
 	do
@@ -5585,16 +5671,16 @@ _clone_element_from_afe:
 			r_s4:32 := r_s4:32
 			r_s3 := a3
 			r_s3:32 := r_s3:32
-			// @loc tree.hydro:881
+			// @loc tree.hydro:900
 			t0 := r_s0
 			t0 >>= 16
 			r_s2 := t0
-			// @loc tree.hydro:882
+			// @loc tree.hydro:901
 			t0 := r_s0
 			t0 &= 65535
 			t0:32 := t0:32
 			r_s0 := t0
-			// @loc tree.hydro:883
+			// @loc tree.hydro:902
 			t0 = mem64[r_s1]
 			a0 := t0
 			a1 := r_s2
@@ -5603,40 +5689,40 @@ _clone_element_from_afe:
 			t0 := r0
 			t0:32 := t0:32
 			mem64[stack + frame.l6] = t0
-			// @loc tree.hydro:884
+			// @loc tree.hydro:903
 			if t0 == 0 then
-				// @loc tree.hydro:885
+				// @loc tree.hydro:904
 				t0 = 1
-				mem8[r_s1 + 680] = t0
-				// @loc tree.hydro:886
+				mem8[r_s1 + 704] = t0
+				// @loc tree.hydro:905
 				r0 = 0
-				goto .L146
+				goto .L147
 			end
-			// @loc tree.hydro:888
+			// @loc tree.hydro:907
 			if r_s3 >u 0 then
-				// @loc tree.hydro:889
+				// @loc tree.hydro:908
 				a0 := r_s1
 				a1 := r_s3
 				invoke _adj_reserve
 				t0 := r0
 				if t0 ~= 0 then
-					goto .L147
+					goto .L148
 				end
-				// @loc tree.hydro:890
+				// @loc tree.hydro:909
 				t0 = 1
-				mem8[r_s1 + 680] = t0
-				// @loc tree.hydro:891
+				mem8[r_s1 + 704] = t0
+				// @loc tree.hydro:910
 				r0 = 0
-				goto .L146
-				.L147:
-				// @loc tree.hydro:893
-				r_s0 = 0
-				// @loc tree.hydro:894
+				goto .L147
 				.L148:
+				// @loc tree.hydro:912
+				r_s0 = 0
+				// @loc tree.hydro:913
+				.L149:
 				if r_s0 >=u r_s3 then
-					goto .L149
+					goto .L150
 				end
-				// @loc tree.hydro:895
+				// @loc tree.hydro:914
 				t0 = mem64[r_s1]
 				mem64[stack + frame.e0] = t0
 				t0 := r_s4
@@ -5649,16 +5735,16 @@ _clone_element_from_afe:
 				t0 = mem64[stack + frame.e1]
 				if t0 >=u t1 then
 					t0 = 0
-					goto .L150
+					goto .L151
 				end
 				a0 = mem64[stack + frame.e0]
 				a1 = mem64[stack + frame.e1]
 				invoke dom._attr_at
 				t0 := r0
-				.L150:
+				.L151:
 				r_s2 := t0
-				// @loc tree.hydro:896
-				t0 = mem64[r_s1 + 616]
+				// @loc tree.hydro:915
+				t0 = mem64[r_s1 + 640]
 				mem64[stack + frame.e0] = t0
 				t0 := r_s0
 				t1 = 16
@@ -5668,8 +5754,8 @@ _clone_element_from_afe:
 				t1 := t0
 				t0 = mem16[r_s2]
 				mem16[t1] = t0
-				// @loc tree.hydro:897
-				t0 = mem64[r_s1 + 616]
+				// @loc tree.hydro:916
+				t0 = mem64[r_s1 + 640]
 				mem64[stack + frame.e0] = t0
 				t0 := r_s0
 				t1 = 16
@@ -5680,8 +5766,8 @@ _clone_element_from_afe:
 				t1 := t0
 				t0 = mem16[r_s2 + 2]
 				mem16[t1] = t0
-				// @loc tree.hydro:898
-				t0 = mem64[r_s1 + 616]
+				// @loc tree.hydro:917
+				t0 = mem64[r_s1 + 640]
 				mem64[stack + frame.e0] = t0
 				t0 := r_s0
 				t1 = 16
@@ -5692,8 +5778,8 @@ _clone_element_from_afe:
 				t1 := t0
 				t0 = mem32[r_s2 + 4]
 				mem32[t1] = t0
-				// @loc tree.hydro:899
-				t0 = mem64[r_s1 + 616]
+				// @loc tree.hydro:918
+				t0 = mem64[r_s1 + 640]
 				mem64[stack + frame.e0] = t0
 				t0 := r_s0
 				t1 = 16
@@ -5704,8 +5790,8 @@ _clone_element_from_afe:
 				t1 := t0
 				t0 = mem32[r_s2 + 8]
 				mem32[t1] = t0
-				// @loc tree.hydro:900
-				t0 = mem64[r_s1 + 616]
+				// @loc tree.hydro:919
+				t0 = mem64[r_s1 + 640]
 				mem64[stack + frame.e0] = t0
 				t0 := r_s0
 				t1 = 16
@@ -5716,44 +5802,44 @@ _clone_element_from_afe:
 				t1 := t0
 				t0 = 0
 				mem32[t1] = t0
-				// @loc tree.hydro:901
+				// @loc tree.hydro:920
 				r_s0 += 1
 				r_s0:32 := r_s0:32
-				goto .L148
-				.L149:
-				// @loc tree.hydro:903
+				goto .L149
+				.L150:
+				// @loc tree.hydro:922
 				t0 = mem64[r_s1]
 				a0 := t0
 				a1 = mem64[stack + frame.l6]
-				t0 = mem64[r_s1 + 616]
+				t0 = mem64[r_s1 + 640]
 				a2 := t0
 				a3 := r_s3
 				invoke dom.attach_attrs
 				t0 := r0
 				if t0 ~= 0 then
-					goto .L151
+					goto .L152
 				end
-				// @loc tree.hydro:904
+				// @loc tree.hydro:923
 				t0 = 1
-				mem8[r_s1 + 680] = t0
-				// @loc tree.hydro:905
+				mem8[r_s1 + 704] = t0
+				// @loc tree.hydro:924
 				r0 = 0
-				goto .L146
-				.L151:
+				goto .L147
+				.L152:
 			end
-			// @loc tree.hydro:908
+			// @loc tree.hydro:927
 			t0 = mem64[stack + frame.l6]
 			r0 := t0
-			.L146:
+			.L147:
 		end
 		ret
 	end
 
-// @hydro-local _is_table_foster_target p const*Parser tree.hydro 915 1 0 0 8 7
-// @hydro-local _is_table_foster_target target u32 tree.hydro 915 1 1 0 4 7
-// @hydro-local _is_table_foster_target n *dom.DomNode tree.hydro 916 1 0 0 8 6
-// @hydro-local _is_table_foster_target a u32 tree.hydro 923 1 0 0 4 6
-// @loc tree.hydro:915
+// @hydro-local _is_table_foster_target p const*Parser tree.hydro 934 1 0 0 8 7
+// @hydro-local _is_table_foster_target target u32 tree.hydro 934 1 1 0 4 7
+// @hydro-local _is_table_foster_target n *dom.DomNode tree.hydro 935 1 0 0 8 6
+// @hydro-local _is_table_foster_target a u32 tree.hydro 942 1 0 0 4 6
+// @loc tree.hydro:934
 align 4
 _is_table_foster_target:
 	do
@@ -5765,57 +5851,57 @@ _is_table_foster_target:
 			r_s0 := a0
 			r_s1 := a1
 			r_s1:32 := r_s1:32
-			// @loc tree.hydro:916
+			// @loc tree.hydro:935
 			t0 = mem64[r_s0]
 			mem64[stack + frame.e0] = t0
 			if r_s1 == 0 then
-				goto .L155
+				goto .L156
 			end
 			t0 = mem64[stack + frame.e0]
 			t0 = mem32[t0 + 32]
 			if r_s1 <u t0 then
-				goto .L154
+				goto .L155
 			end
-			.L155:
+			.L156:
 			t0 = 0
-			goto .L153
-			.L154:
+			goto .L154
+			.L155:
 			a0 = mem64[stack + frame.e0]
 			a1 := r_s1
 			invoke dom._node_at
 			t0 := r0
-			.L153:
+			.L154:
 			r_s0 := t0
-			// @loc tree.hydro:917
+			// @loc tree.hydro:936
 			t0 := r_s0
 			if t0 == 0 then
-				// @loc tree.hydro:918
+				// @loc tree.hydro:937
 				r0 = 0
-				goto .L152
+				goto .L153
 			end
-			// @loc tree.hydro:920
+			// @loc tree.hydro:939
 			t0 = mem16[r_s0]
 			t0 &= 7
 			t0 = zext16(t0)
 			if t0 ~= 2 then
-				goto .L157
+				goto .L158
 			end
 			t0 = mem16[r_s0]
 			t0 >>= 3
 			t0 &= 7
 			t0 = zext16(t0)
 			if t0 == 0 then
-				goto .L156
+				goto .L157
 			end
-			.L157:
-			// @loc tree.hydro:921
+			.L158:
+			// @loc tree.hydro:940
 			r0 = 0
-			goto .L152
-			.L156:
-			// @loc tree.hydro:923
+			goto .L153
+			.L157:
+			// @loc tree.hydro:942
 			t0 = mem16[r_s0 + 2]
 			r_s0 := t0
-			// @loc tree.hydro:924
+			// @loc tree.hydro:943
 			t0 := r_s0
 			t1 = 127
 			if_arch aarch64
@@ -5827,10 +5913,24 @@ _is_table_foster_target:
 				movzx @t0:32, r10b
 			end
 			if t0 ~= 0 then
-				goto .L161
+				goto .L162
 			end
 			t0 := r_s0
 			t1 = 128
+			if_arch aarch64
+				cmp @t0, @t1
+				cset @t0:32, eq
+			elseif_arch x86
+				cmp @t0, @t1
+				sete r10b
+				movzx @t0:32, r10b
+			end
+			.L162:
+			if t0 ~= 0 then
+				goto .L161
+			end
+			t0 := r_s0
+			t1 = 132
 			if_arch aarch64
 				cmp @t0, @t1
 				cset @t0:32, eq
@@ -5844,7 +5944,7 @@ _is_table_foster_target:
 				goto .L160
 			end
 			t0 := r_s0
-			t1 = 132
+			t1 = 134
 			if_arch aarch64
 				cmp @t0, @t1
 				cset @t0:32, eq
@@ -5858,20 +5958,6 @@ _is_table_foster_target:
 				goto .L159
 			end
 			t0 := r_s0
-			t1 = 134
-			if_arch aarch64
-				cmp @t0, @t1
-				cset @t0:32, eq
-			elseif_arch x86
-				cmp @t0, @t1
-				sete r10b
-				movzx @t0:32, r10b
-			end
-			.L159:
-			if t0 ~= 0 then
-				goto .L158
-			end
-			t0 := r_s0
 			t1 = 137
 			if_arch aarch64
 				cmp @t0, @t1
@@ -5881,17 +5967,17 @@ _is_table_foster_target:
 				sete r10b
 				movzx @t0:32, r10b
 			end
-			.L158:
+			.L159:
 			r0 := t0
-			.L152:
+			.L153:
 		end
 		ret
 	end
 
-// @hydro-local _is_template_node p const*Parser tree.hydro 928 1 0 0 8 7
-// @hydro-local _is_template_node id u32 tree.hydro 928 1 1 0 4 7
-// @hydro-local _is_template_node n *dom.DomNode tree.hydro 929 1 0 0 8 6
-// @loc tree.hydro:928
+// @hydro-local _is_template_node p const*Parser tree.hydro 947 1 0 0 8 7
+// @hydro-local _is_template_node id u32 tree.hydro 947 1 1 0 4 7
+// @hydro-local _is_template_node n *dom.DomNode tree.hydro 948 1 0 0 8 6
+// @loc tree.hydro:947
 align 4
 _is_template_node:
 	do
@@ -5903,35 +5989,35 @@ _is_template_node:
 			r_s0 := a0
 			r_s1 := a1
 			r_s1:32 := r_s1:32
-			// @loc tree.hydro:929
+			// @loc tree.hydro:948
 			t0 = mem64[r_s0]
 			mem64[stack + frame.e0] = t0
 			if r_s1 == 0 then
-				goto .L165
+				goto .L166
 			end
 			t0 = mem64[stack + frame.e0]
 			t0 = mem32[t0 + 32]
 			if r_s1 <u t0 then
-				goto .L164
+				goto .L165
 			end
-			.L165:
+			.L166:
 			t0 = 0
-			goto .L163
-			.L164:
+			goto .L164
+			.L165:
 			a0 = mem64[stack + frame.e0]
 			a1 := r_s1
 			invoke dom._node_at
 			t0 := r0
-			.L163:
+			.L164:
 			r_s0 := t0
-			// @loc tree.hydro:930
+			// @loc tree.hydro:949
 			t0 := r_s0
 			if t0 == 0 then
-				// @loc tree.hydro:931
+				// @loc tree.hydro:950
 				r0 = 0
-				goto .L162
+				goto .L163
 			end
-			// @loc tree.hydro:933
+			// @loc tree.hydro:952
 			t0 = mem16[r_s0]
 			t0 &= 7
 			t0 = zext16(t0)
@@ -5945,7 +6031,7 @@ _is_template_node:
 				movzx @t0:32, r10b
 			end
 			if t0 == 0 then
-				goto .L167
+				goto .L168
 			end
 			t0 = mem16[r_s0]
 			t0 >>= 3
@@ -5960,9 +6046,9 @@ _is_template_node:
 				sete r10b
 				movzx @t0:32, r10b
 			end
-			.L167:
+			.L168:
 			if t0 == 0 then
-				goto .L166
+				goto .L167
 			end
 			t0 = mem16[r_s0 + 2]
 			t1 = 130
@@ -5974,25 +6060,25 @@ _is_template_node:
 				sete r10b
 				movzx @t0:32, r10b
 			end
-			.L166:
+			.L167:
 			r0 := t0
-			.L162:
+			.L163:
 		end
 		ret
 	end
 
-// @hydro-local _appropriate_place p *Parser tree.hydro 936 1 0 0 8 7
-// @hydro-local _appropriate_place override u32 tree.hydro 936 1 1 0 4 7
-// @hydro-local _appropriate_place target u32 tree.hydro 943 1 2 0 4 6
-// @hydro-local _appropriate_place ref u32 tree.hydro 951 0 0 0 4 2
-// @hydro-local _appropriate_place last_idx i32 tree.hydro 954 1 4 0 4 6
-// @hydro-local _appropriate_place i i32 tree.hydro 955 1 1 0 4 6
-// @hydro-local _appropriate_place ns u32 tree.hydro 957 1 3 0 4 6
-// @hydro-local _appropriate_place a u32 tree.hydro 959 1 3 0 4 6
-// @hydro-local _appropriate_place lnode u32 tree.hydro 973 1 1 0 4 6
-// @hydro-local _appropriate_place par u32 tree.hydro 978 1 3 0 4 6
-// @hydro-local _appropriate_place tc u32 tree.hydro 992 1 0 0 4 6
-// @loc tree.hydro:936
+// @hydro-local _appropriate_place p *Parser tree.hydro 955 1 0 0 8 7
+// @hydro-local _appropriate_place override u32 tree.hydro 955 1 1 0 4 7
+// @hydro-local _appropriate_place target u32 tree.hydro 962 1 2 0 4 6
+// @hydro-local _appropriate_place ref u32 tree.hydro 970 0 0 0 4 2
+// @hydro-local _appropriate_place last_idx i32 tree.hydro 974 1 4 0 4 6
+// @hydro-local _appropriate_place i i32 tree.hydro 975 1 1 0 4 6
+// @hydro-local _appropriate_place ns u32 tree.hydro 977 1 3 0 4 6
+// @hydro-local _appropriate_place a u32 tree.hydro 979 1 3 0 4 6
+// @hydro-local _appropriate_place lnode u32 tree.hydro 993 1 1 0 4 6
+// @hydro-local _appropriate_place par u32 tree.hydro 998 1 3 0 4 6
+// @hydro-local _appropriate_place tc u32 tree.hydro 1012 1 0 0 4 6
+// @loc tree.hydro:955
 align 4
 _appropriate_place:
 	do
@@ -6004,87 +6090,87 @@ _appropriate_place:
 			r_s0 := a0
 			r_s1 := a1
 			r_s1:32 := r_s1:32
-			// @loc tree.hydro:937
+			// @loc tree.hydro:956
 			if r_s1 ~= 0 then
-				goto .L169
+				goto .L170
 			end
-			t0 = mem8[r_s0 + 673]
+			t0 = mem8[r_s0 + 697]
 			if t0 ~= 0 then
-				goto .L169
+				goto .L170
 			end
-			t0 = mem16[r_s0 + 630]
+			t0 = mem16[r_s0 + 654]
 			if t0 ~= 0 then
-				goto .L169
+				goto .L170
 			end
-			// @loc tree.hydro:938
-			t0 = mem32[r_s0 + 700]
+			// @loc tree.hydro:957
+			t0 = mem32[r_s0 + 724]
 			if t0 <=u 0 then
-				goto .L170
-			end
-			t0 = mem32[r_s0 + 576]
-			t1 = mem32[r_s0 + 700]
-			if t0 <=u t1 then
-				goto .L170
-			end
-			// @loc tree.hydro:939
-			t0 = mem64[r_s0 + 568]
-			mem64[stack + frame.e0] = t0
-			t0 = mem32[r_s0 + 700]
-			t0 -= 1
-			t0:32 := t0:32
-			t0 <<= 3
-			t1 = mem64[stack + frame.e0]
-			t0 += t1
-			t0 = mem32[t0]
-			mem64[stack + frame.e0] = t0
-			t0 = 0
-			r1 := t0
-			r0 = mem64[stack + frame.e0]
-			goto .L168
-			.L170:
-			// @loc tree.hydro:941
-			t0 = mem32[r_s0 + 576]
-			if t0 == 0 then
-				t0 = 0
 				goto .L171
 			end
-			t0 = mem64[r_s0 + 568]
+			t0 = mem32[r_s0 + 600]
+			t1 = mem32[r_s0 + 724]
+			if t0 <=u t1 then
+				goto .L171
+			end
+			// @loc tree.hydro:958
+			t0 = mem64[r_s0 + 592]
 			mem64[stack + frame.e0] = t0
-			t0 = mem32[r_s0 + 576]
+			t0 = mem32[r_s0 + 724]
 			t0 -= 1
 			t0:32 := t0:32
 			t0 <<= 3
 			t1 = mem64[stack + frame.e0]
 			t0 += t1
 			t0 = mem32[t0]
-			.L171:
 			mem64[stack + frame.e0] = t0
 			t0 = 0
 			r1 := t0
 			r0 = mem64[stack + frame.e0]
-			goto .L168
-			.L169:
-			// @loc tree.hydro:943
+			goto .L169
+			.L171:
+			// @loc tree.hydro:960
+			t0 = mem32[r_s0 + 600]
+			if t0 == 0 then
+				t0 = 0
+				goto .L172
+			end
+			t0 = mem64[r_s0 + 592]
+			mem64[stack + frame.e0] = t0
+			t0 = mem32[r_s0 + 600]
+			t0 -= 1
+			t0:32 := t0:32
+			t0 <<= 3
+			t1 = mem64[stack + frame.e0]
+			t0 += t1
+			t0 = mem32[t0]
+			.L172:
+			mem64[stack + frame.e0] = t0
+			t0 = 0
+			r1 := t0
+			r0 = mem64[stack + frame.e0]
+			goto .L169
+			.L170:
+			// @loc tree.hydro:962
 			r_s2 = 0
-			// @loc tree.hydro:944
+			// @loc tree.hydro:963
 			if r_s1 ~= 0 then
-				// @loc tree.hydro:945
+				// @loc tree.hydro:964
 				r_s2 := r_s1
 			else
-				// @loc tree.hydro:946
-				t0 = mem32[r_s0 + 700]
+				// @loc tree.hydro:965
+				t0 = mem32[r_s0 + 724]
 				if t0 <=u 0 then
-					goto .L172
+					goto .L173
 				end
-				t0 = mem32[r_s0 + 576]
-				t1 = mem32[r_s0 + 700]
+				t0 = mem32[r_s0 + 600]
+				t1 = mem32[r_s0 + 724]
 				if t0 <=u t1 then
-					goto .L172
+					goto .L173
 				end
-				// @loc tree.hydro:947
-				t0 = mem64[r_s0 + 568]
+				// @loc tree.hydro:966
+				t0 = mem64[r_s0 + 592]
 				mem64[stack + frame.e0] = t0
-				t0 = mem32[r_s0 + 700]
+				t0 = mem32[r_s0 + 724]
 				t0 -= 1
 				t0:32 := t0:32
 				t0 <<= 3
@@ -6092,60 +6178,64 @@ _appropriate_place:
 				t0 += t1
 				t0 = mem32[t0]
 				r_s2 := t0
-				goto .L173
-				.L172:
-				// @loc tree.hydro:949
-				t0 = mem32[r_s0 + 576]
+				goto .L174
+				.L173:
+				// @loc tree.hydro:968
+				t0 = mem32[r_s0 + 600]
 				if t0 == 0 then
 					t0 = 0
-					goto .L174
+					goto .L175
 				end
-				t0 = mem64[r_s0 + 568]
+				t0 = mem64[r_s0 + 592]
 				mem64[stack + frame.e0] = t0
-				t0 = mem32[r_s0 + 576]
+				t0 = mem32[r_s0 + 600]
 				t0 -= 1
 				t0:32 := t0:32
 				t0 <<= 3
 				t1 = mem64[stack + frame.e0]
 				t0 += t1
 				t0 = mem32[t0]
-				.L174:
+				.L175:
 				r_s2 := t0
-				.L173:
+				.L174:
 			end
-			// @loc tree.hydro:951
+			// @loc tree.hydro:970
 			t0 = 0
 			mem64[stack + frame.l3] = t0
-			// @loc tree.hydro:952
-			t0 = mem8[r_s0 + 673]
+			// @loc tree.hydro:971
+			t0 = mem8[r_s0 + 697]
 			if t0 == 0 then
-				goto .L175
+				goto .L176
 			end
 			a0 := r_s0
 			a1 := r_s2
 			invoke _is_table_foster_target
 			t0 := r0
 			if t0 == 0 then
-				goto .L175
+				goto .L176
 			end
-			// @loc tree.hydro:954
+			// @loc tree.hydro:972
+			a0 := r_s0
+			a1 = 25
+			invoke _tree_err
+			// @loc tree.hydro:974
 			movi @r_s4, 18446744073709551615
-			// @loc tree.hydro:955
-			t0 = mem32[r_s0 + 576]
+			// @loc tree.hydro:975
+			t0 = mem32[r_s0 + 600]
 			t0 = sext32(t0)
 			t0 -= 1
 			t0 = sext32(t0)
 			r_s1 := t0
-			// @loc tree.hydro:956
-			.L176:
+			// @loc tree.hydro:976
+			.L177:
 			if r_s1 <s 0 then
-				goto .L177
+				goto .L178
 			end
-			// @loc tree.hydro:957
+			// @loc tree.hydro:977
 			t0 := r_s1
 			t0:32 := t0:32
 			mem64[stack + frame.e0] = t0
-			t0 = mem64[r_s0 + 568]
+			t0 = mem64[r_s0 + 592]
 			mem64[stack + frame.e1] = t0
 			t0 = mem64[stack + frame.e0]
 			t0 <<= 3
@@ -6154,13 +6244,13 @@ _appropriate_place:
 			t0 = mem32[t0 + 4]
 			t0 >>= 16
 			r_s3 := t0
-			// @loc tree.hydro:958
+			// @loc tree.hydro:978
 			if r_s3 == 0 then
-				// @loc tree.hydro:959
+				// @loc tree.hydro:979
 				t0 := r_s1
 				t0:32 := t0:32
 				mem64[stack + frame.e0] = t0
-				t0 = mem64[r_s0 + 568]
+				t0 = mem64[r_s0 + 592]
 				mem64[stack + frame.e1] = t0
 				t0 = mem64[stack + frame.e0]
 				t0 <<= 3
@@ -6170,32 +6260,32 @@ _appropriate_place:
 				t0 &= 65535
 				t0:32 := t0:32
 				r_s3 := t0
-				// @loc tree.hydro:960
+				// @loc tree.hydro:980
 				if r_s3 == 130 then
-					goto .L179
+					goto .L180
 				end
 				if r_s3 ~= 127 then
-					goto .L178
+					goto .L179
 				end
-				.L179:
-				// @loc tree.hydro:961
+				.L180:
+				// @loc tree.hydro:981
 				r_s4 := r_s1
-				// @loc tree.hydro:962
-				goto .L177
-				.L178:
+				// @loc tree.hydro:982
+				goto .L178
+				.L179:
 			end
-			// @loc tree.hydro:965
+			// @loc tree.hydro:985
 			r_s1 -= 1
 			r_s1 = sext32(r_s1)
-			goto .L176
-			.L177:
-			// @loc tree.hydro:967
+			goto .L177
+			.L178:
+			// @loc tree.hydro:987
 			if r_s4 <s 0 then
-				// @loc tree.hydro:968
-				t0 = mem32[r_s0 + 576]
+				// @loc tree.hydro:988
+				t0 = mem32[r_s0 + 600]
 				if t0 >u 0 then
-					// @loc tree.hydro:969
-					t0 = mem64[r_s0 + 568]
+					// @loc tree.hydro:989
+					t0 = mem64[r_s0 + 592]
 					mem64[stack + frame.e0] = t0
 					t0 = 0
 					t0 <<= 3
@@ -6206,18 +6296,18 @@ _appropriate_place:
 					t0 = 0
 					r1 := t0
 					r0 = mem64[stack + frame.e0]
-					goto .L168
+					goto .L169
 				end
-				// @loc tree.hydro:971
+				// @loc tree.hydro:991
 				t0 = 0
 				mem64[stack + frame.e0] = t0
 				t0 = 0
 				r1 := t0
 				r0 = mem64[stack + frame.e0]
-				goto .L168
+				goto .L169
 			end
-			// @loc tree.hydro:973
-			t0 = mem64[r_s0 + 568]
+			// @loc tree.hydro:993
+			t0 = mem64[r_s0 + 592]
 			mem64[stack + frame.e0] = t0
 			t0 := r_s4
 			t0 <<= 3
@@ -6225,11 +6315,11 @@ _appropriate_place:
 			t0 += t1
 			t0 = mem32[t0]
 			r_s1 := t0
-			// @loc tree.hydro:974
+			// @loc tree.hydro:994
 			t0 := r_s4
 			t0:32 := t0:32
 			mem64[stack + frame.e0] = t0
-			t0 = mem64[r_s0 + 568]
+			t0 = mem64[r_s0 + 592]
 			mem64[stack + frame.e1] = t0
 			t0 = mem64[stack + frame.e0]
 			t0 <<= 3
@@ -6239,10 +6329,10 @@ _appropriate_place:
 			t0 &= 65535
 			t0:32 := t0:32
 			if t0 == 130 then
-				// @loc tree.hydro:975
+				// @loc tree.hydro:995
 				r_s2 := r_s1
 			else
-				// @loc tree.hydro:978
+				// @loc tree.hydro:998
 				t0 = mem64[r_s0]
 				mem64[stack + frame.e0] = t0
 				a0 := t0
@@ -6252,24 +6342,24 @@ _appropriate_place:
 				mem64[stack + frame.e1] = t0
 				if t0 == 0 then
 					t0 = 0
-					goto .L180
+					goto .L181
 				end
 				t0 = mem64[stack + frame.e1]
 				t0 = mem32[t0 + 4]
-				.L180:
+				.L181:
 				r_s3 := t0
-				// @loc tree.hydro:979
+				// @loc tree.hydro:999
 				if r_s3 ~= 0 then
-					// @loc tree.hydro:980
+					// @loc tree.hydro:1000
 					r_s2 := r_s3
-					// @loc tree.hydro:981
+					// @loc tree.hydro:1001
 					t0 := r_s1
 					mem64[stack + frame.l3] = t0
 				else
-					// @loc tree.hydro:983
+					// @loc tree.hydro:1003
 					if r_s4 >s 0 then
-						// @loc tree.hydro:984
-						t0 = mem64[r_s0 + 568]
+						// @loc tree.hydro:1004
+						t0 = mem64[r_s0 + 592]
 						mem64[stack + frame.e0] = t0
 						t0 := r_s4
 						t0 -= 1
@@ -6280,13 +6370,13 @@ _appropriate_place:
 						t0 = mem32[t0]
 						r_s2 := t0
 					else
-						// @loc tree.hydro:986
+						// @loc tree.hydro:1006
 						r_s2 = 0
 					end
 				end
 			end
-			.L175:
-			// @loc tree.hydro:991
+			.L176:
+			// @loc tree.hydro:1011
 			t0 = mem64[r_s0]
 			a0 := t0
 			a1 := r_s2
@@ -6295,7 +6385,7 @@ _appropriate_place:
 			mem64[stack + frame.e0] = t0
 			if t0 == 0 then
 				t0 = 0
-				goto .L181
+				goto .L182
 			end
 			t0 = mem64[stack + frame.e0]
 			t0 = mem16[t0]
@@ -6311,7 +6401,7 @@ _appropriate_place:
 				movzx @t0:32, r10b
 			end
 			if t0 == 0 then
-				goto .L183
+				goto .L184
 			end
 			t0 = mem64[stack + frame.e0]
 			t0 = mem16[t0]
@@ -6327,9 +6417,9 @@ _appropriate_place:
 				sete r10b
 				movzx @t0:32, r10b
 			end
-			.L183:
+			.L184:
 			if t0 == 0 then
-				goto .L182
+				goto .L183
 			end
 			t0 = mem64[stack + frame.e0]
 			t0 = mem16[t0 + 2]
@@ -6342,10 +6432,10 @@ _appropriate_place:
 				sete r10b
 				movzx @t0:32, r10b
 			end
+			.L183:
 			.L182:
-			.L181:
 			if t0 ~= 0 then
-				// @loc tree.hydro:992
+				// @loc tree.hydro:1012
 				t0 = mem64[r_s0]
 				mem64[stack + frame.e0] = t0
 				a0 := t0
@@ -6355,7 +6445,7 @@ _appropriate_place:
 				mem64[stack + frame.e1] = t0
 				if t0 == 0 then
 					t0 = 0
-					goto .L184
+					goto .L185
 				end
 				t0 = mem64[stack + frame.e1]
 				t0 = mem16[t0]
@@ -6363,44 +6453,44 @@ _appropriate_place:
 				t0 &= t1
 				if t0 == 0 then
 					t0 = 0
-					goto .L184
+					goto .L185
 				end
 				t0 = mem64[stack + frame.e1]
 				t0 = mem32[t0 + 28]
-				.L184:
+				.L185:
 				r_s0 := t0
-				// @loc tree.hydro:993
+				// @loc tree.hydro:1013
 				if r_s0 ~= 0 then
-					// @loc tree.hydro:994
+					// @loc tree.hydro:1014
 					r_s2 := r_s0
 				end
-				// @loc tree.hydro:996
+				// @loc tree.hydro:1016
 				t0 = 0
 				mem64[stack + frame.l3] = t0
 			end
-			// @loc tree.hydro:998
+			// @loc tree.hydro:1018
 			t0 := r_s2
 			mem64[stack + frame.e0] = t0
 			t0 = mem64[stack + frame.l3]
 			r1 := t0
 			r0 = mem64[stack + frame.e0]
-			.L168:
+			.L169:
 		end
 		ret
 	end
 
-// @hydro-local _insert_node_at p *Parser tree.hydro 1001 1 2 0 8 7
-// @hydro-local _insert_node_at parent u32 tree.hydro 1001 1 3 0 4 7
-// @hydro-local _insert_node_at node_id u32 tree.hydro 1001 1 4 0 4 7
-// @hydro-local _insert_node_at ref u32 tree.hydro 1001 0 0 0 4 3
-// @hydro-local _insert_node_at pn *dom.DomNode tree.hydro 1005 1 0 0 8 6
-// @hydro-local _insert_node_at cn *dom.DomNode tree.hydro 1006 1 1 0 8 6
-// @hydro-local _insert_node_at ck u32 tree.hydro 1009 1 1 0 4 6
-// @hydro-local _insert_node_at c u32 tree.hydro 1014 1 1 0 4 6
-// @hydro-local _insert_node_at ch *dom.DomNode tree.hydro 1016 1 0 0 8 6
-// @hydro-local _insert_node_at ok bool tree.hydro 1028 1 0 0 1 6
-// @hydro-local _insert_node_at _ bool tree.hydro 1029 0 0 8 1 2
-// @loc tree.hydro:1001
+// @hydro-local _insert_node_at p *Parser tree.hydro 1021 1 2 0 8 7
+// @hydro-local _insert_node_at parent u32 tree.hydro 1021 1 3 0 4 7
+// @hydro-local _insert_node_at node_id u32 tree.hydro 1021 1 4 0 4 7
+// @hydro-local _insert_node_at ref u32 tree.hydro 1021 0 0 0 4 3
+// @hydro-local _insert_node_at pn *dom.DomNode tree.hydro 1025 1 0 0 8 6
+// @hydro-local _insert_node_at cn *dom.DomNode tree.hydro 1026 1 1 0 8 6
+// @hydro-local _insert_node_at ck u32 tree.hydro 1029 1 1 0 4 6
+// @hydro-local _insert_node_at c u32 tree.hydro 1034 1 1 0 4 6
+// @hydro-local _insert_node_at ch *dom.DomNode tree.hydro 1036 1 0 0 8 6
+// @hydro-local _insert_node_at ok bool tree.hydro 1048 1 0 0 1 6
+// @hydro-local _insert_node_at _ bool tree.hydro 1049 0 0 8 1 2
+// @loc tree.hydro:1021
 align 4
 _insert_node_at:
 	do
@@ -6417,131 +6507,131 @@ _insert_node_at:
 			t0 := a3
 			t0:32 := t0:32
 			mem64[stack + frame.l3] = t0
-			// @loc tree.hydro:1002
+			// @loc tree.hydro:1022
 			if r_s3 == 0 then
-				// @loc tree.hydro:1003
-				goto .L185
+				// @loc tree.hydro:1023
+				goto .L186
 			end
-			// @loc tree.hydro:1005
+			// @loc tree.hydro:1025
 			t0 = mem64[r_s2]
 			mem64[stack + frame.e0] = t0
 			if r_s3 == 0 then
-				goto .L188
+				goto .L189
 			end
 			t0 = mem64[stack + frame.e0]
 			t0 = mem32[t0 + 32]
 			if r_s3 <u t0 then
-				goto .L187
+				goto .L188
 			end
-			.L188:
+			.L189:
 			t0 = 0
-			goto .L186
-			.L187:
+			goto .L187
+			.L188:
 			a0 = mem64[stack + frame.e0]
 			a1 := r_s3
 			invoke dom._node_at
 			t0 := r0
-			.L186:
+			.L187:
 			r_s0 := t0
-			// @loc tree.hydro:1006
+			// @loc tree.hydro:1026
 			t0 = mem64[r_s2]
 			mem64[stack + frame.e0] = t0
 			if r_s4 == 0 then
-				goto .L191
+				goto .L192
 			end
 			t0 = mem64[stack + frame.e0]
 			t0 = mem32[t0 + 32]
 			if r_s4 <u t0 then
-				goto .L190
+				goto .L191
 			end
-			.L191:
+			.L192:
 			t0 = 0
-			goto .L189
-			.L190:
+			goto .L190
+			.L191:
 			a0 = mem64[stack + frame.e0]
 			a1 := r_s4
 			invoke dom._node_at
 			t0 := r0
-			.L189:
+			.L190:
 			r_s1 := t0
-			// @loc tree.hydro:1007
+			// @loc tree.hydro:1027
 			t0 := r_s0
 			if t0 == 0 then
-				goto .L192
+				goto .L193
 			end
 			t0 = mem16[r_s0]
 			t0 &= 7
 			t0 = zext16(t0)
 			if t0 ~= 1 then
-				goto .L192
+				goto .L193
 			end
-			// @loc tree.hydro:1008
+			// @loc tree.hydro:1028
 			t0 := r_s1
 			if t0 ~= 0 then
-				// @loc tree.hydro:1009
+				// @loc tree.hydro:1029
 				t0 = mem16[r_s1]
 				t0 &= 7
 				t0 = zext16(t0)
 				r_s1 := t0
-				// @loc tree.hydro:1010
+				// @loc tree.hydro:1030
 				if r_s1 == 3 then
-					// @loc tree.hydro:1011
-					goto .L185
+					// @loc tree.hydro:1031
+					goto .L186
 				end
-				// @loc tree.hydro:1013
+				// @loc tree.hydro:1033
 				if r_s1 == 2 then
-					// @loc tree.hydro:1014
+					// @loc tree.hydro:1034
 					t0 = mem32[r_s0 + 8]
 					r_s1 := t0
-					// @loc tree.hydro:1015
-					.L193:
+					// @loc tree.hydro:1035
+					.L194:
 					if r_s1 == 0 then
-						goto .L194
+						goto .L195
 					end
-					// @loc tree.hydro:1016
+					// @loc tree.hydro:1036
 					t0 = mem64[r_s2]
 					mem64[stack + frame.e0] = t0
 					if r_s1 == 0 then
-						goto .L197
+						goto .L198
 					end
 					t0 = mem64[stack + frame.e0]
 					t0 = mem32[t0 + 32]
 					if r_s1 <u t0 then
-						goto .L196
+						goto .L197
 					end
-					.L197:
+					.L198:
 					t0 = 0
-					goto .L195
-					.L196:
+					goto .L196
+					.L197:
 					a0 = mem64[stack + frame.e0]
 					a1 := r_s1
 					invoke dom._node_at
 					t0 := r0
-					.L195:
+					.L196:
 					r_s0 := t0
-					// @loc tree.hydro:1017
+					// @loc tree.hydro:1037
 					t0 := r_s0
 					if t0 == 0 then
-						// @loc tree.hydro:1018
-						goto .L194
+						// @loc tree.hydro:1038
+						goto .L195
 					end
-					// @loc tree.hydro:1020
+					// @loc tree.hydro:1040
 					t0 = mem16[r_s0]
 					t0 &= 7
 					t0 = zext16(t0)
 					if t0 == 2 then
-						// @loc tree.hydro:1021
-						goto .L185
+						// @loc tree.hydro:1041
+						goto .L186
 					end
-					// @loc tree.hydro:1023
+					// @loc tree.hydro:1043
 					t0 = mem32[r_s0 + 16]
 					r_s1 := t0
-					goto .L193
-					.L194:
+					goto .L194
+					.L195:
 				end
 			end
-			.L192:
-			// @loc tree.hydro:1028
+			.L193:
+			// @loc tree.hydro:1048
 			t0 = mem64[r_s2]
 			a0 := t0
 			a1 := r_s3
@@ -6550,26 +6640,27 @@ _insert_node_at:
 			invoke dom.tb_insert_node
 			t0 := r0
 			r_s0 := t0
-			// @loc tree.hydro:1029
+			// @loc tree.hydro:1049
 			t0 := r_s0
 			mem64[stack + frame.l10] = t0
-			.L185:
+			.L186:
 		end
 		ret
 	end
 
-// @hydro-local _insert_el_for_token p *Parser tree.hydro 1032 1 0 0 8 7
-// @hydro-local _insert_el_for_token ns u32 tree.hydro 1032 1 3 0 4 7
-// @hydro-local _insert_el_for_token a u32 tree.hydro 1035 1 1 0 4 6
-// @hydro-local _insert_el_for_token parent u32 tree.hydro 1039 1 2 0 4 6
-// @hydro-local _insert_el_for_token attrs_ptr const*dom.Attr tree.hydro 1043 1 4 0 8 6
-// @hydro-local _insert_el_for_token el u32 tree.hydro 1044 1 2 0 4 6
-// @hydro-local _insert_el_for_token _p bool tree.hydro 1049 0 0 0 1 2
-// @hydro-local _insert_el_for_token el u32 tree.hydro 1052 1 1 0 4 6
-// @hydro-local _insert_el_for_token parent u32 tree.hydro 1056 1 2 0 4 6
-// @hydro-local _insert_el_for_token ref u32 tree.hydro 1056 1 3 0 4 6
-// @hydro-local _insert_el_for_token _ bool tree.hydro 1058 0 0 8 1 2
-// @loc tree.hydro:1032
+// @hydro-local _insert_el_for_token p *Parser tree.hydro 1052 1 0 0 8 7
+// @hydro-local _insert_el_for_token ns u32 tree.hydro 1052 1 1 0 4 7
+// @hydro-local _insert_el_for_token sca u32 tree.hydro 1054 1 2 0 4 6
+// @hydro-local _insert_el_for_token a u32 tree.hydro 1061 1 2 0 4 6
+// @hydro-local _insert_el_for_token parent u32 tree.hydro 1065 1 3 0 4 6
+// @hydro-local _insert_el_for_token attrs_ptr const*dom.Attr tree.hydro 1069 1 4 0 8 6
+// @hydro-local _insert_el_for_token el u32 tree.hydro 1070 1 3 0 4 6
+// @hydro-local _insert_el_for_token _p bool tree.hydro 1075 0 0 0 1 2
+// @hydro-local _insert_el_for_token el u32 tree.hydro 1078 1 1 0 4 6
+// @hydro-local _insert_el_for_token parent u32 tree.hydro 1082 1 2 0 4 6
+// @hydro-local _insert_el_for_token ref u32 tree.hydro 1082 1 3 0 4 6
+// @hydro-local _insert_el_for_token _ bool tree.hydro 1084 0 0 8 1 2
+// @loc tree.hydro:1052
 align 4
 _insert_el_for_token:
 	do
@@ -6577,101 +6668,136 @@ _insert_el_for_token:
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l6: u64, l10: u64, e0: u64, e1: u64, e2: u64, e3: u64), outargs 48, align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l7: u64, l11: u64, e0: u64, e1: u64, e2: u64, e3: u64), outargs 48, align 16
 			r_s0 := a0
-			r_s3 := a1
-			r_s3:32 := r_s3:32
-			// @loc tree.hydro:1033
-			if r_s3 ~= 0 then
-				goto .L199
-			end
-			t0 = mem8[r_s0 + 673]
-			if t0 ~= 0 then
-				goto .L199
-			end
-			t0 = mem16[r_s0 + 630]
-			if t0 ~= 0 then
-				goto .L199
+			r_s1 := a1
+			r_s1:32 := r_s1:32
+			// @loc tree.hydro:1053
+			if r_s1 ~= 0 then
+				goto .L200
 			end
 			t0 := r_s0
-			t0 += 480
+			t0 += 504
+			t0 = mem32[t0 + 4]
+			if t0 == 0 then
+				goto .L200
+			end
+			// @loc tree.hydro:1054
+			t0 := r_s0
+			t0 += 504
+			t0 = mem32[t0 + 8]
+			r_s2 := t0
+			// @loc tree.hydro:1055
+			if r_s2 >u 469 then
+				goto .L202
+			end
+			a0 := r_s2
+			invoke tables.atom_flags
+			t0 := r0
+			t0:32 := t0:32
+			t1 = 16
+			t0 &= t1
+			if t0 ~= 0 then
+				goto .L201
+			end
+			.L202:
+			// @loc tree.hydro:1056
+			a0 := r_s0
+			a1 = 23
+			invoke _tree_err
+			.L201:
+			.L200:
+			// @loc tree.hydro:1059
+			if r_s1 ~= 0 then
+				goto .L203
+			end
+			t0 = mem8[r_s0 + 697]
+			if t0 ~= 0 then
+				goto .L203
+			end
+			t0 = mem16[r_s0 + 654]
+			if t0 ~= 0 then
+				goto .L203
+			end
+			t0 := r_s0
+			t0 += 504
 			t0 = mem32[t0 + 8]
 			if t0 == 130 then
-				goto .L199
+				goto .L203
 			end
-			t0 = mem32[r_s0 + 576]
+			t0 = mem32[r_s0 + 600]
 			if t0 <=u 0 then
-				goto .L199
+				goto .L203
 			end
-			// @loc tree.hydro:1035
+			// @loc tree.hydro:1061
 			t0 := r_s0
-			t0 += 480
+			t0 += 504
 			t0 = mem32[t0 + 8]
-			r_s1 := t0
-			// @loc tree.hydro:1036
-			if r_s1 == 467 then
-				// @loc tree.hydro:1037
+			r_s2 := t0
+			// @loc tree.hydro:1062
+			if r_s2 == 467 then
+				// @loc tree.hydro:1063
 				t0 = 1
-				mem8[r_s0 + 681] = t0
+				mem8[r_s0 + 705] = t0
 			end
-			// @loc tree.hydro:1039
-			t0 = mem64[r_s0 + 568]
+			// @loc tree.hydro:1065
+			t0 = mem64[r_s0 + 592]
 			mem64[stack + frame.e0] = t0
-			t0 = mem32[r_s0 + 576]
+			t0 = mem32[r_s0 + 600]
 			t0 -= 1
 			t0:32 := t0:32
 			t0 <<= 3
 			t1 = mem64[stack + frame.e0]
 			t0 += t1
 			t0 = mem32[t0]
-			r_s2 := t0
-			// @loc tree.hydro:1040
-			t0 = mem32[r_s0 + 700]
+			r_s3 := t0
+			// @loc tree.hydro:1066
+			t0 = mem32[r_s0 + 724]
 			if t0 <=u 0 then
-				goto .L200
+				goto .L204
 			end
-			t0 = mem32[r_s0 + 576]
-			t1 = mem32[r_s0 + 700]
+			t0 = mem32[r_s0 + 600]
+			t1 = mem32[r_s0 + 724]
 			if t0 <=u t1 then
-				goto .L200
+				goto .L204
 			end
-			// @loc tree.hydro:1041
-			t0 = mem64[r_s0 + 568]
+			// @loc tree.hydro:1067
+			t0 = mem64[r_s0 + 592]
 			mem64[stack + frame.e0] = t0
-			t0 = mem32[r_s0 + 700]
+			t0 = mem32[r_s0 + 724]
 			t0 -= 1
 			t0:32 := t0:32
 			t0 <<= 3
 			t1 = mem64[stack + frame.e0]
 			t0 += t1
 			t0 = mem32[t0]
-			r_s2 := t0
-			.L200:
-			// @loc tree.hydro:1043
+			r_s3 := t0
+			.L204:
+			// @loc tree.hydro:1069
 			t0 := r_s0
-			t0 += 480
+			t0 += 504
 			t0 = mem64[t0 + 16]
 			r_s4 := t0
-			// @loc tree.hydro:1044
+			// @loc tree.hydro:1070
 			t0 = mem64[r_s0]
 			mem64[stack + frame.e0] = t0
-			t0 := r_s2
+			t0 := r_s3
 			mem64[stack + frame.e1] = t0
-			t0 := r_s1
+			t0 := r_s2
 			mem64[stack + frame.e2] = t0
 			t0 := r_s4
 			mem64[stack + frame.e3] = t0
 			t0 := r_s0
-			t0 += 480
+			t0 += 504
 			t0 = mem32[t0]
 			if t0 ~= 1 then
 				t0 = 0
-				goto .L201
+				goto .L205
 			end
 			t0 := r_s0
-			t0 += 480
+			t0 += 504
 			t0 = mem32[t0 + 24]
-			.L201:
+			.L205:
 			if_abi win64_x64
 				mov [rsp + 32], @t0
 			elseif_arch x86_64
@@ -6686,22 +6812,22 @@ _insert_el_for_token:
 			invoke dom.tb_create_append_html_el
 			t0 := r0
 			t0:32 := t0:32
-			r_s2 := t0
-			// @loc tree.hydro:1045
-			if r_s2 == 0 then
-				// @loc tree.hydro:1046
+			r_s3 := t0
+			// @loc tree.hydro:1071
+			if r_s3 == 0 then
+				// @loc tree.hydro:1072
 				t0 = 1
-				mem8[r_s0 + 680] = t0
-				// @loc tree.hydro:1047
+				mem8[r_s0 + 704] = t0
+				// @loc tree.hydro:1073
 				r0 = 0
-				goto .L198
+				goto .L199
 			end
-			// @loc tree.hydro:1049
+			// @loc tree.hydro:1075
 			t0 := r_s0
 			mem64[stack + frame.e0] = t0
-			t0 := r_s2
+			t0 := r_s3
 			mem64[stack + frame.e1] = t0
-			t0 := r_s1
+			t0 := r_s2
 			t0 &= 65535
 			t0:32 := t0:32
 			t1 = 0
@@ -6711,30 +6837,30 @@ _insert_el_for_token:
 			a1 = mem64[stack + frame.e1]
 			invoke _oe_push_meta
 			t0 := r0
-			mem64[stack + frame.l6] = t0
-			// @loc tree.hydro:1050
-			r0 := r_s2
-			goto .L198
-			.L199:
-			// @loc tree.hydro:1052
+			mem64[stack + frame.l7] = t0
+			// @loc tree.hydro:1076
+			r0 := r_s3
+			goto .L199
+			.L203:
+			// @loc tree.hydro:1078
 			a0 := r_s0
 			t0 := r_s0
-			t0 += 480
+			t0 += 504
 			t0 = mem32[t0 + 8]
 			a1 := t0
-			a2 := r_s3
+			a2 := r_s1
 			a3 = 1
 			invoke _create_el
 			t0 := r0
 			t0:32 := t0:32
 			r_s1 := t0
-			// @loc tree.hydro:1053
+			// @loc tree.hydro:1079
 			if r_s1 == 0 then
-				// @loc tree.hydro:1054
+				// @loc tree.hydro:1080
 				r0 = 0
-				goto .L198
+				goto .L199
 			end
-			// @loc tree.hydro:1056
+			// @loc tree.hydro:1082
 			a0 := r_s0
 			a1 = 0
 			invoke _appropriate_place
@@ -6744,32 +6870,32 @@ _insert_el_for_token:
 			t0 := r1
 			t0:32 := t0:32
 			r_s3 := t0
-			// @loc tree.hydro:1057
+			// @loc tree.hydro:1083
 			a0 := r_s0
 			a1 := r_s2
 			a2 := r_s1
 			a3 := r_s3
 			invoke _insert_node_at
-			// @loc tree.hydro:1058
+			// @loc tree.hydro:1084
 			a0 := r_s0
 			a1 := r_s1
 			invoke _oe_push
 			t0 := r0
-			mem64[stack + frame.l10] = t0
-			// @loc tree.hydro:1059
+			mem64[stack + frame.l11] = t0
+			// @loc tree.hydro:1085
 			r0 := r_s1
-			.L198:
+			.L199:
 		end
 		ret
 	end
 
-// @hydro-local _insert_el_for_token_at p *Parser tree.hydro 1062 1 0 0 8 7
-// @hydro-local _insert_el_for_token_at ns u32 tree.hydro 1062 1 1 0 4 7
-// @hydro-local _insert_el_for_token_at parent u32 tree.hydro 1062 1 2 0 4 7
-// @hydro-local _insert_el_for_token_at ref u32 tree.hydro 1062 1 3 0 4 7
-// @hydro-local _insert_el_for_token_at el u32 tree.hydro 1063 1 1 0 4 6
-// @hydro-local _insert_el_for_token_at _ bool tree.hydro 1068 0 0 0 1 2
-// @loc tree.hydro:1062
+// @hydro-local _insert_el_for_token_at p *Parser tree.hydro 1088 1 0 0 8 7
+// @hydro-local _insert_el_for_token_at ns u32 tree.hydro 1088 1 1 0 4 7
+// @hydro-local _insert_el_for_token_at parent u32 tree.hydro 1088 1 2 0 4 7
+// @hydro-local _insert_el_for_token_at ref u32 tree.hydro 1088 1 3 0 4 7
+// @hydro-local _insert_el_for_token_at el u32 tree.hydro 1089 1 1 0 4 6
+// @hydro-local _insert_el_for_token_at _ bool tree.hydro 1094 0 0 0 1 2
+// @loc tree.hydro:1088
 align 4
 _insert_el_for_token_at:
 	do
@@ -6785,10 +6911,10 @@ _insert_el_for_token_at:
 			r_s2:32 := r_s2:32
 			r_s3 := a3
 			r_s3:32 := r_s3:32
-			// @loc tree.hydro:1063
+			// @loc tree.hydro:1089
 			a0 := r_s0
 			t0 := r_s0
-			t0 += 480
+			t0 += 504
 			t0 = mem32[t0 + 8]
 			a1 := t0
 			a2 := r_s1
@@ -6797,38 +6923,38 @@ _insert_el_for_token_at:
 			t0 := r0
 			t0:32 := t0:32
 			r_s1 := t0
-			// @loc tree.hydro:1064
+			// @loc tree.hydro:1090
 			if r_s1 == 0 then
-				// @loc tree.hydro:1065
+				// @loc tree.hydro:1091
 				r0 = 0
-				goto .L202
+				goto .L206
 			end
-			// @loc tree.hydro:1067
+			// @loc tree.hydro:1093
 			a0 := r_s0
 			a1 := r_s2
 			a2 := r_s1
 			a3 := r_s3
 			invoke _insert_node_at
-			// @loc tree.hydro:1068
+			// @loc tree.hydro:1094
 			a0 := r_s0
 			a1 := r_s1
 			invoke _oe_push
 			t0 := r0
 			mem64[stack + frame.l5] = t0
-			// @loc tree.hydro:1069
+			// @loc tree.hydro:1095
 			r0 := r_s1
-			.L202:
+			.L206:
 		end
 		ret
 	end
 
-// @hydro-local _insert_html_synthetic p *Parser tree.hydro 1072 1 0 0 8 7
-// @hydro-local _insert_html_synthetic atom u32 tree.hydro 1072 1 1 0 4 7
-// @hydro-local _insert_html_synthetic el u32 tree.hydro 1073 1 1 0 4 6
-// @hydro-local _insert_html_synthetic parent u32 tree.hydro 1077 1 2 0 4 6
-// @hydro-local _insert_html_synthetic ref u32 tree.hydro 1077 1 3 0 4 6
-// @hydro-local _insert_html_synthetic _ bool tree.hydro 1079 0 0 0 1 2
-// @loc tree.hydro:1072
+// @hydro-local _insert_html_synthetic p *Parser tree.hydro 1098 1 0 0 8 7
+// @hydro-local _insert_html_synthetic atom u32 tree.hydro 1098 1 1 0 4 7
+// @hydro-local _insert_html_synthetic el u32 tree.hydro 1099 1 1 0 4 6
+// @hydro-local _insert_html_synthetic parent u32 tree.hydro 1103 1 2 0 4 6
+// @hydro-local _insert_html_synthetic ref u32 tree.hydro 1103 1 3 0 4 6
+// @hydro-local _insert_html_synthetic _ bool tree.hydro 1105 0 0 0 1 2
+// @loc tree.hydro:1098
 align 4
 _insert_html_synthetic:
 	do
@@ -6840,7 +6966,7 @@ _insert_html_synthetic:
 			r_s0 := a0
 			r_s1 := a1
 			r_s1:32 := r_s1:32
-			// @loc tree.hydro:1073
+			// @loc tree.hydro:1099
 			a0 := r_s0
 			a1 := r_s1
 			a2 = 0
@@ -6849,13 +6975,13 @@ _insert_html_synthetic:
 			t0 := r0
 			t0:32 := t0:32
 			r_s1 := t0
-			// @loc tree.hydro:1074
+			// @loc tree.hydro:1100
 			if r_s1 == 0 then
-				// @loc tree.hydro:1075
+				// @loc tree.hydro:1101
 				r0 = 0
-				goto .L203
+				goto .L207
 			end
-			// @loc tree.hydro:1077
+			// @loc tree.hydro:1103
 			a0 := r_s0
 			a1 = 0
 			invoke _appropriate_place
@@ -6865,33 +6991,33 @@ _insert_html_synthetic:
 			t0 := r1
 			t0:32 := t0:32
 			r_s3 := t0
-			// @loc tree.hydro:1078
+			// @loc tree.hydro:1104
 			a0 := r_s0
 			a1 := r_s2
 			a2 := r_s1
 			a3 := r_s3
 			invoke _insert_node_at
-			// @loc tree.hydro:1079
+			// @loc tree.hydro:1105
 			a0 := r_s0
 			a1 := r_s1
 			invoke _oe_push
 			t0 := r0
 			mem64[stack + frame.l5] = t0
-			// @loc tree.hydro:1080
+			// @loc tree.hydro:1106
 			r0 := r_s1
-			.L203:
+			.L207:
 		end
 		ret
 	end
 
-// @hydro-local _insert_chars_ptr p *Parser tree.hydro 1083 1 0 0 8 7
-// @hydro-local _insert_chars_ptr ptr const*u8 tree.hydro 1083 1 4 0 8 7
-// @hydro-local _insert_chars_ptr len u32 tree.hydro 1083 1 2 0 4 7
-// @hydro-local _insert_chars_ptr parent u32 tree.hydro 1087 1 1 0 4 6
-// @hydro-local _insert_chars_ptr ref u32 tree.hydro 1087 0 0 0 4 2
-// @hydro-local _insert_chars_ptr pn *dom.DomNode tree.hydro 1091 1 3 0 8 6
-// @hydro-local _insert_chars_ptr id u32 tree.hydro 1095 1 1 0 4 6
-// @loc tree.hydro:1083
+// @hydro-local _insert_chars_ptr p *Parser tree.hydro 1109 1 0 0 8 7
+// @hydro-local _insert_chars_ptr ptr const*u8 tree.hydro 1109 1 4 0 8 7
+// @hydro-local _insert_chars_ptr len u32 tree.hydro 1109 1 2 0 4 7
+// @hydro-local _insert_chars_ptr parent u32 tree.hydro 1113 1 1 0 4 6
+// @hydro-local _insert_chars_ptr ref u32 tree.hydro 1113 0 0 0 4 2
+// @hydro-local _insert_chars_ptr pn *dom.DomNode tree.hydro 1117 1 3 0 8 6
+// @hydro-local _insert_chars_ptr id u32 tree.hydro 1121 1 1 0 4 6
+// @loc tree.hydro:1109
 align 4
 _insert_chars_ptr:
 	do
@@ -6904,12 +7030,12 @@ _insert_chars_ptr:
 			r_s4 := a1
 			r_s2 := a2
 			r_s2:32 := r_s2:32
-			// @loc tree.hydro:1084
+			// @loc tree.hydro:1110
 			if r_s2 == 0 then
-				// @loc tree.hydro:1085
-				goto .L204
+				// @loc tree.hydro:1111
+				goto .L208
 			end
-			// @loc tree.hydro:1087
+			// @loc tree.hydro:1113
 			a0 := r_s0
 			a1 = 0
 			invoke _appropriate_place
@@ -6919,47 +7045,47 @@ _insert_chars_ptr:
 			t0 := r1
 			t0:32 := t0:32
 			mem64[stack + frame.l4] = t0
-			// @loc tree.hydro:1088
+			// @loc tree.hydro:1114
 			if r_s1 == 0 then
-				// @loc tree.hydro:1089
-				goto .L204
+				// @loc tree.hydro:1115
+				goto .L208
 			end
-			// @loc tree.hydro:1091
+			// @loc tree.hydro:1117
 			t0 = mem64[r_s0]
 			mem64[stack + frame.e0] = t0
 			if r_s1 == 0 then
-				goto .L207
+				goto .L211
 			end
 			t0 = mem64[stack + frame.e0]
 			t0 = mem32[t0 + 32]
 			if r_s1 <u t0 then
-				goto .L206
+				goto .L210
 			end
-			.L207:
+			.L211:
 			t0 = 0
-			goto .L205
-			.L206:
+			goto .L209
+			.L210:
 			a0 = mem64[stack + frame.e0]
 			a1 := r_s1
 			invoke dom._node_at
 			t0 := r0
-			.L205:
+			.L209:
 			r_s3 := t0
-			// @loc tree.hydro:1092
+			// @loc tree.hydro:1118
 			t0 := r_s3
 			if t0 == 0 then
-				goto .L208
+				goto .L212
 			end
 			t0 = mem16[r_s3]
 			t0 &= 7
 			t0 = zext16(t0)
 			if t0 ~= 1 then
-				goto .L208
+				goto .L212
 			end
-			// @loc tree.hydro:1093
-			goto .L204
-			.L208:
-			// @loc tree.hydro:1095
+			// @loc tree.hydro:1119
+			goto .L208
+			.L212:
+			// @loc tree.hydro:1121
 			t0 = mem64[r_s0]
 			a0 := t0
 			a1 := r_s1
@@ -6977,19 +7103,19 @@ _insert_chars_ptr:
 			t0 := r0
 			t0:32 := t0:32
 			r_s1 := t0
-			// @loc tree.hydro:1096
+			// @loc tree.hydro:1122
 			if r_s1 == 0 then
-				// @loc tree.hydro:1097
+				// @loc tree.hydro:1123
 				t0 = 1
-				mem8[r_s0 + 680] = t0
+				mem8[r_s0 + 704] = t0
 			end
-			.L204:
+			.L208:
 		end
 		ret
 	end
 
-// @hydro-local _insert_chars_token p *Parser tree.hydro 1101 1 0 0 8 7
-// @loc tree.hydro:1101
+// @hydro-local _insert_chars_token p *Parser tree.hydro 1127 1 0 0 8 7
+// @loc tree.hydro:1127
 align 4
 _insert_chars_token:
 	do
@@ -6999,28 +7125,28 @@ _insert_chars_token:
 		let r_s0 @ abi.s0
 		frame save abi.lr, abi.s0, align 16
 			r_s0 := a0
-			// @loc tree.hydro:1102
-			t0 = mem32[r_s0 + 696]
+			// @loc tree.hydro:1128
+			t0 = mem32[r_s0 + 720]
 			if t0 == 0 then
-				// @loc tree.hydro:1103
-				goto .L209
+				// @loc tree.hydro:1129
+				goto .L213
 			end
-			// @loc tree.hydro:1105
+			// @loc tree.hydro:1131
 			a0 := r_s0
-			t0 = mem64[r_s0 + 688]
+			t0 = mem64[r_s0 + 712]
 			a1 := t0
-			t0 = mem32[r_s0 + 696]
+			t0 = mem32[r_s0 + 720]
 			a2 := t0
 			invoke _insert_chars_ptr
-			.L209:
+			.L213:
 		end
 		ret
 	end
 
-// @hydro-local _insert_one_byte p *Parser tree.hydro 1108 1 0 0 8 7
-// @hydro-local _insert_one_byte b u8 tree.hydro 1108 1 1 0 1 7
-// @hydro-local _insert_one_byte tmp [1]u8 tree.hydro 1109 0 0 0 1 2
-// @loc tree.hydro:1108
+// @hydro-local _insert_one_byte p *Parser tree.hydro 1134 1 0 0 8 7
+// @hydro-local _insert_one_byte b u8 tree.hydro 1134 1 1 0 1 7
+// @hydro-local _insert_one_byte tmp [1]u8 tree.hydro 1135 0 0 0 1 2
+// @loc tree.hydro:1134
 align 4
 _insert_one_byte:
 	do
@@ -7032,8 +7158,8 @@ _insert_one_byte:
 			r_s0 := a0
 			r_s1 := a1
 			r_s1 = zext8(r_s1)
-			// @loc tree.hydro:1109
-			// @loc tree.hydro:1110
+			// @loc tree.hydro:1135
+			// @loc tree.hydro:1136
 			addr_stack @t0, frame.l2
 			mem64[stack + frame.e0] = t0
 			t0 = 0
@@ -7042,7 +7168,7 @@ _insert_one_byte:
 			t1 := t0
 			t0 := r_s1
 			mem8[t1] = t0
-			// @loc tree.hydro:1111
+			// @loc tree.hydro:1137
 			a0 := r_s0
 			addr_stack @t0, frame.l2
 			mem64[stack + frame.e0] = t0
@@ -7052,16 +7178,16 @@ _insert_one_byte:
 			a1 := t0
 			a2 = 1
 			invoke _insert_chars_ptr
-			.L210:
+			.L214:
 		end
 		ret
 	end
 
-// @hydro-local _insert_cp p *Parser tree.hydro 1114 1 0 0 8 7
-// @hydro-local _insert_cp cp u32 tree.hydro 1114 1 1 0 4 7
-// @hydro-local _insert_cp tmp [4]u8 tree.hydro 1115 0 0 0 4 2
-// @hydro-local _insert_cp n u32 tree.hydro 1116 1 1 0 4 6
-// @loc tree.hydro:1114
+// @hydro-local _insert_cp p *Parser tree.hydro 1140 1 0 0 8 7
+// @hydro-local _insert_cp cp u32 tree.hydro 1140 1 1 0 4 7
+// @hydro-local _insert_cp tmp [4]u8 tree.hydro 1141 0 0 0 4 2
+// @hydro-local _insert_cp n u32 tree.hydro 1142 1 1 0 4 6
+// @loc tree.hydro:1140
 align 4
 _insert_cp:
 	do
@@ -7073,8 +7199,8 @@ _insert_cp:
 			r_s0 := a0
 			r_s1 := a1
 			r_s1:32 := r_s1:32
-			// @loc tree.hydro:1115
-			// @loc tree.hydro:1116
+			// @loc tree.hydro:1141
+			// @loc tree.hydro:1142
 			a0 := r_s1
 			addr_stack @t0, frame.l2
 			mem64[stack + frame.e0] = t0
@@ -7086,7 +7212,7 @@ _insert_cp:
 			t0 := r0
 			t0:32 := t0:32
 			r_s1 := t0
-			// @loc tree.hydro:1117
+			// @loc tree.hydro:1143
 			a0 := r_s0
 			addr_stack @t0, frame.l2
 			mem64[stack + frame.e0] = t0
@@ -7096,18 +7222,18 @@ _insert_cp:
 			a1 := t0
 			a2 := r_s1
 			invoke _insert_chars_ptr
-			.L211:
+			.L215:
 		end
 		ret
 	end
 
-// @hydro-local _insert_comment_at p *Parser tree.hydro 1120 1 0 0 8 7
-// @hydro-local _insert_comment_at parent u32 tree.hydro 1120 1 3 0 4 7
-// @hydro-local _insert_comment_at ref u32 tree.hydro 1120 1 4 0 4 7
-// @hydro-local _insert_comment_at len u32 tree.hydro 1121 1 1 0 4 6
-// @hydro-local _insert_comment_at ptr const*u8 tree.hydro 1122 1 2 0 8 6
-// @hydro-local _insert_comment_at id u32 tree.hydro 1126 1 1 0 4 6
-// @loc tree.hydro:1120
+// @hydro-local _insert_comment_at p *Parser tree.hydro 1146 1 0 0 8 7
+// @hydro-local _insert_comment_at parent u32 tree.hydro 1146 1 3 0 4 7
+// @hydro-local _insert_comment_at ref u32 tree.hydro 1146 1 4 0 4 7
+// @hydro-local _insert_comment_at len u32 tree.hydro 1147 1 1 0 4 6
+// @hydro-local _insert_comment_at ptr const*u8 tree.hydro 1148 1 2 0 8 6
+// @hydro-local _insert_comment_at id u32 tree.hydro 1152 1 1 0 4 6
+// @loc tree.hydro:1146
 align 4
 _insert_comment_at:
 	do
@@ -7121,204 +7247,21 @@ _insert_comment_at:
 			r_s3:32 := r_s3:32
 			r_s4 := a2
 			r_s4:32 := r_s4:32
-			// @loc tree.hydro:1121
-			t0 := r_s0
-			t0 += 480
-			t0 = mem32[t0 + 80]
-			r_s1 := t0
-			// @loc tree.hydro:1122
-			t0 = 0
-			r_s2 := t0
-			// @loc tree.hydro:1123
-			if r_s1 >u 0 then
-				// @loc tree.hydro:1124
-				t0 = mem64[r_s0]
-				mem64[stack + frame.e0] = t0
-				t0 := r_s0
-				t0 += 480
-				t0 = mem32[t0 + 76]
-				mem64[stack + frame.e1] = t0
-				t0 >>= 16
-				mem64[stack + frame.e2] = t0
-				t0 = mem64[stack + frame.e0]
-				t0 += 128
-				t0 = mem32[t0 + 16]
-				t1 := t0
-				t0 = mem64[stack + frame.e2]
-				if t0 >=u t1 then
-					t0 = 0
-					goto .L213
-				end
-				t0 = mem64[stack + frame.e1]
-				t0 &= 65535
-				t0:32 := t0:32
-				mem64[stack + frame.e3] = t0
-				t0 = mem64[stack + frame.e0]
-				t0 += 128
-				t0 = mem64[t0]
-				mem64[stack + frame.e5] = t0
-				t0 = mem64[stack + frame.e2]
-				t0 <<= 3
-				t1 = mem64[stack + frame.e5]
-				t0 += t1
-				t0 = mem64[t0]
-				mem64[stack + frame.e5] = t0
-				t0 = mem64[stack + frame.e3]
-				t1 := t0
-				t0 = mem64[stack + frame.e5]
-				t0 += t1
-				.L213:
-				r_s2 := t0
-			end
-			// @loc tree.hydro:1126
-			t0 = mem64[r_s0]
-			a0 := t0
-			a1 := r_s2
-			a2 := r_s1
-			invoke dom.create_comment
-			t0 := r0
-			t0:32 := t0:32
-			r_s1 := t0
-			// @loc tree.hydro:1127
-			if r_s1 == 0 then
-				// @loc tree.hydro:1128
-				t0 = 1
-				mem8[r_s0 + 680] = t0
-				// @loc tree.hydro:1129
-				goto .L212
-			end
-			// @loc tree.hydro:1131
-			a0 := r_s0
-			a1 := r_s3
-			a2 := r_s1
-			a3 := r_s4
-			invoke _insert_node_at
-			.L212:
-		end
-		ret
-	end
-
-// @hydro-local _insert_comment p *Parser tree.hydro 1134 1 0 0 8 7
-// @hydro-local _insert_comment parent u32 tree.hydro 1135 1 1 0 4 6
-// @hydro-local _insert_comment ref u32 tree.hydro 1135 1 2 0 4 6
-// @loc tree.hydro:1134
-align 4
-_insert_comment:
-	do
-		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-		let r0 @ abi.ret0, r1 @ abi.ret1
-		let t0 @ abi.t0, t1 @ abi.t1
-		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, align 16
-			r_s0 := a0
-			// @loc tree.hydro:1135
-			a0 := r_s0
-			a1 = 0
-			invoke _appropriate_place
-			t0 := r0
-			t0:32 := t0:32
-			r_s1 := t0
-			t0 := r1
-			t0:32 := t0:32
-			r_s2 := t0
-			// @loc tree.hydro:1136
-			a0 := r_s0
-			a1 := r_s1
-			a2 := r_s2
-			invoke _insert_comment_at
-			.L214:
-		end
-		ret
-	end
-
-// @hydro-local _insert_pi_at p *Parser tree.hydro 1139 1 0 0 8 7
-// @hydro-local _insert_pi_at parent u32 tree.hydro 1139 0 0 0 4 3
-// @hydro-local _insert_pi_at ref u32 tree.hydro 1139 0 0 8 4 3
-// @hydro-local _insert_pi_at tlen u32 tree.hydro 1140 1 1 0 4 6
-// @hydro-local _insert_pi_at tp const*u8 tree.hydro 1141 1 2 0 8 6
-// @hydro-local _insert_pi_at dlen u32 tree.hydro 1145 1 3 0 4 6
-// @hydro-local _insert_pi_at dp const*u8 tree.hydro 1146 1 4 0 8 6
-// @hydro-local _insert_pi_at id u32 tree.hydro 1150 1 1 0 4 6
-// @loc tree.hydro:1139
-align 4
-_insert_pi_at:
-	do
-		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-		let r0 @ abi.ret0, r1 @ abi.ret1
-		let t0 @ abi.t0, t1 @ abi.t1
-		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, l2: u64, e0: u64, e1: u64, e2: u64, e3: u64, e4: u64, e5: u64), outargs 48, align 16
-			r_s0 := a0
-			t0 := a1
-			t0:32 := t0:32
-			mem64[stack + frame.l1] = t0
-			t0 := a2
-			t0:32 := t0:32
-			mem64[stack + frame.l2] = t0
-			// @loc tree.hydro:1140
-			t0 := r_s0
-			t0 += 480
-			t0 = mem32[t0 + 72]
-			r_s1 := t0
-			// @loc tree.hydro:1141
-			t0 = 0
-			r_s2 := t0
-			// @loc tree.hydro:1142
-			if r_s1 >u 0 then
-				// @loc tree.hydro:1143
-				t0 = mem64[r_s0]
-				mem64[stack + frame.e0] = t0
-				t0 := r_s0
-				t0 += 480
-				t0 = mem32[t0 + 68]
-				mem64[stack + frame.e1] = t0
-				t0 >>= 16
-				mem64[stack + frame.e2] = t0
-				t0 = mem64[stack + frame.e0]
-				t0 += 128
-				t0 = mem32[t0 + 16]
-				t1 := t0
-				t0 = mem64[stack + frame.e2]
-				if t0 >=u t1 then
-					t0 = 0
-					goto .L216
-				end
-				t0 = mem64[stack + frame.e1]
-				t0 &= 65535
-				t0:32 := t0:32
-				mem64[stack + frame.e3] = t0
-				t0 = mem64[stack + frame.e0]
-				t0 += 128
-				t0 = mem64[t0]
-				mem64[stack + frame.e5] = t0
-				t0 = mem64[stack + frame.e2]
-				t0 <<= 3
-				t1 = mem64[stack + frame.e5]
-				t0 += t1
-				t0 = mem64[t0]
-				mem64[stack + frame.e5] = t0
-				t0 = mem64[stack + frame.e3]
-				t1 := t0
-				t0 = mem64[stack + frame.e5]
-				t0 += t1
-				.L216:
-				r_s2 := t0
-			end
-			// @loc tree.hydro:1145
-			t0 := r_s0
-			t0 += 480
-			t0 = mem32[t0 + 80]
-			r_s3 := t0
-			// @loc tree.hydro:1146
-			t0 = 0
-			r_s4 := t0
 			// @loc tree.hydro:1147
-			if r_s3 >u 0 then
-				// @loc tree.hydro:1148
+			t0 := r_s0
+			t0 += 504
+			t0 = mem32[t0 + 80]
+			r_s1 := t0
+			// @loc tree.hydro:1148
+			t0 = 0
+			r_s2 := t0
+			// @loc tree.hydro:1149
+			if r_s1 >u 0 then
+				// @loc tree.hydro:1150
 				t0 = mem64[r_s0]
 				mem64[stack + frame.e0] = t0
 				t0 := r_s0
-				t0 += 480
+				t0 += 504
 				t0 = mem32[t0 + 76]
 				mem64[stack + frame.e1] = t0
 				t0 >>= 16
@@ -7351,9 +7294,192 @@ _insert_pi_at:
 				t0 = mem64[stack + frame.e5]
 				t0 += t1
 				.L217:
+				r_s2 := t0
+			end
+			// @loc tree.hydro:1152
+			t0 = mem64[r_s0]
+			a0 := t0
+			a1 := r_s2
+			a2 := r_s1
+			invoke dom.create_comment
+			t0 := r0
+			t0:32 := t0:32
+			r_s1 := t0
+			// @loc tree.hydro:1153
+			if r_s1 == 0 then
+				// @loc tree.hydro:1154
+				t0 = 1
+				mem8[r_s0 + 704] = t0
+				// @loc tree.hydro:1155
+				goto .L216
+			end
+			// @loc tree.hydro:1157
+			a0 := r_s0
+			a1 := r_s3
+			a2 := r_s1
+			a3 := r_s4
+			invoke _insert_node_at
+			.L216:
+		end
+		ret
+	end
+
+// @hydro-local _insert_comment p *Parser tree.hydro 1160 1 0 0 8 7
+// @hydro-local _insert_comment parent u32 tree.hydro 1161 1 1 0 4 6
+// @hydro-local _insert_comment ref u32 tree.hydro 1161 1 2 0 4 6
+// @loc tree.hydro:1160
+align 4
+_insert_comment:
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, align 16
+			r_s0 := a0
+			// @loc tree.hydro:1161
+			a0 := r_s0
+			a1 = 0
+			invoke _appropriate_place
+			t0 := r0
+			t0:32 := t0:32
+			r_s1 := t0
+			t0 := r1
+			t0:32 := t0:32
+			r_s2 := t0
+			// @loc tree.hydro:1162
+			a0 := r_s0
+			a1 := r_s1
+			a2 := r_s2
+			invoke _insert_comment_at
+			.L218:
+		end
+		ret
+	end
+
+// @hydro-local _insert_pi_at p *Parser tree.hydro 1165 1 0 0 8 7
+// @hydro-local _insert_pi_at parent u32 tree.hydro 1165 0 0 0 4 3
+// @hydro-local _insert_pi_at ref u32 tree.hydro 1165 0 0 8 4 3
+// @hydro-local _insert_pi_at tlen u32 tree.hydro 1166 1 1 0 4 6
+// @hydro-local _insert_pi_at tp const*u8 tree.hydro 1167 1 2 0 8 6
+// @hydro-local _insert_pi_at dlen u32 tree.hydro 1171 1 3 0 4 6
+// @hydro-local _insert_pi_at dp const*u8 tree.hydro 1172 1 4 0 8 6
+// @hydro-local _insert_pi_at id u32 tree.hydro 1176 1 1 0 4 6
+// @loc tree.hydro:1165
+align 4
+_insert_pi_at:
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, l2: u64, e0: u64, e1: u64, e2: u64, e3: u64, e4: u64, e5: u64), outargs 48, align 16
+			r_s0 := a0
+			t0 := a1
+			t0:32 := t0:32
+			mem64[stack + frame.l1] = t0
+			t0 := a2
+			t0:32 := t0:32
+			mem64[stack + frame.l2] = t0
+			// @loc tree.hydro:1166
+			t0 := r_s0
+			t0 += 504
+			t0 = mem32[t0 + 72]
+			r_s1 := t0
+			// @loc tree.hydro:1167
+			t0 = 0
+			r_s2 := t0
+			// @loc tree.hydro:1168
+			if r_s1 >u 0 then
+				// @loc tree.hydro:1169
+				t0 = mem64[r_s0]
+				mem64[stack + frame.e0] = t0
+				t0 := r_s0
+				t0 += 504
+				t0 = mem32[t0 + 68]
+				mem64[stack + frame.e1] = t0
+				t0 >>= 16
+				mem64[stack + frame.e2] = t0
+				t0 = mem64[stack + frame.e0]
+				t0 += 128
+				t0 = mem32[t0 + 16]
+				t1 := t0
+				t0 = mem64[stack + frame.e2]
+				if t0 >=u t1 then
+					t0 = 0
+					goto .L220
+				end
+				t0 = mem64[stack + frame.e1]
+				t0 &= 65535
+				t0:32 := t0:32
+				mem64[stack + frame.e3] = t0
+				t0 = mem64[stack + frame.e0]
+				t0 += 128
+				t0 = mem64[t0]
+				mem64[stack + frame.e5] = t0
+				t0 = mem64[stack + frame.e2]
+				t0 <<= 3
+				t1 = mem64[stack + frame.e5]
+				t0 += t1
+				t0 = mem64[t0]
+				mem64[stack + frame.e5] = t0
+				t0 = mem64[stack + frame.e3]
+				t1 := t0
+				t0 = mem64[stack + frame.e5]
+				t0 += t1
+				.L220:
+				r_s2 := t0
+			end
+			// @loc tree.hydro:1171
+			t0 := r_s0
+			t0 += 504
+			t0 = mem32[t0 + 80]
+			r_s3 := t0
+			// @loc tree.hydro:1172
+			t0 = 0
+			r_s4 := t0
+			// @loc tree.hydro:1173
+			if r_s3 >u 0 then
+				// @loc tree.hydro:1174
+				t0 = mem64[r_s0]
+				mem64[stack + frame.e0] = t0
+				t0 := r_s0
+				t0 += 504
+				t0 = mem32[t0 + 76]
+				mem64[stack + frame.e1] = t0
+				t0 >>= 16
+				mem64[stack + frame.e2] = t0
+				t0 = mem64[stack + frame.e0]
+				t0 += 128
+				t0 = mem32[t0 + 16]
+				t1 := t0
+				t0 = mem64[stack + frame.e2]
+				if t0 >=u t1 then
+					t0 = 0
+					goto .L221
+				end
+				t0 = mem64[stack + frame.e1]
+				t0 &= 65535
+				t0:32 := t0:32
+				mem64[stack + frame.e3] = t0
+				t0 = mem64[stack + frame.e0]
+				t0 += 128
+				t0 = mem64[t0]
+				mem64[stack + frame.e5] = t0
+				t0 = mem64[stack + frame.e2]
+				t0 <<= 3
+				t1 = mem64[stack + frame.e5]
+				t0 += t1
+				t0 = mem64[t0]
+				mem64[stack + frame.e5] = t0
+				t0 = mem64[stack + frame.e3]
+				t1 := t0
+				t0 = mem64[stack + frame.e5]
+				t0 += t1
+				.L221:
 				r_s4 := t0
 			end
-			// @loc tree.hydro:1150
+			// @loc tree.hydro:1176
 			t0 = mem64[r_s0]
 			a0 := t0
 			a1 := r_s2
@@ -7372,29 +7498,29 @@ _insert_pi_at:
 			t0 := r0
 			t0:32 := t0:32
 			r_s1 := t0
-			// @loc tree.hydro:1151
+			// @loc tree.hydro:1177
 			if r_s1 == 0 then
-				// @loc tree.hydro:1152
+				// @loc tree.hydro:1178
 				t0 = 1
-				mem8[r_s0 + 680] = t0
-				// @loc tree.hydro:1153
-				goto .L215
+				mem8[r_s0 + 704] = t0
+				// @loc tree.hydro:1179
+				goto .L219
 			end
-			// @loc tree.hydro:1155
+			// @loc tree.hydro:1181
 			a0 := r_s0
 			a1 = mem64[stack + frame.l1]
 			a2 := r_s1
 			a3 = mem64[stack + frame.l2]
 			invoke _insert_node_at
-			.L215:
+			.L219:
 		end
 		ret
 	end
 
-// @hydro-local _insert_pi p *Parser tree.hydro 1158 1 0 0 8 7
-// @hydro-local _insert_pi parent u32 tree.hydro 1159 1 1 0 4 6
-// @hydro-local _insert_pi ref u32 tree.hydro 1159 1 2 0 4 6
-// @loc tree.hydro:1158
+// @hydro-local _insert_pi p *Parser tree.hydro 1184 1 0 0 8 7
+// @hydro-local _insert_pi parent u32 tree.hydro 1185 1 1 0 4 6
+// @hydro-local _insert_pi ref u32 tree.hydro 1185 1 2 0 4 6
+// @loc tree.hydro:1184
 align 4
 _insert_pi:
 	do
@@ -7404,7 +7530,7 @@ _insert_pi:
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
 		frame save abi.lr, abi.s0, abi.s1, abi.s2, align 16
 			r_s0 := a0
-			// @loc tree.hydro:1159
+			// @loc tree.hydro:1185
 			a0 := r_s0
 			a1 = 0
 			invoke _appropriate_place
@@ -7414,21 +7540,21 @@ _insert_pi:
 			t0 := r1
 			t0:32 := t0:32
 			r_s2 := t0
-			// @loc tree.hydro:1160
+			// @loc tree.hydro:1186
 			a0 := r_s0
 			a1 := r_s1
 			a2 := r_s2
 			invoke _insert_pi_at
-			.L218:
+			.L222:
 		end
 		ret
 	end
 
-// @hydro-local _is_ancestor_node doc const*dom.Doc tree.hydro 1168 1 1 0 8 7
-// @hydro-local _is_ancestor_node ancestor u32 tree.hydro 1168 1 2 0 4 7
-// @hydro-local _is_ancestor_node of_node u32 tree.hydro 1168 1 0 0 4 7
-// @hydro-local _is_ancestor_node cur u32 tree.hydro 1169 1 0 0 4 6
-// @loc tree.hydro:1168
+// @hydro-local _is_ancestor_node doc const*dom.Doc tree.hydro 1194 1 1 0 8 7
+// @hydro-local _is_ancestor_node ancestor u32 tree.hydro 1194 1 2 0 4 7
+// @hydro-local _is_ancestor_node of_node u32 tree.hydro 1194 1 0 0 4 7
+// @hydro-local _is_ancestor_node cur u32 tree.hydro 1195 1 0 0 4 6
+// @loc tree.hydro:1194
 align 4
 _is_ancestor_node:
 	do
@@ -7442,19 +7568,19 @@ _is_ancestor_node:
 			r_s2:32 := r_s2:32
 			r_s0 := a2
 			r_s0:32 := r_s0:32
-			// @loc tree.hydro:1169
-			// @loc tree.hydro:1170
-			.L220:
+			// @loc tree.hydro:1195
+			// @loc tree.hydro:1196
+			.L224:
 			if r_s0 == 0 then
-				goto .L221
+				goto .L225
 			end
-			// @loc tree.hydro:1171
+			// @loc tree.hydro:1197
 			if r_s0 == r_s2 then
-				// @loc tree.hydro:1172
+				// @loc tree.hydro:1198
 				r0 = 1
-				goto .L219
+				goto .L223
 			end
-			// @loc tree.hydro:1174
+			// @loc tree.hydro:1200
 			a0 := r_s1
 			a1 := r_s0
 			invoke dom.node
@@ -7462,27 +7588,27 @@ _is_ancestor_node:
 			mem64[stack + frame.e0] = t0
 			if t0 == 0 then
 				t0 = 0
-				goto .L222
+				goto .L226
 			end
 			t0 = mem64[stack + frame.e0]
 			t0 = mem32[t0 + 4]
-			.L222:
+			.L226:
 			r_s0 := t0
-			goto .L220
-			.L221:
-			// @loc tree.hydro:1176
+			goto .L224
+			.L225:
+			// @loc tree.hydro:1202
 			r0 = 0
-			.L219:
+			.L223:
 		end
 		ret
 	end
 
-// @hydro-local _is_special p const*Parser tree.hydro 1183 1 2 0 8 7
-// @hydro-local _is_special atom u32 tree.hydro 1183 1 0 0 4 7
-// @hydro-local _is_special ns u32 tree.hydro 1183 1 1 0 4 7
-// @hydro-local _is_special strp const*u8 tree.hydro 1192 1 0 0 8 6
-// @hydro-local _is_special strl u64 tree.hydro 1192 1 1 0 8 6
-// @loc tree.hydro:1183
+// @hydro-local _is_special p const*Parser tree.hydro 1209 1 2 0 8 7
+// @hydro-local _is_special atom u32 tree.hydro 1209 1 0 0 4 7
+// @hydro-local _is_special ns u32 tree.hydro 1209 1 1 0 4 7
+// @hydro-local _is_special strp const*u8 tree.hydro 1218 1 0 0 8 6
+// @hydro-local _is_special strl u64 tree.hydro 1218 1 1 0 8 6
+// @loc tree.hydro:1209
 align 4
 _is_special:
 	do
@@ -7496,9 +7622,9 @@ _is_special:
 			r_s0:32 := r_s0:32
 			r_s1 := a2
 			r_s1:32 := r_s1:32
-			// @loc tree.hydro:1184
+			// @loc tree.hydro:1210
 			if r_s1 == 0 then
-				// @loc tree.hydro:1185
+				// @loc tree.hydro:1211
 				a0 := r_s0
 				invoke tables.atom_flags
 				t0 := r0
@@ -7515,11 +7641,11 @@ _is_special:
 					movzx @t0:32, r10b
 				end
 				r0 := t0
-				goto .L223
+				goto .L227
 			end
-			// @loc tree.hydro:1187
+			// @loc tree.hydro:1213
 			if r_s1 == 2 then
-				// @loc tree.hydro:1188
+				// @loc tree.hydro:1214
 				a0 := r_s0
 				invoke tables.atom_flags
 				t0 := r0
@@ -7536,73 +7662,73 @@ _is_special:
 					movzx @t0:32, r10b
 				end
 				r0 := t0
-				goto .L223
+				goto .L227
 			end
-			// @loc tree.hydro:1190
+			// @loc tree.hydro:1216
 			if r_s1 == 1 then
-				// @loc tree.hydro:1192
+				// @loc tree.hydro:1218
 				t0 = mem64[r_s2]
 				a0 := t0
 				a1 := r_s0
 				invoke dom.atom_str
 				r_s0 := r0
 				r_s1 := r1
-				// @loc tree.hydro:1193
+				// @loc tree.hydro:1219
 				a0 := r_s0
 				a1 := r_s1
-				addr.near @t0, _hstr_4704
+				addr @t0, _hstr_4795
 				a2 := t0
 				a3 = 13
 				invoke _ci_bytes_eq
 				t0 := r0
 				if t0 ~= 0 then
-					// @loc tree.hydro:1194
+					// @loc tree.hydro:1220
 					r0 = 1
-					goto .L223
+					goto .L227
 				end
-				// @loc tree.hydro:1196
+				// @loc tree.hydro:1222
 				a0 := r_s0
 				a1 := r_s1
-				addr.near @t0, _hstr_4717
+				addr @t0, _hstr_4808
 				a2 := t0
 				a3 = 4
 				invoke _ci_bytes_eq
 				t0 := r0
 				if t0 ~= 0 then
-					// @loc tree.hydro:1197
+					// @loc tree.hydro:1223
 					r0 = 1
-					goto .L223
+					goto .L227
 				end
-				// @loc tree.hydro:1199
+				// @loc tree.hydro:1225
 				a0 := r_s0
 				a1 := r_s1
-				addr.near @t0, _hstr_4730
+				addr @t0, _hstr_4821
 				a2 := t0
 				a3 = 5
 				invoke _ci_bytes_eq
 				t0 := r0
 				if t0 ~= 0 then
-					// @loc tree.hydro:1200
+					// @loc tree.hydro:1226
 					r0 = 1
-					goto .L223
+					goto .L227
 				end
-				// @loc tree.hydro:1202
+				// @loc tree.hydro:1228
 				r0 = 0
-				goto .L223
+				goto .L227
 			end
-			// @loc tree.hydro:1204
+			// @loc tree.hydro:1230
 			r0 = 0
-			.L223:
+			.L227:
 		end
 		ret
 	end
 
-// @hydro-local _is_default_scope_boundary p const*Parser tree.hydro 1207 1 2 0 8 7
-// @hydro-local _is_default_scope_boundary atom u32 tree.hydro 1207 1 0 0 4 7
-// @hydro-local _is_default_scope_boundary ns u32 tree.hydro 1207 1 1 0 4 7
-// @hydro-local _is_default_scope_boundary sp const*u8 tree.hydro 1215 1 0 0 8 6
-// @hydro-local _is_default_scope_boundary sl u64 tree.hydro 1215 1 1 0 8 6
-// @loc tree.hydro:1207
+// @hydro-local _is_default_scope_boundary p const*Parser tree.hydro 1233 1 2 0 8 7
+// @hydro-local _is_default_scope_boundary atom u32 tree.hydro 1233 1 0 0 4 7
+// @hydro-local _is_default_scope_boundary ns u32 tree.hydro 1233 1 1 0 4 7
+// @hydro-local _is_default_scope_boundary sp const*u8 tree.hydro 1241 1 0 0 8 6
+// @hydro-local _is_default_scope_boundary sl u64 tree.hydro 1241 1 1 0 8 6
+// @loc tree.hydro:1233
 align 4
 _is_default_scope_boundary:
 	do
@@ -7616,9 +7742,9 @@ _is_default_scope_boundary:
 			r_s0:32 := r_s0:32
 			r_s1 := a2
 			r_s1:32 := r_s1:32
-			// @loc tree.hydro:1208
+			// @loc tree.hydro:1234
 			if r_s1 == 0 then
-				// @loc tree.hydro:1209
+				// @loc tree.hydro:1235
 				a0 := r_s0
 				invoke tables.atom_flags
 				t0 := r0
@@ -7635,11 +7761,11 @@ _is_default_scope_boundary:
 					movzx @t0:32, r10b
 				end
 				r0 := t0
-				goto .L224
+				goto .L228
 			end
-			// @loc tree.hydro:1211
+			// @loc tree.hydro:1237
 			if r_s1 == 2 then
-				// @loc tree.hydro:1212
+				// @loc tree.hydro:1238
 				a0 := r_s0
 				invoke tables.atom_flags
 				t0 := r0
@@ -7656,76 +7782,76 @@ _is_default_scope_boundary:
 					movzx @t0:32, r10b
 				end
 				r0 := t0
-				goto .L224
+				goto .L228
 			end
-			// @loc tree.hydro:1214
+			// @loc tree.hydro:1240
 			if r_s1 == 1 then
-				// @loc tree.hydro:1215
+				// @loc tree.hydro:1241
 				t0 = mem64[r_s2]
 				a0 := t0
 				a1 := r_s0
 				invoke dom.atom_str
 				r_s0 := r0
 				r_s1 := r1
-				// @loc tree.hydro:1216
+				// @loc tree.hydro:1242
 				a0 := r_s0
 				a1 := r_s1
-				addr.near @t0, _hstr_4803
+				addr @t0, _hstr_4894
 				a2 := t0
 				a3 = 13
 				invoke _ci_bytes_eq
 				t0 := r0
 				if t0 ~= 0 then
-					// @loc tree.hydro:1217
+					// @loc tree.hydro:1243
 					r0 = 1
-					goto .L224
+					goto .L228
 				end
-				// @loc tree.hydro:1219
+				// @loc tree.hydro:1245
 				a0 := r_s0
 				a1 := r_s1
-				addr.near @t0, _hstr_4816
+				addr @t0, _hstr_4907
 				a2 := t0
 				a3 = 4
 				invoke _ci_bytes_eq
 				t0 := r0
 				if t0 ~= 0 then
-					// @loc tree.hydro:1220
+					// @loc tree.hydro:1246
 					r0 = 1
-					goto .L224
+					goto .L228
 				end
-				// @loc tree.hydro:1222
+				// @loc tree.hydro:1248
 				a0 := r_s0
 				a1 := r_s1
-				addr.near @t0, _hstr_4829
+				addr @t0, _hstr_4920
 				a2 := t0
 				a3 = 5
 				invoke _ci_bytes_eq
 				t0 := r0
 				if t0 ~= 0 then
-					// @loc tree.hydro:1223
+					// @loc tree.hydro:1249
 					r0 = 1
-					goto .L224
+					goto .L228
 				end
-				// @loc tree.hydro:1225
+				// @loc tree.hydro:1251
 				r0 = 0
-				goto .L224
+				goto .L228
 			end
-			// @loc tree.hydro:1227
+			// @loc tree.hydro:1253
 			r0 = 0
-			.L224:
+			.L228:
 		end
 		ret
 	end
 
-// @hydro-local _in_scope p const*Parser tree.hydro 1230 1 4 0 8 7
-// @hydro-local _in_scope target_atom u32 tree.hydro 1230 0 0 0 4 3
-// @hydro-local _in_scope target_ns u32 tree.hydro 1230 0 0 8 4 3
-// @hydro-local _in_scope variant u32 tree.hydro 1230 1 2 0 4 7
-// @hydro-local _in_scope i i32 tree.hydro 1234 1 3 0 4 6
-// @hydro-local _in_scope idx u32 tree.hydro 1236 1 1 0 4 6
-// @hydro-local _in_scope a u32 tree.hydro 1237 1 0 0 4 6
-// @hydro-local _in_scope ns u32 tree.hydro 1238 1 1 0 4 6
-// @loc tree.hydro:1230
+// @hydro-local _in_scope p const*Parser tree.hydro 1256 1 4 0 8 7
+// @hydro-local _in_scope target_atom u32 tree.hydro 1256 0 0 0 4 3
+// @hydro-local _in_scope target_ns u32 tree.hydro 1256 0 0 8 4 3
+// @hydro-local _in_scope variant u32 tree.hydro 1256 1 2 0 4 7
+// @hydro-local _in_scope i i32 tree.hydro 1260 1 3 0 4 6
+// @hydro-local _in_scope idx u32 tree.hydro 1262 1 1 0 4 6
+// @hydro-local _in_scope a u32 tree.hydro 1263 1 0 0 4 6
+// @hydro-local _in_scope ns u32 tree.hydro 1264 1 1 0 4 6
+// @loc tree.hydro:1256
 align 4
 _in_scope:
 	do
@@ -7743,30 +7869,30 @@ _in_scope:
 			mem64[stack + frame.l2] = t0
 			r_s2 := a3
 			r_s2:32 := r_s2:32
-			// @loc tree.hydro:1231
-			t0 = mem32[r_s4 + 576]
+			// @loc tree.hydro:1257
+			t0 = mem32[r_s4 + 600]
 			if t0 == 0 then
-				// @loc tree.hydro:1232
+				// @loc tree.hydro:1258
 				r0 = 0
-				goto .L225
+				goto .L229
 			end
-			// @loc tree.hydro:1234
-			t0 = mem32[r_s4 + 576]
+			// @loc tree.hydro:1260
+			t0 = mem32[r_s4 + 600]
 			t0 = sext32(t0)
 			t0 -= 1
 			t0 = sext32(t0)
 			r_s3 := t0
-			// @loc tree.hydro:1235
-			.L226:
+			// @loc tree.hydro:1261
+			.L230:
 			if r_s3 <s 0 then
-				goto .L227
+				goto .L231
 			end
-			// @loc tree.hydro:1236
+			// @loc tree.hydro:1262
 			t0 := r_s3
 			t0:32 := t0:32
 			r_s1 := t0
-			// @loc tree.hydro:1237
-			t0 = mem64[r_s4 + 568]
+			// @loc tree.hydro:1263
+			t0 = mem64[r_s4 + 592]
 			mem64[stack + frame.e0] = t0
 			t0 := r_s1
 			t0 <<= 3
@@ -7776,8 +7902,8 @@ _in_scope:
 			t0 &= 65535
 			t0:32 := t0:32
 			r_s0 := t0
-			// @loc tree.hydro:1238
-			t0 = mem64[r_s4 + 568]
+			// @loc tree.hydro:1264
+			t0 = mem64[r_s4 + 592]
 			mem64[stack + frame.e0] = t0
 			t0 := r_s1
 			t0 <<= 3
@@ -7786,121 +7912,121 @@ _in_scope:
 			t0 = mem32[t0 + 4]
 			t0 >>= 16
 			r_s1 := t0
-			// @loc tree.hydro:1239
+			// @loc tree.hydro:1265
 			t0 = mem64[stack + frame.l1]
 			if r_s0 ~= t0 then
-				goto .L228
+				goto .L232
 			end
 			t0 = mem64[stack + frame.l2]
 			if r_s1 ~= t0 then
-				goto .L228
+				goto .L232
 			end
-			// @loc tree.hydro:1240
+			// @loc tree.hydro:1266
 			r0 = 1
-			goto .L225
-			.L228:
-			// @loc tree.hydro:1242
+			goto .L229
+			.L232:
+			// @loc tree.hydro:1268
 			if r_s2 == 3 then
-				// @loc tree.hydro:1243
+				// @loc tree.hydro:1269
 				if r_s1 ~= 0 then
-					goto .L229
+					goto .L233
 				end
 				if r_s0 == 61 then
-					goto .L230
+					goto .L234
 				end
 				if r_s0 == 127 then
-					goto .L230
+					goto .L234
 				end
 				if r_s0 ~= 130 then
-					goto .L229
+					goto .L233
 				end
-				.L230:
-				// @loc tree.hydro:1244
+				.L234:
+				// @loc tree.hydro:1270
 				r0 = 0
-				goto .L225
-				.L229:
+				goto .L229
+				.L233:
 			else
-				// @loc tree.hydro:1246
+				// @loc tree.hydro:1272
 				if r_s2 == 4 then
-					// @loc tree.hydro:1248
+					// @loc tree.hydro:1274
 					if r_s1 ~= 0 then
-						goto .L232
+						goto .L236
 					end
 					if r_s0 == 94 then
-						goto .L231
+						goto .L235
 					end
 					if r_s0 == 95 then
-						goto .L231
+						goto .L235
 					end
-					.L232:
-					// @loc tree.hydro:1249
+					.L236:
+					// @loc tree.hydro:1275
 					r0 = 0
-					goto .L225
-					.L231:
+					goto .L229
+					.L235:
 				else
-					// @loc tree.hydro:1252
+					// @loc tree.hydro:1278
 					a0 := r_s4
 					a1 := r_s0
 					a2 := r_s1
 					invoke _is_default_scope_boundary
 					t0 := r0
 					if t0 ~= 0 then
-						// @loc tree.hydro:1253
+						// @loc tree.hydro:1279
 						r0 = 0
-						goto .L225
+						goto .L229
 					end
-					// @loc tree.hydro:1255
+					// @loc tree.hydro:1281
 					if r_s2 == 1 then
-						// @loc tree.hydro:1256
+						// @loc tree.hydro:1282
 						if r_s1 ~= 0 then
-							goto .L233
+							goto .L237
 						end
 						if r_s0 == 93 then
-							goto .L234
+							goto .L238
 						end
 						if r_s0 ~= 141 then
-							goto .L233
+							goto .L237
 						end
-						.L234:
-						// @loc tree.hydro:1257
+						.L238:
+						// @loc tree.hydro:1283
 						r0 = 0
-						goto .L225
-						.L233:
+						goto .L229
+						.L237:
 					else
-						// @loc tree.hydro:1259
+						// @loc tree.hydro:1285
 						if r_s2 == 2 then
-							// @loc tree.hydro:1260
+							// @loc tree.hydro:1286
 							if r_s1 ~= 0 then
-								goto .L235
+								goto .L239
 							end
 							if r_s0 ~= 21 then
-								goto .L235
+								goto .L239
 							end
-							// @loc tree.hydro:1261
+							// @loc tree.hydro:1287
 							r0 = 0
-							goto .L225
-							.L235:
+							goto .L229
+							.L239:
 						end
 					end
 				end
 			end
-			// @loc tree.hydro:1265
+			// @loc tree.hydro:1291
 			r_s3 -= 1
 			r_s3 = sext32(r_s3)
-			goto .L226
-			.L227:
-			// @loc tree.hydro:1267
+			goto .L230
+			.L231:
+			// @loc tree.hydro:1293
 			r0 = 0
-			.L225:
+			.L229:
 		end
 		ret
 	end
 
-// @hydro-local _in_scope_node p const*Parser tree.hydro 1270 1 1 0 8 7
-// @hydro-local _in_scope_node node_id u32 tree.hydro 1270 1 0 0 4 7
-// @hydro-local _in_scope_node variant u32 tree.hydro 1270 1 2 0 4 7
-// @hydro-local _in_scope_node n *dom.DomNode tree.hydro 1271 1 0 0 8 6
-// @loc tree.hydro:1270
+// @hydro-local _in_scope_node p const*Parser tree.hydro 1296 1 1 0 8 7
+// @hydro-local _in_scope_node node_id u32 tree.hydro 1296 1 0 0 4 7
+// @hydro-local _in_scope_node variant u32 tree.hydro 1296 1 2 0 4 7
+// @hydro-local _in_scope_node n *dom.DomNode tree.hydro 1297 1 0 0 8 6
+// @loc tree.hydro:1296
 align 4
 _in_scope_node:
 	do
@@ -7914,35 +8040,35 @@ _in_scope_node:
 			r_s0:32 := r_s0:32
 			r_s2 := a2
 			r_s2:32 := r_s2:32
-			// @loc tree.hydro:1271
+			// @loc tree.hydro:1297
 			t0 = mem64[r_s1]
 			mem64[stack + frame.e0] = t0
 			if r_s0 == 0 then
-				goto .L239
+				goto .L243
 			end
 			t0 = mem64[stack + frame.e0]
 			t0 = mem32[t0 + 32]
 			if r_s0 <u t0 then
-				goto .L238
+				goto .L242
 			end
-			.L239:
+			.L243:
 			t0 = 0
-			goto .L237
-			.L238:
+			goto .L241
+			.L242:
 			a0 = mem64[stack + frame.e0]
 			a1 := r_s0
 			invoke dom._node_at
 			t0 := r0
-			.L237:
+			.L241:
 			r_s0 := t0
-			// @loc tree.hydro:1272
+			// @loc tree.hydro:1298
 			t0 := r_s0
 			if t0 == 0 then
-				// @loc tree.hydro:1273
+				// @loc tree.hydro:1299
 				r0 = 0
-				goto .L236
+				goto .L240
 			end
-			// @loc tree.hydro:1275
+			// @loc tree.hydro:1301
 			t0 := r_s1
 			mem64[stack + frame.e0] = t0
 			t0 = mem16[r_s0 + 2]
@@ -7958,17 +8084,17 @@ _in_scope_node:
 			a1 = mem64[stack + frame.e1]
 			a2 = mem64[stack + frame.e2]
 			invoke _in_scope
-			.L236:
+			.L240:
 		end
 		ret
 	end
 
-// @hydro-local _has_oe p const*Parser tree.hydro 1278 1 2 0 8 7
-// @hydro-local _has_oe atom u32 tree.hydro 1278 1 3 0 4 7
-// @hydro-local _has_oe ns u32 tree.hydro 1278 1 4 0 4 7
-// @hydro-local _has_oe i i32 tree.hydro 1279 1 0 0 4 6
-// @hydro-local _has_oe idx u32 tree.hydro 1281 1 1 0 4 6
-// @loc tree.hydro:1278
+// @hydro-local _has_oe p const*Parser tree.hydro 1304 1 2 0 8 7
+// @hydro-local _has_oe atom u32 tree.hydro 1304 1 3 0 4 7
+// @hydro-local _has_oe ns u32 tree.hydro 1304 1 4 0 4 7
+// @hydro-local _has_oe i i32 tree.hydro 1305 1 0 0 4 6
+// @hydro-local _has_oe idx u32 tree.hydro 1307 1 1 0 4 6
+// @loc tree.hydro:1304
 align 4
 _has_oe:
 	do
@@ -7982,23 +8108,23 @@ _has_oe:
 			r_s3:32 := r_s3:32
 			r_s4 := a2
 			r_s4:32 := r_s4:32
-			// @loc tree.hydro:1279
-			t0 = mem32[r_s2 + 576]
+			// @loc tree.hydro:1305
+			t0 = mem32[r_s2 + 600]
 			t0 = sext32(t0)
 			t0 -= 1
 			t0 = sext32(t0)
 			r_s0 := t0
-			// @loc tree.hydro:1280
-			.L241:
+			// @loc tree.hydro:1306
+			.L245:
 			if r_s0 <s 0 then
-				goto .L242
+				goto .L246
 			end
-			// @loc tree.hydro:1281
+			// @loc tree.hydro:1307
 			t0 := r_s0
 			t0:32 := t0:32
 			r_s1 := t0
-			// @loc tree.hydro:1282
-			t0 = mem64[r_s2 + 568]
+			// @loc tree.hydro:1308
+			t0 = mem64[r_s2 + 592]
 			mem64[stack + frame.e0] = t0
 			t0 := r_s1
 			t0 <<= 3
@@ -8008,9 +8134,9 @@ _has_oe:
 			t0 &= 65535
 			t0:32 := t0:32
 			if t0 ~= r_s3 then
-				goto .L243
+				goto .L247
 			end
-			t0 = mem64[r_s2 + 568]
+			t0 = mem64[r_s2 + 592]
 			mem64[stack + frame.e0] = t0
 			t0 := r_s1
 			t0 <<= 3
@@ -8019,26 +8145,26 @@ _has_oe:
 			t0 = mem32[t0 + 4]
 			t0 >>= 16
 			if t0 ~= r_s4 then
-				goto .L243
+				goto .L247
 			end
-			// @loc tree.hydro:1283
+			// @loc tree.hydro:1309
 			r0 = 1
-			goto .L240
-			.L243:
-			// @loc tree.hydro:1285
+			goto .L244
+			.L247:
+			// @loc tree.hydro:1311
 			r_s0 -= 1
 			r_s0 = sext32(r_s0)
-			goto .L241
-			.L242:
-			// @loc tree.hydro:1287
+			goto .L245
+			.L246:
+			// @loc tree.hydro:1313
 			r0 = 0
-			.L240:
+			.L244:
 		end
 		ret
 	end
 
-// @hydro-local _has_template_on_stack p const*Parser tree.hydro 1290 2 0 0 8 7
-// @loc tree.hydro:1290
+// @hydro-local _has_template_on_stack p const*Parser tree.hydro 1316 2 0 0 8 7
+// @loc tree.hydro:1316
 align 4
 _has_template_on_stack:
 	do
@@ -8046,8 +8172,8 @@ _has_template_on_stack:
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s5 @ abi.arg0
-		// @loc tree.hydro:1291
-		t0 = mem16[r_s5 + 630]
+		// @loc tree.hydro:1317
+		t0 = mem16[r_s5 + 654]
 		t1 = 0
 		if_arch aarch64
 			cmp @t0, @t1
@@ -8058,12 +8184,12 @@ _has_template_on_stack:
 			movzx @t0:32, r10b
 		end
 		r0 := t0
-		.L244:
+		.L248:
 		ret
 	end
 
-// @hydro-local _is_parsing_template_contents p const*Parser tree.hydro 1294 1 0 0 8 7
-// @loc tree.hydro:1294
+// @hydro-local _is_parsing_template_contents p const*Parser tree.hydro 1320 1 0 0 8 7
+// @loc tree.hydro:1320
 align 4
 _is_parsing_template_contents:
 	do
@@ -8073,26 +8199,26 @@ _is_parsing_template_contents:
 		let r_s0 @ abi.s0
 		frame save abi.lr, abi.s0, locals(e0: u64, e1: u64), align 16
 			r_s0 := a0
-			// @loc tree.hydro:1295
-			t0 = mem16[r_s0 + 630]
+			// @loc tree.hydro:1321
+			t0 = mem16[r_s0 + 654]
 			if t0 <=u 0 then
-				goto .L246
+				goto .L250
 			end
-			// @loc tree.hydro:1296
+			// @loc tree.hydro:1322
 			r0 = 1
-			goto .L245
-			.L246:
-			// @loc tree.hydro:1298
-			t0 = mem8[r_s0 + 675]
+			goto .L249
+			.L250:
+			// @loc tree.hydro:1324
+			t0 = mem8[r_s0 + 699]
 			if t0 == 0 then
-				goto .L247
+				goto .L251
 			end
-			t0 = mem32[r_s0 + 664]
+			t0 = mem32[r_s0 + 688]
 			if t0 == 0 then
-				goto .L247
+				goto .L251
 			end
-			// @loc tree.hydro:1299
-			t0 = mem32[r_s0 + 664]
+			// @loc tree.hydro:1325
+			t0 = mem32[r_s0 + 688]
 			mem64[stack + frame.e0] = t0
 			t0 = mem64[r_s0]
 			a0 := t0
@@ -8102,7 +8228,7 @@ _is_parsing_template_contents:
 			mem64[stack + frame.e1] = t0
 			if t0 == 0 then
 				t0 = 0
-				goto .L248
+				goto .L252
 			end
 			t0 = mem64[stack + frame.e1]
 			t0 = mem16[t0]
@@ -8118,7 +8244,7 @@ _is_parsing_template_contents:
 				movzx @t0:32, r10b
 			end
 			if t0 == 0 then
-				goto .L250
+				goto .L254
 			end
 			t0 = mem64[stack + frame.e1]
 			t0 = mem16[t0]
@@ -8134,9 +8260,9 @@ _is_parsing_template_contents:
 				sete r10b
 				movzx @t0:32, r10b
 			end
-			.L250:
+			.L254:
 			if t0 == 0 then
-				goto .L249
+				goto .L253
 			end
 			t0 = mem64[stack + frame.e1]
 			t0 = mem16[t0 + 2]
@@ -8149,22 +8275,22 @@ _is_parsing_template_contents:
 				sete r10b
 				movzx @t0:32, r10b
 			end
-			.L249:
-			.L248:
+			.L253:
+			.L252:
 			r0 := t0
-			goto .L245
-			.L247:
-			// @loc tree.hydro:1301
+			goto .L249
+			.L251:
+			// @loc tree.hydro:1327
 			r0 = 0
-			.L245:
+			.L249:
 		end
 		ret
 	end
 
-// @hydro-local _is_mathml_text_ip p const*Parser tree.hydro 1304 1 0 0 8 7
-// @hydro-local _is_mathml_text_ip node_id u32 tree.hydro 1304 1 1 0 4 7
-// @hydro-local _is_mathml_text_ip n *dom.DomNode tree.hydro 1305 1 0 0 8 6
-// @loc tree.hydro:1304
+// @hydro-local _is_mathml_text_ip p const*Parser tree.hydro 1330 1 0 0 8 7
+// @hydro-local _is_mathml_text_ip node_id u32 tree.hydro 1330 1 1 0 4 7
+// @hydro-local _is_mathml_text_ip n *dom.DomNode tree.hydro 1331 1 0 0 8 6
+// @loc tree.hydro:1330
 align 4
 _is_mathml_text_ip:
 	do
@@ -8176,54 +8302,54 @@ _is_mathml_text_ip:
 			r_s0 := a0
 			r_s1 := a1
 			r_s1:32 := r_s1:32
-			// @loc tree.hydro:1305
+			// @loc tree.hydro:1331
 			t0 = mem64[r_s0]
 			mem64[stack + frame.e0] = t0
 			if r_s1 == 0 then
-				goto .L254
+				goto .L258
 			end
 			t0 = mem64[stack + frame.e0]
 			t0 = mem32[t0 + 32]
 			if r_s1 <u t0 then
-				goto .L253
+				goto .L257
 			end
-			.L254:
+			.L258:
 			t0 = 0
-			goto .L252
-			.L253:
+			goto .L256
+			.L257:
 			a0 = mem64[stack + frame.e0]
 			a1 := r_s1
 			invoke dom._node_at
 			t0 := r0
-			.L252:
+			.L256:
 			r_s0 := t0
-			// @loc tree.hydro:1306
+			// @loc tree.hydro:1332
 			t0 := r_s0
 			if t0 == 0 then
-				goto .L256
+				goto .L260
 			end
 			t0 = mem16[r_s0]
 			t0 &= 7
 			t0 = zext16(t0)
 			if t0 == 2 then
-				goto .L255
+				goto .L259
 			end
-			.L256:
-			// @loc tree.hydro:1307
+			.L260:
+			// @loc tree.hydro:1333
 			r0 = 0
-			goto .L251
-			.L255:
-			// @loc tree.hydro:1309
+			goto .L255
+			.L259:
+			// @loc tree.hydro:1335
 			t0 = mem16[r_s0]
 			t0 >>= 3
 			t0 &= 7
 			t0 = zext16(t0)
 			if t0 ~= 2 then
-				// @loc tree.hydro:1310
+				// @loc tree.hydro:1336
 				r0 = 0
-				goto .L251
+				goto .L255
 			end
-			// @loc tree.hydro:1312
+			// @loc tree.hydro:1338
 			t0 = mem16[r_s0 + 2]
 			a0 := t0
 			invoke tables.atom_flags
@@ -8241,19 +8367,19 @@ _is_mathml_text_ip:
 				movzx @t0:32, r10b
 			end
 			r0 := t0
-			.L251:
+			.L255:
 		end
 		ret
 	end
 
-// @hydro-local _is_html_ip p const*Parser tree.hydro 1315 1 0 0 8 7
-// @hydro-local _is_html_ip node_id u32 tree.hydro 1315 1 2 0 4 7
-// @hydro-local _is_html_ip n *dom.DomNode tree.hydro 1316 1 1 0 8 6
-// @hydro-local _is_html_ip ns u32 tree.hydro 1320 1 4 0 4 6
-// @hydro-local _is_html_ip a u32 tree.hydro 1321 0 0 0 4 2
-// @hydro-local _is_html_ip sp const*u8 tree.hydro 1323 1 1 0 8 6
-// @hydro-local _is_html_ip sl u64 tree.hydro 1323 1 3 0 8 6
-// @loc tree.hydro:1315
+// @hydro-local _is_html_ip p const*Parser tree.hydro 1341 1 0 0 8 7
+// @hydro-local _is_html_ip node_id u32 tree.hydro 1341 1 2 0 4 7
+// @hydro-local _is_html_ip n *dom.DomNode tree.hydro 1342 1 1 0 8 6
+// @hydro-local _is_html_ip ns u32 tree.hydro 1346 1 4 0 4 6
+// @hydro-local _is_html_ip a u32 tree.hydro 1347 0 0 0 4 2
+// @hydro-local _is_html_ip sp const*u8 tree.hydro 1349 1 1 0 8 6
+// @hydro-local _is_html_ip sl u64 tree.hydro 1349 1 3 0 8 6
+// @loc tree.hydro:1341
 align 4
 _is_html_ip:
 	do
@@ -8265,118 +8391,118 @@ _is_html_ip:
 			r_s0 := a0
 			r_s2 := a1
 			r_s2:32 := r_s2:32
-			// @loc tree.hydro:1316
+			// @loc tree.hydro:1342
 			t0 = mem64[r_s0]
 			mem64[stack + frame.e0] = t0
 			if r_s2 == 0 then
-				goto .L260
+				goto .L264
 			end
 			t0 = mem64[stack + frame.e0]
 			t0 = mem32[t0 + 32]
 			if r_s2 <u t0 then
-				goto .L259
+				goto .L263
 			end
-			.L260:
+			.L264:
 			t0 = 0
-			goto .L258
-			.L259:
+			goto .L262
+			.L263:
 			a0 = mem64[stack + frame.e0]
 			a1 := r_s2
 			invoke dom._node_at
 			t0 := r0
-			.L258:
+			.L262:
 			r_s1 := t0
-			// @loc tree.hydro:1317
+			// @loc tree.hydro:1343
 			t0 := r_s1
 			if t0 == 0 then
-				goto .L262
+				goto .L266
 			end
 			t0 = mem16[r_s1]
 			t0 &= 7
 			t0 = zext16(t0)
 			if t0 == 2 then
-				goto .L261
+				goto .L265
 			end
-			.L262:
-			// @loc tree.hydro:1318
+			.L266:
+			// @loc tree.hydro:1344
 			r0 = 0
-			goto .L257
-			.L261:
-			// @loc tree.hydro:1320
+			goto .L261
+			.L265:
+			// @loc tree.hydro:1346
 			t0 = mem16[r_s1]
 			t0 >>= 3
 			t0 &= 7
 			t0 = zext16(t0)
 			r_s4 := t0
-			// @loc tree.hydro:1321
+			// @loc tree.hydro:1347
 			t0 = mem16[r_s1 + 2]
 			mem64[stack + frame.l4] = t0
-			// @loc tree.hydro:1322
+			// @loc tree.hydro:1348
 			if r_s4 == 1 then
-				// @loc tree.hydro:1323
+				// @loc tree.hydro:1349
 				t0 = mem64[r_s0]
 				a0 := t0
 				a1 = mem64[stack + frame.l4]
 				invoke dom.atom_str
 				r_s1 := r0
 				r_s3 := r1
-				// @loc tree.hydro:1324
+				// @loc tree.hydro:1350
 				a0 := r_s1
 				a1 := r_s3
-				addr.near @t0, _hstr_5253
+				addr @t0, _hstr_5344
 				a2 := t0
 				a3 = 13
 				invoke _ci_bytes_eq
 				t0 := r0
 				if t0 ~= 0 then
-					// @loc tree.hydro:1325
+					// @loc tree.hydro:1351
 					r0 = 1
-					goto .L257
+					goto .L261
 				end
-				// @loc tree.hydro:1327
+				// @loc tree.hydro:1353
 				a0 := r_s1
 				a1 := r_s3
-				addr.near @t0, _hstr_5266
+				addr @t0, _hstr_5357
 				a2 := t0
 				a3 = 4
 				invoke _ci_bytes_eq
 				t0 := r0
 				if t0 ~= 0 then
-					// @loc tree.hydro:1328
+					// @loc tree.hydro:1354
 					r0 = 1
-					goto .L257
+					goto .L261
 				end
-				// @loc tree.hydro:1330
+				// @loc tree.hydro:1356
 				a0 := r_s1
 				a1 := r_s3
-				addr.near @t0, _hstr_5279
+				addr @t0, _hstr_5370
 				a2 := t0
 				a3 = 5
 				invoke _ci_bytes_eq
 				t0 := r0
 				if t0 ~= 0 then
-					// @loc tree.hydro:1331
+					// @loc tree.hydro:1357
 					r0 = 1
-					goto .L257
+					goto .L261
 				end
-				// @loc tree.hydro:1333
+				// @loc tree.hydro:1359
 				r0 = 0
-				goto .L257
+				goto .L261
 			end
-			// @loc tree.hydro:1335
+			// @loc tree.hydro:1361
 			if r_s4 ~= 2 then
-				goto .L263
+				goto .L267
 			end
 			t0 = mem64[stack + frame.l4]
 			if t0 ~= 204 then
-				goto .L263
+				goto .L267
 			end
-			// @loc tree.hydro:1336
+			// @loc tree.hydro:1362
 			t0 = mem64[r_s0]
 			a0 := t0
 			a1 := r_s2
 			a2 = 409
-			addr.near @t0, _hstr_5308
+			addr @t0, _hstr_5399
 			a3 := t0
 			t0 = 9
 			if_abi win64_x64
@@ -8389,16 +8515,16 @@ _is_html_ip:
 			invoke _node_attr_ci_eq
 			t0 := r0
 			if t0 ~= 0 then
-				// @loc tree.hydro:1337
+				// @loc tree.hydro:1363
 				r0 = 1
-				goto .L257
+				goto .L261
 			end
-			// @loc tree.hydro:1339
+			// @loc tree.hydro:1365
 			t0 = mem64[r_s0]
 			a0 := t0
 			a1 := r_s2
 			a2 = 409
-			addr.near @t0, _hstr_5324
+			addr @t0, _hstr_5415
 			a3 := t0
 			t0 = 21
 			if_abi win64_x64
@@ -8411,20 +8537,20 @@ _is_html_ip:
 			invoke _node_attr_ci_eq
 			t0 := r0
 			if t0 ~= 0 then
-				// @loc tree.hydro:1340
+				// @loc tree.hydro:1366
 				r0 = 1
-				goto .L257
+				goto .L261
 			end
-			.L263:
-			// @loc tree.hydro:1343
+			.L267:
+			// @loc tree.hydro:1369
 			r0 = 0
-			.L257:
+			.L261:
 		end
 		ret
 	end
 
-// @hydro-local _is_implied_end_tag atom u32 tree.hydro 1350 1 0 0 4 7
-// @loc tree.hydro:1350
+// @hydro-local _is_implied_end_tag atom u32 tree.hydro 1376 1 0 0 4 7
+// @loc tree.hydro:1376
 align 4
 _is_implied_end_tag:
 	do
@@ -8435,7 +8561,7 @@ _is_implied_end_tag:
 		frame save abi.lr, abi.s0, align 16
 			r_s0 := a0
 			r_s0:32 := r_s0:32
-			// @loc tree.hydro:1351
+			// @loc tree.hydro:1377
 			a0 := r_s0
 			invoke tables.atom_flags
 			t0 := r0
@@ -8452,17 +8578,17 @@ _is_implied_end_tag:
 				movzx @t0:32, r10b
 			end
 			r0 := t0
-			.L264:
+			.L268:
 		end
 		ret
 	end
 
-// @hydro-local _gen_implied_end_tags p *Parser tree.hydro 1354 1 0 0 8 7
-// @hydro-local _gen_implied_end_tags exclude_atom u32 tree.hydro 1354 1 3 0 4 7
-// @hydro-local _gen_implied_end_tags ns u32 tree.hydro 1356 1 2 0 4 6
-// @hydro-local _gen_implied_end_tags a u32 tree.hydro 1357 1 1 0 4 6
-// @hydro-local _gen_implied_end_tags _ u32 tree.hydro 1367 1 1 0 4 6
-// @loc tree.hydro:1354
+// @hydro-local _gen_implied_end_tags p *Parser tree.hydro 1380 1 0 0 8 7
+// @hydro-local _gen_implied_end_tags exclude_atom u32 tree.hydro 1380 1 3 0 4 7
+// @hydro-local _gen_implied_end_tags ns u32 tree.hydro 1382 1 2 0 4 6
+// @hydro-local _gen_implied_end_tags a u32 tree.hydro 1383 1 1 0 4 6
+// @hydro-local _gen_implied_end_tags _ u32 tree.hydro 1393 1 1 0 4 6
+// @loc tree.hydro:1380
 align 4
 _gen_implied_end_tags:
 	do
@@ -8474,21 +8600,21 @@ _gen_implied_end_tags:
 			r_s0 := a0
 			r_s3 := a1
 			r_s3:32 := r_s3:32
-			// @loc tree.hydro:1355
-			.L266:
-			t0 = mem32[r_s0 + 576]
+			// @loc tree.hydro:1381
+			.L270:
+			t0 = mem32[r_s0 + 600]
 			if t0 <=u 0 then
-				goto .L267
+				goto .L271
 			end
-			// @loc tree.hydro:1356
-			t0 = mem32[r_s0 + 576]
+			// @loc tree.hydro:1382
+			t0 = mem32[r_s0 + 600]
 			if t0 == 0 then
 				t0 = 0
-				goto .L268
+				goto .L272
 			end
-			t0 = mem64[r_s0 + 568]
+			t0 = mem64[r_s0 + 592]
 			mem64[stack + frame.e0] = t0
-			t0 = mem32[r_s0 + 576]
+			t0 = mem32[r_s0 + 600]
 			t0 -= 1
 			t0:32 := t0:32
 			t0 <<= 3
@@ -8496,17 +8622,17 @@ _gen_implied_end_tags:
 			t0 += t1
 			t0 = mem32[t0 + 4]
 			t0 >>= 16
-			.L268:
+			.L272:
 			r_s2 := t0
-			// @loc tree.hydro:1357
-			t0 = mem32[r_s0 + 576]
+			// @loc tree.hydro:1383
+			t0 = mem32[r_s0 + 600]
 			if t0 == 0 then
 				t0 = 0
-				goto .L269
+				goto .L273
 			end
-			t0 = mem64[r_s0 + 568]
+			t0 = mem64[r_s0 + 592]
 			mem64[stack + frame.e0] = t0
-			t0 = mem32[r_s0 + 576]
+			t0 = mem32[r_s0 + 600]
 			t0 -= 1
 			t0:32 := t0:32
 			t0 <<= 3
@@ -8515,14 +8641,14 @@ _gen_implied_end_tags:
 			t0 = mem32[t0 + 4]
 			t0 &= 65535
 			t0:32 := t0:32
-			.L269:
+			.L273:
 			r_s1 := t0
-			// @loc tree.hydro:1358
+			// @loc tree.hydro:1384
 			if r_s2 ~= 0 then
-				// @loc tree.hydro:1359
-				goto .L267
+				// @loc tree.hydro:1385
+				goto .L271
 			end
-			// @loc tree.hydro:1361
+			// @loc tree.hydro:1387
 			a0 := r_s1
 			invoke tables.atom_flags
 			t0 := r0
@@ -8530,35 +8656,35 @@ _gen_implied_end_tags:
 			t1 = 4
 			t0 &= t1
 			if t0 == 0 then
-				// @loc tree.hydro:1362
-				goto .L267
+				// @loc tree.hydro:1388
+				goto .L271
 			end
-			// @loc tree.hydro:1364
+			// @loc tree.hydro:1390
 			if r_s1 == r_s3 then
-				// @loc tree.hydro:1365
-				goto .L267
+				// @loc tree.hydro:1391
+				goto .L271
 			end
-			// @loc tree.hydro:1367
-			t0 = mem32[r_s0 + 576]
+			// @loc tree.hydro:1393
+			t0 = mem32[r_s0 + 600]
 			if t0 == 0 then
 				t0 = 0
-				goto .L270
+				goto .L274
 			end
-			t0 = mem32[r_s0 + 576]
+			t0 = mem32[r_s0 + 600]
 			t0 -= 1
 			t0:32 := t0:32
-			mem32[r_s0 + 576] = t0
-			t0 = mem64[r_s0 + 568]
+			mem32[r_s0 + 600] = t0
+			t0 = mem64[r_s0 + 592]
 			mem64[stack + frame.e2] = t0
-			t0 = mem32[r_s0 + 576]
+			t0 = mem32[r_s0 + 600]
 			t0 <<= 3
 			t1 = mem64[stack + frame.e2]
 			t0 += t1
 			t0 = mem32[t0]
 			mem64[stack + frame.e0] = t0
-			t0 = mem64[r_s0 + 568]
+			t0 = mem64[r_s0 + 592]
 			mem64[stack + frame.e2] = t0
-			t0 = mem32[r_s0 + 576]
+			t0 = mem32[r_s0 + 600]
 			t0 <<= 3
 			t1 = mem64[stack + frame.e2]
 			t0 += t1
@@ -8568,20 +8694,20 @@ _gen_implied_end_tags:
 			a1 = mem64[stack + frame.e1]
 			invoke _oe_track_sub
 			t0 = mem64[stack + frame.e0]
-			.L270:
+			.L274:
 			r_s1 := t0
-			goto .L266
-			.L267:
-			.L265:
+			goto .L270
+			.L271:
+			.L269:
 		end
 		ret
 	end
 
-// @hydro-local _gen_all_implied_end_tags p *Parser tree.hydro 1371 1 0 0 8 7
-// @hydro-local _gen_all_implied_end_tags ns u32 tree.hydro 1373 1 1 0 4 6
-// @hydro-local _gen_all_implied_end_tags a u32 tree.hydro 1374 1 2 0 4 6
-// @hydro-local _gen_all_implied_end_tags _ u32 tree.hydro 1381 1 1 0 4 6
-// @loc tree.hydro:1371
+// @hydro-local _gen_all_implied_end_tags p *Parser tree.hydro 1397 1 0 0 8 7
+// @hydro-local _gen_all_implied_end_tags ns u32 tree.hydro 1399 1 1 0 4 6
+// @hydro-local _gen_all_implied_end_tags a u32 tree.hydro 1400 1 2 0 4 6
+// @hydro-local _gen_all_implied_end_tags _ u32 tree.hydro 1407 1 1 0 4 6
+// @loc tree.hydro:1397
 align 4
 _gen_all_implied_end_tags:
 	do
@@ -8591,21 +8717,21 @@ _gen_all_implied_end_tags:
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
 		frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(e0: u64, e1: u64, e2: u64), align 16
 			r_s0 := a0
-			// @loc tree.hydro:1372
-			.L272:
-			t0 = mem32[r_s0 + 576]
+			// @loc tree.hydro:1398
+			.L276:
+			t0 = mem32[r_s0 + 600]
 			if t0 <=u 0 then
-				goto .L273
+				goto .L277
 			end
-			// @loc tree.hydro:1373
-			t0 = mem32[r_s0 + 576]
+			// @loc tree.hydro:1399
+			t0 = mem32[r_s0 + 600]
 			if t0 == 0 then
 				t0 = 0
-				goto .L274
+				goto .L278
 			end
-			t0 = mem64[r_s0 + 568]
+			t0 = mem64[r_s0 + 592]
 			mem64[stack + frame.e0] = t0
-			t0 = mem32[r_s0 + 576]
+			t0 = mem32[r_s0 + 600]
 			t0 -= 1
 			t0:32 := t0:32
 			t0 <<= 3
@@ -8613,17 +8739,17 @@ _gen_all_implied_end_tags:
 			t0 += t1
 			t0 = mem32[t0 + 4]
 			t0 >>= 16
-			.L274:
+			.L278:
 			r_s1 := t0
-			// @loc tree.hydro:1374
-			t0 = mem32[r_s0 + 576]
+			// @loc tree.hydro:1400
+			t0 = mem32[r_s0 + 600]
 			if t0 == 0 then
 				t0 = 0
-				goto .L275
+				goto .L279
 			end
-			t0 = mem64[r_s0 + 568]
+			t0 = mem64[r_s0 + 592]
 			mem64[stack + frame.e0] = t0
-			t0 = mem32[r_s0 + 576]
+			t0 = mem32[r_s0 + 600]
 			t0 -= 1
 			t0:32 := t0:32
 			t0 <<= 3
@@ -8632,14 +8758,14 @@ _gen_all_implied_end_tags:
 			t0 = mem32[t0 + 4]
 			t0 &= 65535
 			t0:32 := t0:32
-			.L275:
+			.L279:
 			r_s2 := t0
-			// @loc tree.hydro:1375
+			// @loc tree.hydro:1401
 			if r_s1 ~= 0 then
-				// @loc tree.hydro:1376
-				goto .L273
+				// @loc tree.hydro:1402
+				goto .L277
 			end
-			// @loc tree.hydro:1378
+			// @loc tree.hydro:1404
 			a0 := r_s2
 			invoke tables.atom_flags
 			t0 := r0
@@ -8647,30 +8773,30 @@ _gen_all_implied_end_tags:
 			t1 = 8
 			t0 &= t1
 			if t0 == 0 then
-				// @loc tree.hydro:1379
-				goto .L273
+				// @loc tree.hydro:1405
+				goto .L277
 			end
-			// @loc tree.hydro:1381
-			t0 = mem32[r_s0 + 576]
+			// @loc tree.hydro:1407
+			t0 = mem32[r_s0 + 600]
 			if t0 == 0 then
 				t0 = 0
-				goto .L276
+				goto .L280
 			end
-			t0 = mem32[r_s0 + 576]
+			t0 = mem32[r_s0 + 600]
 			t0 -= 1
 			t0:32 := t0:32
-			mem32[r_s0 + 576] = t0
-			t0 = mem64[r_s0 + 568]
+			mem32[r_s0 + 600] = t0
+			t0 = mem64[r_s0 + 592]
 			mem64[stack + frame.e2] = t0
-			t0 = mem32[r_s0 + 576]
+			t0 = mem32[r_s0 + 600]
 			t0 <<= 3
 			t1 = mem64[stack + frame.e2]
 			t0 += t1
 			t0 = mem32[t0]
 			mem64[stack + frame.e0] = t0
-			t0 = mem64[r_s0 + 568]
+			t0 = mem64[r_s0 + 592]
 			mem64[stack + frame.e2] = t0
-			t0 = mem32[r_s0 + 576]
+			t0 = mem32[r_s0 + 600]
 			t0 <<= 3
 			t1 = mem64[stack + frame.e2]
 			t0 += t1
@@ -8680,20 +8806,20 @@ _gen_all_implied_end_tags:
 			a1 = mem64[stack + frame.e1]
 			invoke _oe_track_sub
 			t0 = mem64[stack + frame.e0]
-			.L276:
+			.L280:
 			r_s1 := t0
-			goto .L272
-			.L273:
-			.L271:
+			goto .L276
+			.L277:
+			.L275:
 		end
 		ret
 	end
 
-// @hydro-local _close_p p *Parser tree.hydro 1385 1 0 0 8 7
-// @hydro-local _close_p a u32 tree.hydro 1388 1 1 0 4 6
-// @hydro-local _close_p ns u32 tree.hydro 1389 1 2 0 4 6
-// @hydro-local _close_p _ u32 tree.hydro 1390 1 3 0 4 6
-// @loc tree.hydro:1385
+// @hydro-local _close_p p *Parser tree.hydro 1411 1 0 0 8 7
+// @hydro-local _close_p a u32 tree.hydro 1414 1 1 0 4 6
+// @hydro-local _close_p ns u32 tree.hydro 1415 1 2 0 4 6
+// @hydro-local _close_p _ u32 tree.hydro 1416 1 3 0 4 6
+// @loc tree.hydro:1411
 align 4
 _close_p:
 	do
@@ -8703,25 +8829,25 @@ _close_p:
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
 		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(e0: u64, e1: u64, e2: u64), align 16
 			r_s0 := a0
-			// @loc tree.hydro:1386
+			// @loc tree.hydro:1412
 			a0 := r_s0
 			a1 = 97
 			invoke _gen_implied_end_tags
-			// @loc tree.hydro:1387
-			.L278:
-			t0 = mem32[r_s0 + 576]
+			// @loc tree.hydro:1413
+			.L282:
+			t0 = mem32[r_s0 + 600]
 			if t0 <=u 0 then
-				goto .L279
+				goto .L283
 			end
-			// @loc tree.hydro:1388
-			t0 = mem32[r_s0 + 576]
+			// @loc tree.hydro:1414
+			t0 = mem32[r_s0 + 600]
 			if t0 == 0 then
 				t0 = 0
-				goto .L280
+				goto .L284
 			end
-			t0 = mem64[r_s0 + 568]
+			t0 = mem64[r_s0 + 592]
 			mem64[stack + frame.e0] = t0
-			t0 = mem32[r_s0 + 576]
+			t0 = mem32[r_s0 + 600]
 			t0 -= 1
 			t0:32 := t0:32
 			t0 <<= 3
@@ -8730,17 +8856,17 @@ _close_p:
 			t0 = mem32[t0 + 4]
 			t0 &= 65535
 			t0:32 := t0:32
-			.L280:
+			.L284:
 			r_s1 := t0
-			// @loc tree.hydro:1389
-			t0 = mem32[r_s0 + 576]
+			// @loc tree.hydro:1415
+			t0 = mem32[r_s0 + 600]
 			if t0 == 0 then
 				t0 = 0
-				goto .L281
+				goto .L285
 			end
-			t0 = mem64[r_s0 + 568]
+			t0 = mem64[r_s0 + 592]
 			mem64[stack + frame.e0] = t0
-			t0 = mem32[r_s0 + 576]
+			t0 = mem32[r_s0 + 600]
 			t0 -= 1
 			t0:32 := t0:32
 			t0 <<= 3
@@ -8748,29 +8874,29 @@ _close_p:
 			t0 += t1
 			t0 = mem32[t0 + 4]
 			t0 >>= 16
-			.L281:
+			.L285:
 			r_s2 := t0
-			// @loc tree.hydro:1390
-			t0 = mem32[r_s0 + 576]
+			// @loc tree.hydro:1416
+			t0 = mem32[r_s0 + 600]
 			if t0 == 0 then
 				t0 = 0
-				goto .L282
+				goto .L286
 			end
-			t0 = mem32[r_s0 + 576]
+			t0 = mem32[r_s0 + 600]
 			t0 -= 1
 			t0:32 := t0:32
-			mem32[r_s0 + 576] = t0
-			t0 = mem64[r_s0 + 568]
+			mem32[r_s0 + 600] = t0
+			t0 = mem64[r_s0 + 592]
 			mem64[stack + frame.e2] = t0
-			t0 = mem32[r_s0 + 576]
+			t0 = mem32[r_s0 + 600]
 			t0 <<= 3
 			t1 = mem64[stack + frame.e2]
 			t0 += t1
 			t0 = mem32[t0]
 			mem64[stack + frame.e0] = t0
-			t0 = mem64[r_s0 + 568]
+			t0 = mem64[r_s0 + 592]
 			mem64[stack + frame.e2] = t0
-			t0 = mem32[r_s0 + 576]
+			t0 = mem32[r_s0 + 600]
 			t0 <<= 3
 			t1 = mem64[stack + frame.e2]
 			t0 += t1
@@ -8780,32 +8906,32 @@ _close_p:
 			a1 = mem64[stack + frame.e1]
 			invoke _oe_track_sub
 			t0 = mem64[stack + frame.e0]
-			.L282:
+			.L286:
 			r_s3 := t0
-			// @loc tree.hydro:1391
+			// @loc tree.hydro:1417
 			if r_s2 ~= 0 then
-				goto .L283
+				goto .L287
 			end
 			if r_s1 ~= 97 then
-				goto .L283
+				goto .L287
 			end
-			// @loc tree.hydro:1392
-			goto .L279
+			// @loc tree.hydro:1418
+			goto .L283
+			.L287:
+			goto .L282
 			.L283:
-			goto .L278
-			.L279:
-			.L277:
+			.L281:
 		end
 		ret
 	end
 
-// @hydro-local _pop_until_atom p *Parser tree.hydro 1397 1 0 0 8 7
-// @hydro-local _pop_until_atom atom u32 tree.hydro 1397 1 3 0 4 7
-// @hydro-local _pop_until_atom ns u32 tree.hydro 1397 1 4 0 4 7
-// @hydro-local _pop_until_atom a u32 tree.hydro 1399 1 1 0 4 6
-// @hydro-local _pop_until_atom n u32 tree.hydro 1400 1 2 0 4 6
-// @hydro-local _pop_until_atom _ u32 tree.hydro 1401 0 0 0 4 2
-// @loc tree.hydro:1397
+// @hydro-local _pop_until_atom p *Parser tree.hydro 1423 1 0 0 8 7
+// @hydro-local _pop_until_atom atom u32 tree.hydro 1423 1 3 0 4 7
+// @hydro-local _pop_until_atom ns u32 tree.hydro 1423 1 4 0 4 7
+// @hydro-local _pop_until_atom a u32 tree.hydro 1425 1 1 0 4 6
+// @hydro-local _pop_until_atom n u32 tree.hydro 1426 1 2 0 4 6
+// @hydro-local _pop_until_atom _ u32 tree.hydro 1427 0 0 0 4 2
+// @loc tree.hydro:1423
 align 4
 _pop_until_atom:
 	do
@@ -8819,21 +8945,21 @@ _pop_until_atom:
 			r_s3:32 := r_s3:32
 			r_s4 := a2
 			r_s4:32 := r_s4:32
-			// @loc tree.hydro:1398
-			.L285:
-			t0 = mem32[r_s0 + 576]
+			// @loc tree.hydro:1424
+			.L289:
+			t0 = mem32[r_s0 + 600]
 			if t0 <=u 0 then
-				goto .L286
+				goto .L290
 			end
-			// @loc tree.hydro:1399
-			t0 = mem32[r_s0 + 576]
+			// @loc tree.hydro:1425
+			t0 = mem32[r_s0 + 600]
 			if t0 == 0 then
 				t0 = 0
-				goto .L287
+				goto .L291
 			end
-			t0 = mem64[r_s0 + 568]
+			t0 = mem64[r_s0 + 592]
 			mem64[stack + frame.e0] = t0
-			t0 = mem32[r_s0 + 576]
+			t0 = mem32[r_s0 + 600]
 			t0 -= 1
 			t0:32 := t0:32
 			t0 <<= 3
@@ -8842,17 +8968,17 @@ _pop_until_atom:
 			t0 = mem32[t0 + 4]
 			t0 &= 65535
 			t0:32 := t0:32
-			.L287:
+			.L291:
 			r_s1 := t0
-			// @loc tree.hydro:1400
-			t0 = mem32[r_s0 + 576]
+			// @loc tree.hydro:1426
+			t0 = mem32[r_s0 + 600]
 			if t0 == 0 then
 				t0 = 0
-				goto .L288
+				goto .L292
 			end
-			t0 = mem64[r_s0 + 568]
+			t0 = mem64[r_s0 + 592]
 			mem64[stack + frame.e0] = t0
-			t0 = mem32[r_s0 + 576]
+			t0 = mem32[r_s0 + 600]
 			t0 -= 1
 			t0:32 := t0:32
 			t0 <<= 3
@@ -8860,29 +8986,29 @@ _pop_until_atom:
 			t0 += t1
 			t0 = mem32[t0 + 4]
 			t0 >>= 16
-			.L288:
+			.L292:
 			r_s2 := t0
-			// @loc tree.hydro:1401
-			t0 = mem32[r_s0 + 576]
+			// @loc tree.hydro:1427
+			t0 = mem32[r_s0 + 600]
 			if t0 == 0 then
 				t0 = 0
-				goto .L289
+				goto .L293
 			end
-			t0 = mem32[r_s0 + 576]
+			t0 = mem32[r_s0 + 600]
 			t0 -= 1
 			t0:32 := t0:32
-			mem32[r_s0 + 576] = t0
-			t0 = mem64[r_s0 + 568]
+			mem32[r_s0 + 600] = t0
+			t0 = mem64[r_s0 + 592]
 			mem64[stack + frame.e2] = t0
-			t0 = mem32[r_s0 + 576]
+			t0 = mem32[r_s0 + 600]
 			t0 <<= 3
 			t1 = mem64[stack + frame.e2]
 			t0 += t1
 			t0 = mem32[t0]
 			mem64[stack + frame.e0] = t0
-			t0 = mem64[r_s0 + 568]
+			t0 = mem64[r_s0 + 592]
 			mem64[stack + frame.e2] = t0
-			t0 = mem32[r_s0 + 576]
+			t0 = mem32[r_s0 + 600]
 			t0 <<= 3
 			t1 = mem64[stack + frame.e2]
 			t0 += t1
@@ -8892,30 +9018,30 @@ _pop_until_atom:
 			a1 = mem64[stack + frame.e1]
 			invoke _oe_track_sub
 			t0 = mem64[stack + frame.e0]
-			.L289:
+			.L293:
 			mem64[stack + frame.l5] = t0
-			// @loc tree.hydro:1402
+			// @loc tree.hydro:1428
 			if r_s1 ~= r_s3 then
-				goto .L290
+				goto .L294
 			end
 			if r_s2 ~= r_s4 then
-				goto .L290
+				goto .L294
 			end
-			// @loc tree.hydro:1403
-			goto .L286
+			// @loc tree.hydro:1429
+			goto .L290
+			.L294:
+			goto .L289
 			.L290:
-			goto .L285
-			.L286:
-			.L284:
+			.L288:
 		end
 		ret
 	end
 
-// @hydro-local _clear_to_table_context p *Parser tree.hydro 1408 1 0 0 8 7
-// @hydro-local _clear_to_table_context a u32 tree.hydro 1410 1 1 0 4 6
-// @hydro-local _clear_to_table_context ns u32 tree.hydro 1411 1 2 0 4 6
-// @hydro-local _clear_to_table_context _ u32 tree.hydro 1415 1 1 0 4 6
-// @loc tree.hydro:1408
+// @hydro-local _clear_to_table_context p *Parser tree.hydro 1434 1 0 0 8 7
+// @hydro-local _clear_to_table_context a u32 tree.hydro 1436 1 1 0 4 6
+// @hydro-local _clear_to_table_context ns u32 tree.hydro 1437 1 2 0 4 6
+// @hydro-local _clear_to_table_context _ u32 tree.hydro 1441 1 1 0 4 6
+// @loc tree.hydro:1434
 align 4
 _clear_to_table_context:
 	do
@@ -8925,21 +9051,21 @@ _clear_to_table_context:
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
 		frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(e0: u64, e1: u64, e2: u64), align 16
 			r_s0 := a0
-			// @loc tree.hydro:1409
-			.L292:
-			t0 = mem32[r_s0 + 576]
+			// @loc tree.hydro:1435
+			.L296:
+			t0 = mem32[r_s0 + 600]
 			if t0 <=u 0 then
-				goto .L293
+				goto .L297
 			end
-			// @loc tree.hydro:1410
-			t0 = mem32[r_s0 + 576]
+			// @loc tree.hydro:1436
+			t0 = mem32[r_s0 + 600]
 			if t0 == 0 then
 				t0 = 0
-				goto .L294
+				goto .L298
 			end
-			t0 = mem64[r_s0 + 568]
+			t0 = mem64[r_s0 + 592]
 			mem64[stack + frame.e0] = t0
-			t0 = mem32[r_s0 + 576]
+			t0 = mem32[r_s0 + 600]
 			t0 -= 1
 			t0:32 := t0:32
 			t0 <<= 3
@@ -8948,17 +9074,17 @@ _clear_to_table_context:
 			t0 = mem32[t0 + 4]
 			t0 &= 65535
 			t0:32 := t0:32
-			.L294:
+			.L298:
 			r_s1 := t0
-			// @loc tree.hydro:1411
-			t0 = mem32[r_s0 + 576]
+			// @loc tree.hydro:1437
+			t0 = mem32[r_s0 + 600]
 			if t0 == 0 then
 				t0 = 0
-				goto .L295
+				goto .L299
 			end
-			t0 = mem64[r_s0 + 568]
+			t0 = mem64[r_s0 + 592]
 			mem64[stack + frame.e0] = t0
-			t0 = mem32[r_s0 + 576]
+			t0 = mem32[r_s0 + 600]
 			t0 -= 1
 			t0:32 := t0:32
 			t0 <<= 3
@@ -8966,46 +9092,46 @@ _clear_to_table_context:
 			t0 += t1
 			t0 = mem32[t0 + 4]
 			t0 >>= 16
-			.L295:
+			.L299:
 			r_s2 := t0
-			// @loc tree.hydro:1412
+			// @loc tree.hydro:1438
 			if r_s2 ~= 0 then
-				goto .L296
+				goto .L300
 			end
 			if r_s1 == 127 then
-				goto .L297
+				goto .L301
 			end
 			if r_s1 == 130 then
-				goto .L297
+				goto .L301
 			end
 			if r_s1 ~= 61 then
-				goto .L296
+				goto .L300
 			end
-			.L297:
-			// @loc tree.hydro:1413
-			goto .L293
-			.L296:
-			// @loc tree.hydro:1415
-			t0 = mem32[r_s0 + 576]
+			.L301:
+			// @loc tree.hydro:1439
+			goto .L297
+			.L300:
+			// @loc tree.hydro:1441
+			t0 = mem32[r_s0 + 600]
 			if t0 == 0 then
 				t0 = 0
-				goto .L298
+				goto .L302
 			end
-			t0 = mem32[r_s0 + 576]
+			t0 = mem32[r_s0 + 600]
 			t0 -= 1
 			t0:32 := t0:32
-			mem32[r_s0 + 576] = t0
-			t0 = mem64[r_s0 + 568]
+			mem32[r_s0 + 600] = t0
+			t0 = mem64[r_s0 + 592]
 			mem64[stack + frame.e2] = t0
-			t0 = mem32[r_s0 + 576]
+			t0 = mem32[r_s0 + 600]
 			t0 <<= 3
 			t1 = mem64[stack + frame.e2]
 			t0 += t1
 			t0 = mem32[t0]
 			mem64[stack + frame.e0] = t0
-			t0 = mem64[r_s0 + 568]
+			t0 = mem64[r_s0 + 592]
 			mem64[stack + frame.e2] = t0
-			t0 = mem32[r_s0 + 576]
+			t0 = mem32[r_s0 + 600]
 			t0 <<= 3
 			t1 = mem64[stack + frame.e2]
 			t0 += t1
@@ -9015,20 +9141,20 @@ _clear_to_table_context:
 			a1 = mem64[stack + frame.e1]
 			invoke _oe_track_sub
 			t0 = mem64[stack + frame.e0]
-			.L298:
+			.L302:
 			r_s1 := t0
-			goto .L292
-			.L293:
-			.L291:
+			goto .L296
+			.L297:
+			.L295:
 		end
 		ret
 	end
 
-// @hydro-local _clear_to_table_body_context p *Parser tree.hydro 1419 1 1 0 8 7
-// @hydro-local _clear_to_table_body_context a u32 tree.hydro 1421 1 0 0 4 6
-// @hydro-local _clear_to_table_body_context ns u32 tree.hydro 1422 1 2 0 4 6
-// @hydro-local _clear_to_table_body_context _ u32 tree.hydro 1427 1 0 0 4 6
-// @loc tree.hydro:1419
+// @hydro-local _clear_to_table_body_context p *Parser tree.hydro 1445 1 1 0 8 7
+// @hydro-local _clear_to_table_body_context a u32 tree.hydro 1447 1 0 0 4 6
+// @hydro-local _clear_to_table_body_context ns u32 tree.hydro 1448 1 2 0 4 6
+// @hydro-local _clear_to_table_body_context _ u32 tree.hydro 1453 1 0 0 4 6
+// @loc tree.hydro:1445
 align 4
 _clear_to_table_body_context:
 	do
@@ -9038,21 +9164,21 @@ _clear_to_table_body_context:
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
 		frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(e0: u64, e1: u64, e2: u64), align 16
 			r_s1 := a0
-			// @loc tree.hydro:1420
-			.L300:
-			t0 = mem32[r_s1 + 576]
+			// @loc tree.hydro:1446
+			.L304:
+			t0 = mem32[r_s1 + 600]
 			if t0 <=u 0 then
-				goto .L301
+				goto .L305
 			end
-			// @loc tree.hydro:1421
-			t0 = mem32[r_s1 + 576]
+			// @loc tree.hydro:1447
+			t0 = mem32[r_s1 + 600]
 			if t0 == 0 then
 				t0 = 0
-				goto .L302
+				goto .L306
 			end
-			t0 = mem64[r_s1 + 568]
+			t0 = mem64[r_s1 + 592]
 			mem64[stack + frame.e0] = t0
-			t0 = mem32[r_s1 + 576]
+			t0 = mem32[r_s1 + 600]
 			t0 -= 1
 			t0:32 := t0:32
 			t0 <<= 3
@@ -9061,17 +9187,17 @@ _clear_to_table_body_context:
 			t0 = mem32[t0 + 4]
 			t0 &= 65535
 			t0:32 := t0:32
-			.L302:
+			.L306:
 			r_s0 := t0
-			// @loc tree.hydro:1422
-			t0 = mem32[r_s1 + 576]
+			// @loc tree.hydro:1448
+			t0 = mem32[r_s1 + 600]
 			if t0 == 0 then
 				t0 = 0
-				goto .L303
+				goto .L307
 			end
-			t0 = mem64[r_s1 + 568]
+			t0 = mem64[r_s1 + 592]
 			mem64[stack + frame.e0] = t0
-			t0 = mem32[r_s1 + 576]
+			t0 = mem32[r_s1 + 600]
 			t0 -= 1
 			t0:32 := t0:32
 			t0 <<= 3
@@ -9079,52 +9205,52 @@ _clear_to_table_body_context:
 			t0 += t1
 			t0 = mem32[t0 + 4]
 			t0 >>= 16
-			.L303:
+			.L307:
 			r_s2 := t0
-			// @loc tree.hydro:1423
+			// @loc tree.hydro:1449
 			if r_s2 ~= 0 then
-				goto .L304
+				goto .L308
 			end
 			if r_s0 == 128 then
-				goto .L305
+				goto .L309
 			end
 			if r_s0 == 132 then
-				goto .L305
+				goto .L309
 			end
 			if r_s0 == 134 then
-				goto .L305
+				goto .L309
 			end
 			if r_s0 == 130 then
-				goto .L305
+				goto .L309
 			end
 			if r_s0 ~= 61 then
-				goto .L304
+				goto .L308
 			end
-			.L305:
-			// @loc tree.hydro:1425
-			goto .L301
-			.L304:
-			// @loc tree.hydro:1427
-			t0 = mem32[r_s1 + 576]
+			.L309:
+			// @loc tree.hydro:1451
+			goto .L305
+			.L308:
+			// @loc tree.hydro:1453
+			t0 = mem32[r_s1 + 600]
 			if t0 == 0 then
 				t0 = 0
-				goto .L306
+				goto .L310
 			end
-			t0 = mem32[r_s1 + 576]
+			t0 = mem32[r_s1 + 600]
 			t0 -= 1
 			t0:32 := t0:32
-			mem32[r_s1 + 576] = t0
-			t0 = mem64[r_s1 + 568]
+			mem32[r_s1 + 600] = t0
+			t0 = mem64[r_s1 + 592]
 			mem64[stack + frame.e2] = t0
-			t0 = mem32[r_s1 + 576]
+			t0 = mem32[r_s1 + 600]
 			t0 <<= 3
 			t1 = mem64[stack + frame.e2]
 			t0 += t1
 			t0 = mem32[t0]
 			mem64[stack + frame.e0] = t0
-			t0 = mem64[r_s1 + 568]
+			t0 = mem64[r_s1 + 592]
 			mem64[stack + frame.e2] = t0
-			t0 = mem32[r_s1 + 576]
+			t0 = mem32[r_s1 + 600]
 			t0 <<= 3
 			t1 = mem64[stack + frame.e2]
 			t0 += t1
@@ -9134,20 +9260,20 @@ _clear_to_table_body_context:
 			a1 = mem64[stack + frame.e1]
 			invoke _oe_track_sub
 			t0 = mem64[stack + frame.e0]
-			.L306:
+			.L310:
 			r_s0 := t0
-			goto .L300
-			.L301:
-			.L299:
+			goto .L304
+			.L305:
+			.L303:
 		end
 		ret
 	end
 
-// @hydro-local _clear_to_table_row_context p *Parser tree.hydro 1431 1 0 0 8 7
-// @hydro-local _clear_to_table_row_context a u32 tree.hydro 1433 1 1 0 4 6
-// @hydro-local _clear_to_table_row_context ns u32 tree.hydro 1434 1 2 0 4 6
-// @hydro-local _clear_to_table_row_context _ u32 tree.hydro 1438 1 1 0 4 6
-// @loc tree.hydro:1431
+// @hydro-local _clear_to_table_row_context p *Parser tree.hydro 1457 1 0 0 8 7
+// @hydro-local _clear_to_table_row_context a u32 tree.hydro 1459 1 1 0 4 6
+// @hydro-local _clear_to_table_row_context ns u32 tree.hydro 1460 1 2 0 4 6
+// @hydro-local _clear_to_table_row_context _ u32 tree.hydro 1464 1 1 0 4 6
+// @loc tree.hydro:1457
 align 4
 _clear_to_table_row_context:
 	do
@@ -9157,21 +9283,21 @@ _clear_to_table_row_context:
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
 		frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(e0: u64, e1: u64, e2: u64), align 16
 			r_s0 := a0
-			// @loc tree.hydro:1432
-			.L308:
-			t0 = mem32[r_s0 + 576]
+			// @loc tree.hydro:1458
+			.L312:
+			t0 = mem32[r_s0 + 600]
 			if t0 <=u 0 then
-				goto .L309
+				goto .L313
 			end
-			// @loc tree.hydro:1433
-			t0 = mem32[r_s0 + 576]
+			// @loc tree.hydro:1459
+			t0 = mem32[r_s0 + 600]
 			if t0 == 0 then
 				t0 = 0
-				goto .L310
+				goto .L314
 			end
-			t0 = mem64[r_s0 + 568]
+			t0 = mem64[r_s0 + 592]
 			mem64[stack + frame.e0] = t0
-			t0 = mem32[r_s0 + 576]
+			t0 = mem32[r_s0 + 600]
 			t0 -= 1
 			t0:32 := t0:32
 			t0 <<= 3
@@ -9180,17 +9306,17 @@ _clear_to_table_row_context:
 			t0 = mem32[t0 + 4]
 			t0 &= 65535
 			t0:32 := t0:32
-			.L310:
+			.L314:
 			r_s1 := t0
-			// @loc tree.hydro:1434
-			t0 = mem32[r_s0 + 576]
+			// @loc tree.hydro:1460
+			t0 = mem32[r_s0 + 600]
 			if t0 == 0 then
 				t0 = 0
-				goto .L311
+				goto .L315
 			end
-			t0 = mem64[r_s0 + 568]
+			t0 = mem64[r_s0 + 592]
 			mem64[stack + frame.e0] = t0
-			t0 = mem32[r_s0 + 576]
+			t0 = mem32[r_s0 + 600]
 			t0 -= 1
 			t0:32 := t0:32
 			t0 <<= 3
@@ -9198,46 +9324,46 @@ _clear_to_table_row_context:
 			t0 += t1
 			t0 = mem32[t0 + 4]
 			t0 >>= 16
-			.L311:
+			.L315:
 			r_s2 := t0
-			// @loc tree.hydro:1435
+			// @loc tree.hydro:1461
 			if r_s2 ~= 0 then
-				goto .L312
+				goto .L316
 			end
 			if r_s1 == 137 then
-				goto .L313
+				goto .L317
 			end
 			if r_s1 == 130 then
-				goto .L313
+				goto .L317
 			end
 			if r_s1 ~= 61 then
-				goto .L312
+				goto .L316
 			end
-			.L313:
-			// @loc tree.hydro:1436
-			goto .L309
-			.L312:
-			// @loc tree.hydro:1438
-			t0 = mem32[r_s0 + 576]
+			.L317:
+			// @loc tree.hydro:1462
+			goto .L313
+			.L316:
+			// @loc tree.hydro:1464
+			t0 = mem32[r_s0 + 600]
 			if t0 == 0 then
 				t0 = 0
-				goto .L314
+				goto .L318
 			end
-			t0 = mem32[r_s0 + 576]
+			t0 = mem32[r_s0 + 600]
 			t0 -= 1
 			t0:32 := t0:32
-			mem32[r_s0 + 576] = t0
-			t0 = mem64[r_s0 + 568]
+			mem32[r_s0 + 600] = t0
+			t0 = mem64[r_s0 + 592]
 			mem64[stack + frame.e2] = t0
-			t0 = mem32[r_s0 + 576]
+			t0 = mem32[r_s0 + 600]
 			t0 <<= 3
 			t1 = mem64[stack + frame.e2]
 			t0 += t1
 			t0 = mem32[t0]
 			mem64[stack + frame.e0] = t0
-			t0 = mem64[r_s0 + 568]
+			t0 = mem64[r_s0 + 592]
 			mem64[stack + frame.e2] = t0
-			t0 = mem32[r_s0 + 576]
+			t0 = mem32[r_s0 + 600]
 			t0 <<= 3
 			t1 = mem64[stack + frame.e2]
 			t0 += t1
@@ -9247,18 +9373,18 @@ _clear_to_table_row_context:
 			a1 = mem64[stack + frame.e1]
 			invoke _oe_track_sub
 			t0 = mem64[stack + frame.e0]
-			.L314:
+			.L318:
 			r_s1 := t0
-			goto .L308
-			.L309:
-			.L307:
+			goto .L312
+			.L313:
+			.L311:
 		end
 		ret
 	end
 
-// @hydro-local _generic_rawtext p *Parser tree.hydro 1442 1 0 0 8 7
-// @hydro-local _generic_rawtext _ u32 tree.hydro 1443 0 0 0 4 2
-// @loc tree.hydro:1442
+// @hydro-local _generic_rawtext p *Parser tree.hydro 1468 1 0 0 8 7
+// @hydro-local _generic_rawtext _ u32 tree.hydro 1469 0 0 0 4 2
+// @loc tree.hydro:1468
 align 4
 _generic_rawtext:
 	do
@@ -9268,35 +9394,35 @@ _generic_rawtext:
 		let r_s0 @ abi.s0
 		frame save abi.lr, abi.s0, locals(l1: u64, e0: u64), align 16
 			r_s0 := a0
-			// @loc tree.hydro:1443
+			// @loc tree.hydro:1469
 			a0 := r_s0
 			a1 = 0
 			invoke _insert_el_for_token
 			t0 := r0
 			t0:32 := t0:32
 			mem64[stack + frame.l1] = t0
-			// @loc tree.hydro:1444
+			// @loc tree.hydro:1470
 			t0 := r_s0
 			t0 += 8
 			t0 += 48
 			t1 := t0
 			t0 = 2
 			mem32[t1] = t0
-			.L316:
-			// @loc tree.hydro:1445
-			t0 = mem16[r_s0 + 472]
-			mem16[r_s0 + 474] = t0
-			// @loc tree.hydro:1446
+			.L320:
+			// @loc tree.hydro:1471
+			t0 = mem16[r_s0 + 496]
+			mem16[r_s0 + 498] = t0
+			// @loc tree.hydro:1472
 			t0 = 7
-			mem16[r_s0 + 472] = t0
-			.L315:
+			mem16[r_s0 + 496] = t0
+			.L319:
 		end
 		ret
 	end
 
-// @hydro-local _generic_rcdata p *Parser tree.hydro 1449 1 0 0 8 7
-// @hydro-local _generic_rcdata _ u32 tree.hydro 1450 0 0 0 4 2
-// @loc tree.hydro:1449
+// @hydro-local _generic_rcdata p *Parser tree.hydro 1475 1 0 0 8 7
+// @hydro-local _generic_rcdata _ u32 tree.hydro 1476 0 0 0 4 2
+// @loc tree.hydro:1475
 align 4
 _generic_rcdata:
 	do
@@ -9306,34 +9432,34 @@ _generic_rcdata:
 		let r_s0 @ abi.s0
 		frame save abi.lr, abi.s0, locals(l1: u64, e0: u64), align 16
 			r_s0 := a0
-			// @loc tree.hydro:1450
+			// @loc tree.hydro:1476
 			a0 := r_s0
 			a1 = 0
 			invoke _insert_el_for_token
 			t0 := r0
 			t0:32 := t0:32
 			mem64[stack + frame.l1] = t0
-			// @loc tree.hydro:1451
+			// @loc tree.hydro:1477
 			t0 := r_s0
 			t0 += 8
 			t0 += 48
 			t1 := t0
 			t0 = 1
 			mem32[t1] = t0
-			.L318:
-			// @loc tree.hydro:1452
-			t0 = mem16[r_s0 + 472]
-			mem16[r_s0 + 474] = t0
-			// @loc tree.hydro:1453
+			.L322:
+			// @loc tree.hydro:1478
+			t0 = mem16[r_s0 + 496]
+			mem16[r_s0 + 498] = t0
+			// @loc tree.hydro:1479
 			t0 = 7
-			mem16[r_s0 + 472] = t0
-			.L317:
+			mem16[r_s0 + 496] = t0
+			.L321:
 		end
 		ret
 	end
 
-// @hydro-local _ignore_lf_if_next p *Parser tree.hydro 1458 2 0 0 8 7
-// @loc tree.hydro:1458
+// @hydro-local _ignore_lf_if_next p *Parser tree.hydro 1484 2 0 0 8 7
+// @loc tree.hydro:1484
 align 4
 _ignore_lf_if_next:
 	do
@@ -9341,17 +9467,17 @@ _ignore_lf_if_next:
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s5 @ abi.arg0
-		// @loc tree.hydro:1460
+		// @loc tree.hydro:1486
 		t0 = 1
-		mem8[r_s5 + 678] = t0
-		.L319:
+		mem8[r_s5 + 702] = t0
+		.L323:
 		ret
 	end
 
-// @hydro-local _oe_prev_of p const*Parser tree.hydro 1467 1 0 0 8 7
-// @hydro-local _oe_prev_of node_id u32 tree.hydro 1467 1 1 0 4 7
-// @hydro-local _oe_prev_of idx i32 tree.hydro 1468 1 1 0 4 6
-// @loc tree.hydro:1467
+// @hydro-local _oe_prev_of p const*Parser tree.hydro 1493 1 0 0 8 7
+// @hydro-local _oe_prev_of node_id u32 tree.hydro 1493 1 1 0 4 7
+// @hydro-local _oe_prev_of idx i32 tree.hydro 1494 1 1 0 4 6
+// @loc tree.hydro:1493
 align 4
 _oe_prev_of:
 	do
@@ -9363,21 +9489,21 @@ _oe_prev_of:
 			r_s0 := a0
 			r_s1 := a1
 			r_s1:32 := r_s1:32
-			// @loc tree.hydro:1468
+			// @loc tree.hydro:1494
 			a0 := r_s0
 			a1 := r_s1
 			invoke _oe_index
 			t0 := r0
 			t0 = sext32(t0)
 			r_s1 := t0
-			// @loc tree.hydro:1469
+			// @loc tree.hydro:1495
 			if r_s1 <=s 0 then
-				// @loc tree.hydro:1470
+				// @loc tree.hydro:1496
 				r0 = 0
-				goto .L320
+				goto .L324
 			end
-			// @loc tree.hydro:1472
-			t0 = mem64[r_s0 + 568]
+			// @loc tree.hydro:1498
+			t0 = mem64[r_s0 + 592]
 			mem64[stack + frame.e0] = t0
 			t0 := r_s1
 			t0 -= 1
@@ -9387,22 +9513,22 @@ _oe_prev_of:
 			t0 += t1
 			t0 = mem32[t0]
 			r0 := t0
-			.L320:
+			.L324:
 		end
 		ret
 	end
 
-// @hydro-local _afe_insert_at p *Parser tree.hydro 1475 1 0 0 8 7
-// @hydro-local _afe_insert_at idx u32 tree.hydro 1475 1 4 0 4 7
-// @hydro-local _afe_insert_at node_id u32 tree.hydro 1475 0 0 0 4 3
-// @hydro-local _afe_insert_at tag_ns_atom u32 tree.hydro 1475 0 0 8 4 3
-// @hydro-local _afe_insert_at attrs_start u32 tree.hydro 1475 0 0 16 4 3
-// @hydro-local _afe_insert_at attrs_count u32 tree.hydro 1475 0 0 24 4 3
-// @hydro-local _afe_insert_at i u32 tree.hydro 1480 1 1 0 4 6
-// @hydro-local _afe_insert_at dst u64 tree.hydro 1482 1 2 0 8 6
-// @hydro-local _afe_insert_at src u64 tree.hydro 1483 1 3 0 8 6
-// @hydro-local _afe_insert_at pos u64 tree.hydro 1490 1 1 0 8 6
-// @loc tree.hydro:1475
+// @hydro-local _afe_insert_at p *Parser tree.hydro 1501 1 0 0 8 7
+// @hydro-local _afe_insert_at idx u32 tree.hydro 1501 1 4 0 4 7
+// @hydro-local _afe_insert_at node_id u32 tree.hydro 1501 0 0 0 4 3
+// @hydro-local _afe_insert_at tag_ns_atom u32 tree.hydro 1501 0 0 8 4 3
+// @hydro-local _afe_insert_at attrs_start u32 tree.hydro 1501 0 0 16 4 3
+// @hydro-local _afe_insert_at attrs_count u32 tree.hydro 1501 0 0 24 4 3
+// @hydro-local _afe_insert_at i u32 tree.hydro 1506 1 1 0 4 6
+// @hydro-local _afe_insert_at dst u64 tree.hydro 1508 1 2 0 8 6
+// @hydro-local _afe_insert_at src u64 tree.hydro 1509 1 3 0 8 6
+// @hydro-local _afe_insert_at pos u64 tree.hydro 1516 1 1 0 8 6
+// @loc tree.hydro:1501
 align 4
 _afe_insert_at:
 	do
@@ -9435,42 +9561,42 @@ _afe_insert_at:
 			t0 := a3
 			t0:32 := t0:32
 			mem64[stack + frame.l3] = t0
-			// @loc tree.hydro:1476
+			// @loc tree.hydro:1502
 			a0 := r_s0
-			t0 = mem32[r_s0 + 592]
+			t0 = mem32[r_s0 + 616]
 			t0 += 1
 			t0:32 := t0:32
 			a1 := t0
 			invoke _afe_reserve
 			t0 := r0
 			if t0 ~= 0 then
-				goto .L322
+				goto .L326
 			end
-			// @loc tree.hydro:1477
+			// @loc tree.hydro:1503
 			t0 = 1
-			mem8[r_s0 + 680] = t0
-			// @loc tree.hydro:1478
+			mem8[r_s0 + 704] = t0
+			// @loc tree.hydro:1504
 			r0 = 0
-			goto .L321
-			.L322:
-			// @loc tree.hydro:1480
-			t0 = mem32[r_s0 + 592]
+			goto .L325
+			.L326:
+			// @loc tree.hydro:1506
+			t0 = mem32[r_s0 + 616]
 			r_s1 := t0
-			// @loc tree.hydro:1481
-			.L323:
+			// @loc tree.hydro:1507
+			.L327:
 			if r_s1 <=u r_s4 then
-				goto .L324
+				goto .L328
 			end
-			// @loc tree.hydro:1482
+			// @loc tree.hydro:1508
 			t0 := r_s1
 			r_s2 := t0
-			// @loc tree.hydro:1483
+			// @loc tree.hydro:1509
 			t0 := r_s1
 			t0 -= 1
 			t0:32 := t0:32
 			r_s3 := t0
-			// @loc tree.hydro:1484
-			t0 = mem64[r_s0 + 584]
+			// @loc tree.hydro:1510
+			t0 = mem64[r_s0 + 608]
 			mem64[stack + frame.e0] = t0
 			t0 := r_s2
 			t1 = 16
@@ -9478,7 +9604,7 @@ _afe_insert_at:
 			t1 = mem64[stack + frame.e0]
 			t0 += t1
 			mem64[stack + frame.e0] = t0
-			t0 = mem64[r_s0 + 584]
+			t0 = mem64[r_s0 + 608]
 			mem64[stack + frame.e1] = t0
 			t0 := r_s3
 			t1 = 16
@@ -9488,8 +9614,8 @@ _afe_insert_at:
 			t0 = mem32[t0]
 			t1 = mem64[stack + frame.e0]
 			mem32[t1] = t0
-			// @loc tree.hydro:1485
-			t0 = mem64[r_s0 + 584]
+			// @loc tree.hydro:1511
+			t0 = mem64[r_s0 + 608]
 			mem64[stack + frame.e0] = t0
 			t0 := r_s2
 			t1 = 16
@@ -9498,7 +9624,7 @@ _afe_insert_at:
 			t0 += t1
 			t0 += 4
 			mem64[stack + frame.e0] = t0
-			t0 = mem64[r_s0 + 584]
+			t0 = mem64[r_s0 + 608]
 			mem64[stack + frame.e1] = t0
 			t0 := r_s3
 			t1 = 16
@@ -9508,8 +9634,8 @@ _afe_insert_at:
 			t0 = mem32[t0 + 4]
 			t1 = mem64[stack + frame.e0]
 			mem32[t1] = t0
-			// @loc tree.hydro:1486
-			t0 = mem64[r_s0 + 584]
+			// @loc tree.hydro:1512
+			t0 = mem64[r_s0 + 608]
 			mem64[stack + frame.e0] = t0
 			t0 := r_s2
 			t1 = 16
@@ -9518,7 +9644,7 @@ _afe_insert_at:
 			t0 += t1
 			t0 += 8
 			mem64[stack + frame.e0] = t0
-			t0 = mem64[r_s0 + 584]
+			t0 = mem64[r_s0 + 608]
 			mem64[stack + frame.e1] = t0
 			t0 := r_s3
 			t1 = 16
@@ -9528,8 +9654,8 @@ _afe_insert_at:
 			t0 = mem32[t0 + 8]
 			t1 = mem64[stack + frame.e0]
 			mem32[t1] = t0
-			// @loc tree.hydro:1487
-			t0 = mem64[r_s0 + 584]
+			// @loc tree.hydro:1513
+			t0 = mem64[r_s0 + 608]
 			mem64[stack + frame.e0] = t0
 			t0 := r_s2
 			t1 = 16
@@ -9538,7 +9664,7 @@ _afe_insert_at:
 			t0 += t1
 			t0 += 12
 			mem64[stack + frame.e0] = t0
-			t0 = mem64[r_s0 + 584]
+			t0 = mem64[r_s0 + 608]
 			mem64[stack + frame.e1] = t0
 			t0 := r_s3
 			t1 = 16
@@ -9548,16 +9674,16 @@ _afe_insert_at:
 			t0 = mem32[t0 + 12]
 			t1 = mem64[stack + frame.e0]
 			mem32[t1] = t0
-			// @loc tree.hydro:1488
+			// @loc tree.hydro:1514
 			r_s1 -= 1
 			r_s1:32 := r_s1:32
-			goto .L323
-			.L324:
-			// @loc tree.hydro:1490
+			goto .L327
+			.L328:
+			// @loc tree.hydro:1516
 			t0 := r_s4
 			r_s1 := t0
-			// @loc tree.hydro:1491
-			t0 = mem64[r_s0 + 584]
+			// @loc tree.hydro:1517
+			t0 = mem64[r_s0 + 608]
 			mem64[stack + frame.e0] = t0
 			t0 := r_s1
 			t1 = 16
@@ -9567,8 +9693,8 @@ _afe_insert_at:
 			t1 := t0
 			t0 = mem64[stack + frame.l2]
 			mem32[t1] = t0
-			// @loc tree.hydro:1492
-			t0 = mem64[r_s0 + 584]
+			// @loc tree.hydro:1518
+			t0 = mem64[r_s0 + 608]
 			mem64[stack + frame.e0] = t0
 			t0 := r_s1
 			t1 = 16
@@ -9579,8 +9705,8 @@ _afe_insert_at:
 			t1 := t0
 			t0 = mem64[stack + frame.l3]
 			mem32[t1] = t0
-			// @loc tree.hydro:1493
-			t0 = mem64[r_s0 + 584]
+			// @loc tree.hydro:1519
+			t0 = mem64[r_s0 + 608]
 			mem64[stack + frame.e0] = t0
 			t0 := r_s1
 			t1 = 16
@@ -9591,8 +9717,8 @@ _afe_insert_at:
 			t1 := t0
 			t0 = mem64[stack + frame.l4]
 			mem32[t1] = t0
-			// @loc tree.hydro:1494
-			t0 = mem64[r_s0 + 584]
+			// @loc tree.hydro:1520
+			t0 = mem64[r_s0 + 608]
 			mem64[stack + frame.e0] = t0
 			t0 := r_s1
 			t1 = 16
@@ -9603,31 +9729,31 @@ _afe_insert_at:
 			t1 := t0
 			t0 = mem64[stack + frame.l5]
 			mem32[t1] = t0
-			// @loc tree.hydro:1495
-			t0 = mem32[r_s0 + 592]
+			// @loc tree.hydro:1521
+			t0 = mem32[r_s0 + 616]
 			t0 += 1
 			t0:32 := t0:32
-			mem32[r_s0 + 592] = t0
-			// @loc tree.hydro:1496
+			mem32[r_s0 + 616] = t0
+			// @loc tree.hydro:1522
 			r0 = 1
-			.L321:
+			.L325:
 		end
 		ret
 	end
 
-// @hydro-local _reconstruct_afe p *Parser tree.hydro 1499 1 0 0 8 7
-// @hydro-local _reconstruct_afe last u32 tree.hydro 1503 1 1 0 4 6
-// @hydro-local _reconstruct_afe start i32 tree.hydro 1511 1 3 0 4 6
-// @hydro-local _reconstruct_afe i i32 tree.hydro 1512 1 1 0 4 6
-// @hydro-local _reconstruct_afe e u32 tree.hydro 1514 1 2 0 4 6
-// @hydro-local _reconstruct_afe j i32 tree.hydro 1521 1 3 0 4 6
-// @hydro-local _reconstruct_afe total i32 tree.hydro 1522 0 0 0 4 2
-// @hydro-local _reconstruct_afe jidx u64 tree.hydro 1524 1 1 0 8 6
-// @hydro-local _reconstruct_afe new_el u32 tree.hydro 1525 1 2 0 4 6
-// @hydro-local _reconstruct_afe parent u32 tree.hydro 1529 1 4 0 4 6
-// @hydro-local _reconstruct_afe ref u32 tree.hydro 1529 0 0 8 4 2
-// @hydro-local _reconstruct_afe _ bool tree.hydro 1531 1 4 0 1 6
-// @loc tree.hydro:1499
+// @hydro-local _reconstruct_afe p *Parser tree.hydro 1525 1 0 0 8 7
+// @hydro-local _reconstruct_afe last u32 tree.hydro 1529 1 1 0 4 6
+// @hydro-local _reconstruct_afe start i32 tree.hydro 1537 1 3 0 4 6
+// @hydro-local _reconstruct_afe i i32 tree.hydro 1538 1 1 0 4 6
+// @hydro-local _reconstruct_afe e u32 tree.hydro 1540 1 2 0 4 6
+// @hydro-local _reconstruct_afe j i32 tree.hydro 1547 1 3 0 4 6
+// @hydro-local _reconstruct_afe total i32 tree.hydro 1548 0 0 0 4 2
+// @hydro-local _reconstruct_afe jidx u64 tree.hydro 1550 1 1 0 8 6
+// @hydro-local _reconstruct_afe new_el u32 tree.hydro 1551 1 2 0 4 6
+// @hydro-local _reconstruct_afe parent u32 tree.hydro 1555 1 4 0 4 6
+// @hydro-local _reconstruct_afe ref u32 tree.hydro 1555 0 0 8 4 2
+// @hydro-local _reconstruct_afe _ bool tree.hydro 1557 1 4 0 1 6
+// @loc tree.hydro:1525
 align 4
 _reconstruct_afe:
 	do
@@ -9637,16 +9763,16 @@ _reconstruct_afe:
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
 		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l6: u64, l10: u64, e0: u64), align 16
 			r_s0 := a0
-			// @loc tree.hydro:1500
-			t0 = mem32[r_s0 + 592]
+			// @loc tree.hydro:1526
+			t0 = mem32[r_s0 + 616]
 			if t0 == 0 then
-				// @loc tree.hydro:1501
-				goto .L325
+				// @loc tree.hydro:1527
+				goto .L329
 			end
-			// @loc tree.hydro:1503
-			t0 = mem64[r_s0 + 584]
+			// @loc tree.hydro:1529
+			t0 = mem64[r_s0 + 608]
 			mem64[stack + frame.e0] = t0
-			t0 = mem32[r_s0 + 592]
+			t0 = mem32[r_s0 + 616]
 			t0 -= 1
 			t0:32 := t0:32
 			t1 = 16
@@ -9655,37 +9781,37 @@ _reconstruct_afe:
 			t0 += t1
 			t0 = mem32[t0]
 			r_s1 := t0
-			// @loc tree.hydro:1504
+			// @loc tree.hydro:1530
 			movi @t0, 4294967295
 			if r_s1 == t0 then
-				// @loc tree.hydro:1505
-				goto .L325
+				// @loc tree.hydro:1531
+				goto .L329
 			end
-			// @loc tree.hydro:1507
+			// @loc tree.hydro:1533
 			a0 := r_s0
 			a1 := r_s1
 			invoke _oe_index
 			t0 := r0
 			t0 = sext32(t0)
 			if t0 >=s 0 then
-				// @loc tree.hydro:1508
-				goto .L325
+				// @loc tree.hydro:1534
+				goto .L329
 			end
-			// @loc tree.hydro:1511
+			// @loc tree.hydro:1537
 			r_s3 = 0
-			// @loc tree.hydro:1512
-			t0 = mem32[r_s0 + 592]
+			// @loc tree.hydro:1538
+			t0 = mem32[r_s0 + 616]
 			t0 = sext32(t0)
 			t0 -= 2
 			t0 = sext32(t0)
 			r_s1 := t0
-			// @loc tree.hydro:1513
-			.L326:
+			// @loc tree.hydro:1539
+			.L330:
 			if r_s1 <s 0 then
-				goto .L327
+				goto .L331
 			end
-			// @loc tree.hydro:1514
-			t0 = mem64[r_s0 + 584]
+			// @loc tree.hydro:1540
+			t0 = mem64[r_s0 + 608]
 			mem64[stack + frame.e0] = t0
 			t0 := r_s1
 			t1 = 16
@@ -9694,10 +9820,10 @@ _reconstruct_afe:
 			t0 += t1
 			t0 = mem32[t0]
 			r_s2 := t0
-			// @loc tree.hydro:1515
+			// @loc tree.hydro:1541
 			movi @t0, 4294967295
 			if r_s2 == t0 then
-				goto .L329
+				goto .L333
 			end
 			a0 := r_s0
 			a1 := r_s2
@@ -9705,39 +9831,39 @@ _reconstruct_afe:
 			t0 := r0
 			t0 = sext32(t0)
 			if t0 <s 0 then
-				goto .L328
+				goto .L332
 			end
-			.L329:
-			// @loc tree.hydro:1516
+			.L333:
+			// @loc tree.hydro:1542
 			t0 := r_s1
 			t0 += 1
 			t0 = sext32(t0)
 			r_s3 := t0
-			// @loc tree.hydro:1517
-			goto .L327
-			.L328:
-			// @loc tree.hydro:1519
+			// @loc tree.hydro:1543
+			goto .L331
+			.L332:
+			// @loc tree.hydro:1545
 			r_s1 -= 1
 			r_s1 = sext32(r_s1)
-			goto .L326
-			.L327:
-			// @loc tree.hydro:1521
-			// @loc tree.hydro:1522
-			t0 = mem32[r_s0 + 592]
+			goto .L330
+			.L331:
+			// @loc tree.hydro:1547
+			// @loc tree.hydro:1548
+			t0 = mem32[r_s0 + 616]
 			t0 = sext32(t0)
 			mem64[stack + frame.l6] = t0
-			// @loc tree.hydro:1523
-			.L330:
+			// @loc tree.hydro:1549
+			.L334:
 			t0 = mem64[stack + frame.l6]
 			if r_s3 >=s t0 then
-				goto .L331
+				goto .L335
 			end
-			// @loc tree.hydro:1524
+			// @loc tree.hydro:1550
 			t0 := r_s3
 			r_s1 := t0
-			// @loc tree.hydro:1525
+			// @loc tree.hydro:1551
 			a0 := r_s0
-			t0 = mem64[r_s0 + 584]
+			t0 = mem64[r_s0 + 608]
 			mem64[stack + frame.e0] = t0
 			t0 := r_s1
 			t1 = 16
@@ -9746,7 +9872,7 @@ _reconstruct_afe:
 			t0 += t1
 			t0 = mem32[t0 + 4]
 			a1 := t0
-			t0 = mem64[r_s0 + 584]
+			t0 = mem64[r_s0 + 608]
 			mem64[stack + frame.e0] = t0
 			t0 := r_s1
 			t1 = 16
@@ -9755,7 +9881,7 @@ _reconstruct_afe:
 			t0 += t1
 			t0 = mem32[t0 + 8]
 			a2 := t0
-			t0 = mem64[r_s0 + 584]
+			t0 = mem64[r_s0 + 608]
 			mem64[stack + frame.e0] = t0
 			t0 := r_s1
 			t1 = 16
@@ -9768,12 +9894,12 @@ _reconstruct_afe:
 			t0 := r0
 			t0:32 := t0:32
 			r_s2 := t0
-			// @loc tree.hydro:1526
+			// @loc tree.hydro:1552
 			if r_s2 == 0 then
-				// @loc tree.hydro:1527
-				goto .L325
+				// @loc tree.hydro:1553
+				goto .L329
 			end
-			// @loc tree.hydro:1529
+			// @loc tree.hydro:1555
 			a0 := r_s0
 			a1 = 0
 			invoke _appropriate_place
@@ -9783,20 +9909,20 @@ _reconstruct_afe:
 			t0 := r1
 			t0:32 := t0:32
 			mem64[stack + frame.l10] = t0
-			// @loc tree.hydro:1530
+			// @loc tree.hydro:1556
 			a0 := r_s0
 			a1 := r_s4
 			a2 := r_s2
 			a3 = mem64[stack + frame.l10]
 			invoke _insert_node_at
-			// @loc tree.hydro:1531
+			// @loc tree.hydro:1557
 			a0 := r_s0
 			a1 := r_s2
 			invoke _oe_push
 			t0 := r0
 			r_s4 := t0
-			// @loc tree.hydro:1532
-			t0 = mem64[r_s0 + 584]
+			// @loc tree.hydro:1558
+			t0 = mem64[r_s0 + 608]
 			mem64[stack + frame.e0] = t0
 			t0 := r_s1
 			t1 = 16
@@ -9806,24 +9932,24 @@ _reconstruct_afe:
 			t1 := t0
 			t0 := r_s2
 			mem32[t1] = t0
-			// @loc tree.hydro:1533
+			// @loc tree.hydro:1559
 			r_s3 += 1
 			r_s3 = sext32(r_s3)
-			goto .L330
-			.L331:
-			.L325:
+			goto .L334
+			.L335:
+			.L329:
 		end
 		ret
 	end
 
-// @hydro-local _any_other_end_tag p *Parser tree.hydro 1537 1 0 0 8 7
-// @hydro-local _any_other_end_tag atom u32 tree.hydro 1537 0 0 0 4 3
-// @hydro-local _any_other_end_tag idx i32 tree.hydro 1541 1 2 0 4 6
-// @hydro-local _any_other_end_tag a u32 tree.hydro 1543 1 4 0 4 6
-// @hydro-local _any_other_end_tag ns u32 tree.hydro 1544 0 0 8 4 2
-// @hydro-local _any_other_end_tag target u32 tree.hydro 1546 1 3 0 4 6
-// @hydro-local _any_other_end_tag popped u32 tree.hydro 1549 1 1 0 4 6
-// @loc tree.hydro:1537
+// @hydro-local _any_other_end_tag p *Parser tree.hydro 1563 1 0 0 8 7
+// @hydro-local _any_other_end_tag atom u32 tree.hydro 1563 0 0 0 4 3
+// @hydro-local _any_other_end_tag idx i32 tree.hydro 1568 1 2 0 4 6
+// @hydro-local _any_other_end_tag a u32 tree.hydro 1570 1 4 0 4 6
+// @hydro-local _any_other_end_tag ns u32 tree.hydro 1571 0 0 8 4 2
+// @hydro-local _any_other_end_tag target u32 tree.hydro 1573 1 3 0 4 6
+// @hydro-local _any_other_end_tag popped u32 tree.hydro 1576 1 1 0 4 6
+// @loc tree.hydro:1563
 align 4
 _any_other_end_tag:
 	do
@@ -9836,28 +9962,32 @@ _any_other_end_tag:
 			t0 := a1
 			t0:32 := t0:32
 			mem64[stack + frame.l1] = t0
-			// @loc tree.hydro:1538
-			t0 = mem32[r_s0 + 576]
+			// @loc tree.hydro:1564
+			t0 = mem32[r_s0 + 600]
 			if t0 == 0 then
-				// @loc tree.hydro:1539
-				goto .L332
+				// @loc tree.hydro:1565
+				a0 := r_s0
+				a1 = 20
+				invoke _tree_err
+				// @loc tree.hydro:1566
+				goto .L336
 			end
-			// @loc tree.hydro:1541
-			t0 = mem32[r_s0 + 576]
+			// @loc tree.hydro:1568
+			t0 = mem32[r_s0 + 600]
 			t0 = sext32(t0)
 			t0 -= 1
 			t0 = sext32(t0)
 			r_s2 := t0
-			// @loc tree.hydro:1542
-			.L333:
+			// @loc tree.hydro:1569
+			.L337:
 			if r_s2 <s 0 then
-				goto .L334
+				goto .L338
 			end
-			// @loc tree.hydro:1543
+			// @loc tree.hydro:1570
 			t0 := r_s2
 			t0:32 := t0:32
 			mem64[stack + frame.e0] = t0
-			t0 = mem64[r_s0 + 568]
+			t0 = mem64[r_s0 + 592]
 			mem64[stack + frame.e1] = t0
 			t0 = mem64[stack + frame.e0]
 			t0 <<= 3
@@ -9867,11 +9997,11 @@ _any_other_end_tag:
 			t0 &= 65535
 			t0:32 := t0:32
 			r_s4 := t0
-			// @loc tree.hydro:1544
+			// @loc tree.hydro:1571
 			t0 := r_s2
 			t0:32 := t0:32
 			mem64[stack + frame.e0] = t0
-			t0 = mem64[r_s0 + 568]
+			t0 = mem64[r_s0 + 592]
 			mem64[stack + frame.e1] = t0
 			t0 = mem64[stack + frame.e0]
 			t0 <<= 3
@@ -9880,16 +10010,16 @@ _any_other_end_tag:
 			t0 = mem32[t0 + 4]
 			t0 >>= 16
 			mem64[stack + frame.l4] = t0
-			// @loc tree.hydro:1545
+			// @loc tree.hydro:1572
 			if t0 ~= 0 then
-				goto .L335
+				goto .L339
 			end
 			t0 = mem64[stack + frame.l1]
 			if r_s4 ~= t0 then
-				goto .L335
+				goto .L339
 			end
-			// @loc tree.hydro:1546
-			t0 = mem64[r_s0 + 568]
+			// @loc tree.hydro:1573
+			t0 = mem64[r_s0 + 592]
 			mem64[stack + frame.e0] = t0
 			t0 := r_s2
 			t0 <<= 3
@@ -9897,37 +10027,37 @@ _any_other_end_tag:
 			t0 += t1
 			t0 = mem32[t0]
 			r_s3 := t0
-			// @loc tree.hydro:1547
+			// @loc tree.hydro:1574
 			a0 := r_s0
 			a1 = mem64[stack + frame.l1]
 			invoke _gen_implied_end_tags
-			// @loc tree.hydro:1548
-			.L336:
-			t0 = mem32[r_s0 + 576]
+			// @loc tree.hydro:1575
+			.L340:
+			t0 = mem32[r_s0 + 600]
 			if t0 <=u 0 then
-				goto .L337
+				goto .L341
 			end
-			// @loc tree.hydro:1549
-			t0 = mem32[r_s0 + 576]
+			// @loc tree.hydro:1576
+			t0 = mem32[r_s0 + 600]
 			if t0 == 0 then
 				t0 = 0
-				goto .L338
+				goto .L342
 			end
-			t0 = mem32[r_s0 + 576]
+			t0 = mem32[r_s0 + 600]
 			t0 -= 1
 			t0:32 := t0:32
-			mem32[r_s0 + 576] = t0
-			t0 = mem64[r_s0 + 568]
+			mem32[r_s0 + 600] = t0
+			t0 = mem64[r_s0 + 592]
 			mem64[stack + frame.e2] = t0
-			t0 = mem32[r_s0 + 576]
+			t0 = mem32[r_s0 + 600]
 			t0 <<= 3
 			t1 = mem64[stack + frame.e2]
 			t0 += t1
 			t0 = mem32[t0]
 			mem64[stack + frame.e0] = t0
-			t0 = mem64[r_s0 + 568]
+			t0 = mem64[r_s0 + 592]
 			mem64[stack + frame.e2] = t0
-			t0 = mem32[r_s0 + 576]
+			t0 = mem32[r_s0 + 600]
 			t0 <<= 3
 			t1 = mem64[stack + frame.e2]
 			t0 += t1
@@ -9937,87 +10067,95 @@ _any_other_end_tag:
 			a1 = mem64[stack + frame.e1]
 			invoke _oe_track_sub
 			t0 = mem64[stack + frame.e0]
-			.L338:
+			.L342:
 			r_s1 := t0
-			// @loc tree.hydro:1550
+			// @loc tree.hydro:1577
 			if r_s1 == r_s3 then
-				// @loc tree.hydro:1551
-				goto .L337
+				// @loc tree.hydro:1578
+				goto .L341
 			end
+			goto .L340
+			.L341:
+			// @loc tree.hydro:1581
 			goto .L336
-			.L337:
-			// @loc tree.hydro:1554
-			goto .L332
-			.L335:
-			// @loc tree.hydro:1556
+			.L339:
+			// @loc tree.hydro:1583
 			a0 := r_s0
 			a1 := r_s4
 			a2 = mem64[stack + frame.l4]
 			invoke _is_special
 			t0 := r0
 			if t0 ~= 0 then
-				// @loc tree.hydro:1557
-				goto .L332
+				// @loc tree.hydro:1584
+				a0 := r_s0
+				a1 = 20
+				invoke _tree_err
+				// @loc tree.hydro:1585
+				goto .L336
 			end
-			// @loc tree.hydro:1559
+			// @loc tree.hydro:1587
 			r_s2 -= 1
 			r_s2 = sext32(r_s2)
-			goto .L333
-			.L334:
-			.L332:
+			goto .L337
+			.L338:
+			// @loc tree.hydro:1589
+			a0 := r_s0
+			a1 = 20
+			invoke _tree_err
+			.L336:
 		end
 		ret
 	end
 
-// @hydro-local _aaa p *Parser tree.hydro 1563 1 0 0 8 7
-// @hydro-local _aaa subject u32 tree.hydro 1563 0 0 0 4 3
-// @hydro-local _aaa cur u32 tree.hydro 1564 1 1 0 4 6
-// @hydro-local _aaa _ u32 tree.hydro 1566 0 0 8 4 2
-// @hydro-local _aaa outer u32 tree.hydro 1569 0 0 16 4 2
-// @hydro-local _aaa fi i32 tree.hydro 1575 1 3 0 4 6
-// @hydro-local _aaa fe_idx u64 tree.hydro 1580 1 1 0 8 6
-// @hydro-local _aaa fe u32 tree.hydro 1581 0 0 24 4 2
-// @hydro-local _aaa fe_tag u32 tree.hydro 1582 0 0 32 4 2
-// @hydro-local _aaa fe_as u32 tree.hydro 1583 0 0 40 4 2
-// @hydro-local _aaa fe_ac u32 tree.hydro 1584 0 0 48 4 2
-// @hydro-local _aaa fe_oe i32 tree.hydro 1585 0 0 56 4 2
-// @hydro-local _aaa fb_idx i32 tree.hydro 1594 1 2 0 4 6
-// @hydro-local _aaa j i32 tree.hydro 1595 1 1 0 4 6
-// @hydro-local _aaa oe_n i32 tree.hydro 1596 1 4 0 4 6
-// @hydro-local _aaa target u32 tree.hydro 1605 1 4 0 4 6
-// @hydro-local _aaa popped u32 tree.hydro 1607 1 1 0 4 6
-// @hydro-local _aaa rm i32 tree.hydro 1612 1 1 0 4 6
-// @hydro-local _aaa fb u32 tree.hydro 1618 0 0 64 4 2
-// @hydro-local _aaa common u32 tree.hydro 1619 0 0 72 4 2
-// @hydro-local _aaa bookmark u32 tree.hydro 1620 1 3 0 4 6
-// @hydro-local _aaa node_id u32 tree.hydro 1621 1 1 0 4 6
-// @hydro-local _aaa node_above u32 tree.hydro 1622 0 0 80 4 2
-// @hydro-local _aaa last_node u32 tree.hydro 1623 0 0 88 4 2
-// @hydro-local _aaa inner u32 tree.hydro 1624 0 0 96 4 2
-// @hydro-local _aaa bookmark_moved bool tree.hydro 1625 0 0 104 1 2
-// @hydro-local _aaa above_next u32 tree.hydro 1635 0 0 112 4 2
-// @hydro-local _aaa ai i32 tree.hydro 1637 1 2 0 4 6
-// @hydro-local _aaa ai2 i32 tree.hydro 1645 1 2 0 4 6
-// @hydro-local _aaa _ bool tree.hydro 1647 1 4 0 1 6
-// @hydro-local _aaa aidx u64 tree.hydro 1651 1 4 0 8 6
-// @hydro-local _aaa new_el u32 tree.hydro 1652 1 2 0 4 6
-// @hydro-local _aaa _ bool tree.hydro 1657 1 4 0 1 6
-// @hydro-local _aaa ni i32 tree.hydro 1659 1 4 0 4 6
-// @hydro-local _aaa ok bool tree.hydro 1666 1 4 0 1 6
-// @hydro-local _aaa _o bool tree.hydro 1667 1 4 0 1 6
-// @hydro-local _aaa _ u32 tree.hydro 1674 1 1 0 4 6
-// @hydro-local _aaa init_target u32 tree.hydro 1675 1 1 0 4 6
-// @hydro-local _aaa init_ref u32 tree.hydro 1675 0 0 120 4 2
-// @hydro-local _aaa tn *dom.DomNode tree.hydro 1677 1 2 0 8 6
-// @hydro-local _aaa skip bool tree.hydro 1678 1 4 0 1 6
-// @hydro-local _aaa new_fe u32 tree.hydro 1687 1 1 0 4 6
-// @hydro-local _aaa fe_afe i32 tree.hydro 1691 1 2 0 4 6
-// @hydro-local _aaa _i bool tree.hydro 1701 1 2 0 1 6
-// @hydro-local _aaa _r bool tree.hydro 1702 1 2 0 1 6
-// @hydro-local _aaa _b bool tree.hydro 1703 1 2 0 1 6
-// @hydro-local _aaa new_parent u32 tree.hydro 1705 1 2 0 4 6
-// @hydro-local _aaa new_ref u32 tree.hydro 1705 1 3 0 4 6
-// @loc tree.hydro:1563
+// @hydro-local _aaa p *Parser tree.hydro 1592 1 0 0 8 7
+// @hydro-local _aaa subject u32 tree.hydro 1592 0 0 0 4 3
+// @hydro-local _aaa cur u32 tree.hydro 1593 0 0 8 4 2
+// @hydro-local _aaa _ u32 tree.hydro 1595 0 0 16 4 2
+// @hydro-local _aaa outer u32 tree.hydro 1598 0 0 24 4 2
+// @hydro-local _aaa fi i32 tree.hydro 1604 1 3 0 4 6
+// @hydro-local _aaa fe_idx u64 tree.hydro 1609 1 1 0 8 6
+// @hydro-local _aaa fe u32 tree.hydro 1610 0 0 32 4 2
+// @hydro-local _aaa fe_tag u32 tree.hydro 1614 0 0 40 4 2
+// @hydro-local _aaa fe_as u32 tree.hydro 1615 0 0 48 4 2
+// @hydro-local _aaa fe_ac u32 tree.hydro 1616 0 0 56 4 2
+// @hydro-local _aaa fe_oe i32 tree.hydro 1617 0 0 64 4 2
+// @hydro-local _aaa fb_idx i32 tree.hydro 1626 1 2 0 4 6
+// @hydro-local _aaa j i32 tree.hydro 1627 1 1 0 4 6
+// @hydro-local _aaa oe_n i32 tree.hydro 1628 1 4 0 4 6
+// @hydro-local _aaa target u32 tree.hydro 1637 1 4 0 4 6
+// @hydro-local _aaa popped u32 tree.hydro 1639 1 1 0 4 6
+// @hydro-local _aaa rm i32 tree.hydro 1644 1 1 0 4 6
+// @hydro-local _aaa fb u32 tree.hydro 1650 0 0 72 4 2
+// @hydro-local _aaa common u32 tree.hydro 1651 0 0 80 4 2
+// @hydro-local _aaa bookmark u32 tree.hydro 1652 1 3 0 4 6
+// @hydro-local _aaa node_id u32 tree.hydro 1653 1 1 0 4 6
+// @hydro-local _aaa node_above u32 tree.hydro 1654 0 0 88 4 2
+// @hydro-local _aaa last_node u32 tree.hydro 1655 0 0 96 4 2
+// @hydro-local _aaa inner u32 tree.hydro 1656 0 0 104 4 2
+// @hydro-local _aaa bookmark_moved bool tree.hydro 1657 0 0 112 1 2
+// @hydro-local _aaa above_next u32 tree.hydro 1667 0 0 120 4 2
+// @hydro-local _aaa ai i32 tree.hydro 1669 1 2 0 4 6
+// @hydro-local _aaa ai2 i32 tree.hydro 1677 1 2 0 4 6
+// @hydro-local _aaa _ bool tree.hydro 1679 1 4 0 1 6
+// @hydro-local _aaa aidx u64 tree.hydro 1683 1 4 0 8 6
+// @hydro-local _aaa new_el u32 tree.hydro 1684 1 2 0 4 6
+// @hydro-local _aaa _ bool tree.hydro 1689 1 4 0 1 6
+// @hydro-local _aaa ni i32 tree.hydro 1691 1 4 0 4 6
+// @hydro-local _aaa ok bool tree.hydro 1698 1 4 0 1 6
+// @hydro-local _aaa _o bool tree.hydro 1699 1 4 0 1 6
+// @hydro-local _aaa _ u32 tree.hydro 1706 1 1 0 4 6
+// @hydro-local _aaa init_target u32 tree.hydro 1707 1 1 0 4 6
+// @hydro-local _aaa init_ref u32 tree.hydro 1707 0 0 128 4 2
+// @hydro-local _aaa tn *dom.DomNode tree.hydro 1709 1 2 0 8 6
+// @hydro-local _aaa skip bool tree.hydro 1710 1 4 0 1 6
+// @hydro-local _aaa new_fe u32 tree.hydro 1719 1 1 0 4 6
+// @hydro-local _aaa fe_afe i32 tree.hydro 1723 1 2 0 4 6
+// @hydro-local _aaa _i bool tree.hydro 1733 1 2 0 1 6
+// @hydro-local _aaa _r bool tree.hydro 1734 1 2 0 1 6
+// @hydro-local _aaa _b bool tree.hydro 1735 1 2 0 1 6
+// @hydro-local _aaa new_parent u32 tree.hydro 1737 1 2 0 4 6
+// @hydro-local _aaa new_ref u32 tree.hydro 1737 1 3 0 4 6
+// @loc tree.hydro:1592
 align 4
 _aaa:
 	do
@@ -10025,42 +10163,42 @@ _aaa:
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, l3: u64, l4: u64, l7: u64, l8: u64, l9: u64, l10: u64, l11: u64, l18: u64, l19: u64, l22: u64, l23: u64, l24: u64, l25: u64, l26: u64, l38: u64, e0: u64, e1: u64, e2: u64, e3: u64), outargs 48, align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, l2: u64, l3: u64, l4: u64, l7: u64, l8: u64, l9: u64, l10: u64, l11: u64, l18: u64, l19: u64, l22: u64, l23: u64, l24: u64, l25: u64, l26: u64, l38: u64, e0: u64, e1: u64, e2: u64, e3: u64), outargs 48, align 16
 			r_s0 := a0
 			t0 := a1
 			t0:32 := t0:32
 			mem64[stack + frame.l1] = t0
-			// @loc tree.hydro:1564
-			t0 = mem32[r_s0 + 576]
+			// @loc tree.hydro:1593
+			t0 = mem32[r_s0 + 600]
 			if t0 == 0 then
 				t0 = 0
-				goto .L340
+				goto .L344
 			end
-			t0 = mem64[r_s0 + 568]
+			t0 = mem64[r_s0 + 592]
 			mem64[stack + frame.e0] = t0
-			t0 = mem32[r_s0 + 576]
+			t0 = mem32[r_s0 + 600]
 			t0 -= 1
 			t0:32 := t0:32
 			t0 <<= 3
 			t1 = mem64[stack + frame.e0]
 			t0 += t1
 			t0 = mem32[t0]
-			.L340:
-			r_s1 := t0
-			// @loc tree.hydro:1565
-			if r_s1 == 0 then
-				goto .L341
+			.L344:
+			mem64[stack + frame.l2] = t0
+			// @loc tree.hydro:1594
+			if t0 == 0 then
+				goto .L345
 			end
 			t0 = mem64[r_s0]
 			mem64[stack + frame.e0] = t0
 			a0 := t0
-			a1 := r_s1
+			a1 = mem64[stack + frame.l2]
 			invoke dom.node
 			t0 := r0
 			mem64[stack + frame.e1] = t0
 			if t0 == 0 then
 				t0 = 0
-				goto .L342
+				goto .L346
 			end
 			t0 = mem64[stack + frame.e1]
 			t0 = mem16[t0]
@@ -10076,7 +10214,7 @@ _aaa:
 				movzx @t0:32, r10b
 			end
 			if t0 == 0 then
-				goto .L344
+				goto .L348
 			end
 			t0 = mem64[stack + frame.e1]
 			t0 = mem16[t0]
@@ -10092,9 +10230,9 @@ _aaa:
 				sete r10b
 				movzx @t0:32, r10b
 			end
-			.L344:
+			.L348:
 			if t0 == 0 then
-				goto .L343
+				goto .L347
 			end
 			t0 = mem64[stack + frame.e1]
 			t0 = mem16[t0 + 2]
@@ -10107,13 +10245,13 @@ _aaa:
 				sete r10b
 				movzx @t0:32, r10b
 			end
-			.L343:
-			.L342:
+			.L347:
+			.L346:
 			if t0 == 0 then
-				goto .L341
+				goto .L345
 			end
 			a0 := r_s0
-			a1 := r_s1
+			a1 = mem64[stack + frame.l2]
 			invoke _afe_index_of
 			t0 := r0
 			t0 = sext32(t0)
@@ -10126,56 +10264,56 @@ _aaa:
 				setge r10b
 				movzx @t0:32, r10b
 			end
-			.L345:
+			.L349:
 			if t0 ~= 0 then
-				goto .L341
+				goto .L345
 			end
-			// @loc tree.hydro:1566
+			// @loc tree.hydro:1595
 			a0 := r_s0
 			invoke _oe_pop
 			t0 := r0
 			t0:32 := t0:32
 			mem64[stack + frame.l3] = t0
-			// @loc tree.hydro:1567
-			goto .L339
-			.L341:
-			// @loc tree.hydro:1569
+			// @loc tree.hydro:1596
+			goto .L343
+			.L345:
+			// @loc tree.hydro:1598
 			t0 = 0
 			mem64[stack + frame.l4] = t0
-			// @loc tree.hydro:1570
-			.L346:
-			// @loc tree.hydro:1571
+			// @loc tree.hydro:1599
+			.L350:
+			// @loc tree.hydro:1600
 			t0 = mem64[stack + frame.l4]
 			if t0 >=u 8 then
-				// @loc tree.hydro:1572
-				goto .L339
+				// @loc tree.hydro:1601
+				goto .L343
 			end
-			// @loc tree.hydro:1574
+			// @loc tree.hydro:1603
 			t0 = mem64[stack + frame.l4]
 			t0 += 1
 			t0:32 := t0:32
 			mem64[stack + frame.l4] = t0
-			// @loc tree.hydro:1575
+			// @loc tree.hydro:1604
 			a0 := r_s0
 			a1 = mem64[stack + frame.l1]
 			invoke _afe_find_last_before_marker
 			t0 := r0
 			t0 = sext32(t0)
 			r_s3 := t0
-			// @loc tree.hydro:1576
+			// @loc tree.hydro:1605
 			if r_s3 <s 0 then
-				// @loc tree.hydro:1577
+				// @loc tree.hydro:1606
 				a0 := r_s0
 				a1 = mem64[stack + frame.l1]
 				invoke _any_other_end_tag
-				// @loc tree.hydro:1578
-				goto .L339
+				// @loc tree.hydro:1607
+				goto .L343
 			end
-			// @loc tree.hydro:1580
+			// @loc tree.hydro:1609
 			t0 := r_s3
 			r_s1 := t0
-			// @loc tree.hydro:1581
-			t0 = mem64[r_s0 + 584]
+			// @loc tree.hydro:1610
+			t0 = mem64[r_s0 + 608]
 			mem64[stack + frame.e0] = t0
 			t0 := r_s1
 			t1 = 16
@@ -10184,8 +10322,23 @@ _aaa:
 			t0 += t1
 			t0 = mem32[t0]
 			mem64[stack + frame.l7] = t0
-			// @loc tree.hydro:1582
-			t0 = mem64[r_s0 + 584]
+			// @loc tree.hydro:1611
+			t0 = mem64[stack + frame.l4]
+			if t0 ~= 1 then
+				goto .L352
+			end
+			t0 = mem64[stack + frame.l7]
+			t1 = mem64[stack + frame.l2]
+			if t0 == t1 then
+				goto .L352
+			end
+			// @loc tree.hydro:1612
+			a0 := r_s0
+			a1 = 24
+			invoke _tree_err
+			.L352:
+			// @loc tree.hydro:1614
+			t0 = mem64[r_s0 + 608]
 			mem64[stack + frame.e0] = t0
 			t0 := r_s1
 			t1 = 16
@@ -10194,8 +10347,8 @@ _aaa:
 			t0 += t1
 			t0 = mem32[t0 + 4]
 			mem64[stack + frame.l8] = t0
-			// @loc tree.hydro:1583
-			t0 = mem64[r_s0 + 584]
+			// @loc tree.hydro:1615
+			t0 = mem64[r_s0 + 608]
 			mem64[stack + frame.e0] = t0
 			t0 := r_s1
 			t1 = 16
@@ -10204,8 +10357,8 @@ _aaa:
 			t0 += t1
 			t0 = mem32[t0 + 8]
 			mem64[stack + frame.l9] = t0
-			// @loc tree.hydro:1584
-			t0 = mem64[r_s0 + 584]
+			// @loc tree.hydro:1616
+			t0 = mem64[r_s0 + 608]
 			mem64[stack + frame.e0] = t0
 			t0 := r_s1
 			t1 = 16
@@ -10214,59 +10367,59 @@ _aaa:
 			t0 += t1
 			t0 = mem32[t0 + 12]
 			mem64[stack + frame.l10] = t0
-			// @loc tree.hydro:1585
+			// @loc tree.hydro:1617
 			a0 := r_s0
 			a1 = mem64[stack + frame.l7]
 			invoke _oe_index
 			t0 := r0
 			t0 = sext32(t0)
 			mem64[stack + frame.l11] = t0
-			// @loc tree.hydro:1586
+			// @loc tree.hydro:1618
 			if t0 <s 0 then
-				// @loc tree.hydro:1587
+				// @loc tree.hydro:1619
 				a0 := r_s0
 				t0 := r_s3
 				t0:32 := t0:32
 				a1 := t0
 				invoke _afe_remove_index
-				// @loc tree.hydro:1588
-				goto .L339
+				// @loc tree.hydro:1620
+				goto .L343
 			end
-			// @loc tree.hydro:1590
+			// @loc tree.hydro:1622
 			a0 := r_s0
 			a1 = mem64[stack + frame.l7]
 			a2 = 0
 			invoke _in_scope_node
 			t0 := r0
 			if t0 ~= 0 then
-				goto .L348
+				goto .L353
 			end
-			// @loc tree.hydro:1591
-			goto .L339
-			.L348:
-			// @loc tree.hydro:1594
+			// @loc tree.hydro:1623
+			goto .L343
+			.L353:
+			// @loc tree.hydro:1626
 			movi @r_s2, 18446744073709551615
-			// @loc tree.hydro:1595
+			// @loc tree.hydro:1627
 			t0 = mem64[stack + frame.l11]
 			t0 += 1
 			t0 = sext32(t0)
 			r_s1 := t0
-			// @loc tree.hydro:1596
-			t0 = mem32[r_s0 + 576]
+			// @loc tree.hydro:1628
+			t0 = mem32[r_s0 + 600]
 			t0 = sext32(t0)
 			r_s4 := t0
-			// @loc tree.hydro:1597
-			.L349:
+			// @loc tree.hydro:1629
+			.L354:
 			if r_s1 >=s r_s4 then
-				goto .L350
+				goto .L355
 			end
-			// @loc tree.hydro:1598
+			// @loc tree.hydro:1630
 			t0 := r_s0
 			mem64[stack + frame.e0] = t0
 			t0 := r_s1
 			t0:32 := t0:32
 			mem64[stack + frame.e1] = t0
-			t0 = mem64[r_s0 + 568]
+			t0 = mem64[r_s0 + 592]
 			mem64[stack + frame.e2] = t0
 			t0 = mem64[stack + frame.e1]
 			t0 <<= 3
@@ -10279,7 +10432,7 @@ _aaa:
 			t0 := r_s1
 			t0:32 := t0:32
 			mem64[stack + frame.e2] = t0
-			t0 = mem64[r_s0 + 568]
+			t0 = mem64[r_s0 + 592]
 			mem64[stack + frame.e3] = t0
 			t0 = mem64[stack + frame.e2]
 			t0 <<= 3
@@ -10293,60 +10446,60 @@ _aaa:
 			invoke _is_special
 			t0 := r0
 			if t0 ~= 0 then
-				// @loc tree.hydro:1599
+				// @loc tree.hydro:1631
 				r_s2 := r_s1
-				// @loc tree.hydro:1600
-				goto .L350
+				// @loc tree.hydro:1632
+				goto .L355
 			end
-			// @loc tree.hydro:1602
+			// @loc tree.hydro:1634
 			r_s1 += 1
 			r_s1 = sext32(r_s1)
-			goto .L349
-			.L350:
-			// @loc tree.hydro:1604
+			goto .L354
+			.L355:
+			// @loc tree.hydro:1636
 			if r_s2 <s 0 then
-				// @loc tree.hydro:1605
+				// @loc tree.hydro:1637
 				r_s4 = mem64[stack + frame.l7]
-				// @loc tree.hydro:1606
-				.L351:
-				t0 = mem32[r_s0 + 576]
+				// @loc tree.hydro:1638
+				.L356:
+				t0 = mem32[r_s0 + 600]
 				if t0 <=u 0 then
-					goto .L352
+					goto .L357
 				end
-				// @loc tree.hydro:1607
+				// @loc tree.hydro:1639
 				a0 := r_s0
 				invoke _oe_pop
 				t0 := r0
 				t0:32 := t0:32
 				r_s1 := t0
-				// @loc tree.hydro:1608
+				// @loc tree.hydro:1640
 				if r_s1 == r_s4 then
-					// @loc tree.hydro:1609
-					goto .L352
+					// @loc tree.hydro:1641
+					goto .L357
 				end
-				goto .L351
-				.L352:
-				// @loc tree.hydro:1612
+				goto .L356
+				.L357:
+				// @loc tree.hydro:1644
 				a0 := r_s0
 				a1 = mem64[stack + frame.l7]
 				invoke _afe_index_of
 				t0 := r0
 				t0 = sext32(t0)
 				r_s1 := t0
-				// @loc tree.hydro:1613
+				// @loc tree.hydro:1645
 				if r_s1 >=s 0 then
-					// @loc tree.hydro:1614
+					// @loc tree.hydro:1646
 					a0 := r_s0
 					t0 := r_s1
 					t0:32 := t0:32
 					a1 := t0
 					invoke _afe_remove_index
 				end
-				// @loc tree.hydro:1616
-				goto .L339
+				// @loc tree.hydro:1648
+				goto .L343
 			end
-			// @loc tree.hydro:1618
-			t0 = mem64[r_s0 + 568]
+			// @loc tree.hydro:1650
+			t0 = mem64[r_s0 + 592]
 			mem64[stack + frame.e0] = t0
 			t0 := r_s2
 			t0 <<= 3
@@ -10354,8 +10507,8 @@ _aaa:
 			t0 += t1
 			t0 = mem32[t0]
 			mem64[stack + frame.l18] = t0
-			// @loc tree.hydro:1619
-			t0 = mem64[r_s0 + 568]
+			// @loc tree.hydro:1651
+			t0 = mem64[r_s0 + 592]
 			mem64[stack + frame.e0] = t0
 			t0 = mem64[stack + frame.l11]
 			t0 -= 1
@@ -10365,13 +10518,13 @@ _aaa:
 			t0 += t1
 			t0 = mem32[t0]
 			mem64[stack + frame.l19] = t0
-			// @loc tree.hydro:1620
+			// @loc tree.hydro:1652
 			t0 := r_s3
 			t0:32 := t0:32
 			r_s3 := t0
-			// @loc tree.hydro:1621
+			// @loc tree.hydro:1653
 			r_s1 = mem64[stack + frame.l18]
-			// @loc tree.hydro:1622
+			// @loc tree.hydro:1654
 			a0 := r_s0
 			a1 = mem64[stack + frame.l18]
 			invoke _oe_index
@@ -10380,9 +10533,9 @@ _aaa:
 			mem64[stack + frame.e0] = t0
 			if t0 <=s 0 then
 				t0 = 0
-				goto .L353
+				goto .L358
 			end
-			t0 = mem64[r_s0 + 568]
+			t0 = mem64[r_s0 + 592]
 			mem64[stack + frame.e1] = t0
 			t0 = mem64[stack + frame.e0]
 			t0 -= 1
@@ -10391,38 +10544,38 @@ _aaa:
 			t1 = mem64[stack + frame.e1]
 			t0 += t1
 			t0 = mem32[t0]
-			.L353:
+			.L358:
 			mem64[stack + frame.l22] = t0
-			// @loc tree.hydro:1623
+			// @loc tree.hydro:1655
 			t0 = mem64[stack + frame.l18]
 			mem64[stack + frame.l23] = t0
-			// @loc tree.hydro:1624
+			// @loc tree.hydro:1656
 			t0 = 0
 			mem64[stack + frame.l24] = t0
-			// @loc tree.hydro:1625
+			// @loc tree.hydro:1657
 			t0 = 0
 			mem64[stack + frame.l25] = t0
-			// @loc tree.hydro:1626
-			.L354:
-			// @loc tree.hydro:1627
+			// @loc tree.hydro:1658
+			.L359:
+			// @loc tree.hydro:1659
 			t0 = mem64[stack + frame.l24]
 			t0 += 1
 			t0:32 := t0:32
 			mem64[stack + frame.l24] = t0
-			// @loc tree.hydro:1628
+			// @loc tree.hydro:1660
 			r_s1 = mem64[stack + frame.l22]
-			// @loc tree.hydro:1629
+			// @loc tree.hydro:1661
 			if r_s1 == 0 then
-				// @loc tree.hydro:1630
-				goto .L355
+				// @loc tree.hydro:1662
+				goto .L360
 			end
-			// @loc tree.hydro:1632
+			// @loc tree.hydro:1664
 			t0 = mem64[stack + frame.l7]
 			if r_s1 == t0 then
-				// @loc tree.hydro:1633
-				goto .L355
+				// @loc tree.hydro:1665
+				goto .L360
 			end
-			// @loc tree.hydro:1635
+			// @loc tree.hydro:1667
 			a0 := r_s0
 			a1 := r_s1
 			invoke _oe_index
@@ -10431,9 +10584,9 @@ _aaa:
 			mem64[stack + frame.e0] = t0
 			if t0 <=s 0 then
 				t0 = 0
-				goto .L356
+				goto .L361
 			end
-			t0 = mem64[r_s0 + 568]
+			t0 = mem64[r_s0 + 592]
 			mem64[stack + frame.e1] = t0
 			t0 = mem64[stack + frame.e0]
 			t0 -= 1
@@ -10442,12 +10595,12 @@ _aaa:
 			t1 = mem64[stack + frame.e1]
 			t0 += t1
 			t0 = mem32[t0]
-			.L356:
+			.L361:
 			mem64[stack + frame.l26] = t0
-			// @loc tree.hydro:1636
+			// @loc tree.hydro:1668
 			t0 = mem64[stack + frame.l24]
 			if t0 <=u 3 then
-				goto .L357
+				goto .L362
 			end
 			a0 := r_s0
 			a1 := r_s1
@@ -10463,62 +10616,62 @@ _aaa:
 				setge r10b
 				movzx @t0:32, r10b
 			end
-			.L358:
+			.L363:
 			if t0 == 0 then
-				goto .L357
+				goto .L362
 			end
-			// @loc tree.hydro:1637
+			// @loc tree.hydro:1669
 			a0 := r_s0
 			a1 := r_s1
 			invoke _afe_index_of
 			t0 := r0
 			t0 = sext32(t0)
 			r_s2 := t0
-			// @loc tree.hydro:1638
+			// @loc tree.hydro:1670
 			if r_s2 >=s 0 then
-				// @loc tree.hydro:1639
+				// @loc tree.hydro:1671
 				t0 := r_s2
 				t0:32 := t0:32
 				if t0 <u r_s3 then
-					// @loc tree.hydro:1640
+					// @loc tree.hydro:1672
 					r_s3 -= 1
 					r_s3:32 := r_s3:32
 				end
-				// @loc tree.hydro:1642
+				// @loc tree.hydro:1674
 				a0 := r_s0
 				t0 := r_s2
 				t0:32 := t0:32
 				a1 := t0
 				invoke _afe_remove_index
 			end
-			.L357:
-			// @loc tree.hydro:1645
+			.L362:
+			// @loc tree.hydro:1677
 			a0 := r_s0
 			a1 := r_s1
 			invoke _afe_index_of
 			t0 := r0
 			t0 = sext32(t0)
 			r_s2 := t0
-			// @loc tree.hydro:1646
+			// @loc tree.hydro:1678
 			if r_s2 <s 0 then
-				// @loc tree.hydro:1647
+				// @loc tree.hydro:1679
 				a0 := r_s0
 				a1 := r_s1
 				invoke _oe_remove_node
 				t0 := r0
 				r_s4 := t0
-				// @loc tree.hydro:1648
+				// @loc tree.hydro:1680
 				t0 = mem64[stack + frame.l26]
 				mem64[stack + frame.l22] = t0
-				// @loc tree.hydro:1649
-				goto .L354
+				// @loc tree.hydro:1681
+				goto .L359
 			end
-			// @loc tree.hydro:1651
+			// @loc tree.hydro:1683
 			t0 := r_s2
 			r_s4 := t0
-			// @loc tree.hydro:1652
+			// @loc tree.hydro:1684
 			a0 := r_s0
-			t0 = mem64[r_s0 + 584]
+			t0 = mem64[r_s0 + 608]
 			mem64[stack + frame.e0] = t0
 			t0 := r_s4
 			t1 = 16
@@ -10527,7 +10680,7 @@ _aaa:
 			t0 += t1
 			t0 = mem32[t0 + 4]
 			a1 := t0
-			t0 = mem64[r_s0 + 584]
+			t0 = mem64[r_s0 + 608]
 			mem64[stack + frame.e0] = t0
 			t0 := r_s4
 			t1 = 16
@@ -10536,7 +10689,7 @@ _aaa:
 			t0 += t1
 			t0 = mem32[t0 + 8]
 			a2 := t0
-			t0 = mem64[r_s0 + 584]
+			t0 = mem64[r_s0 + 608]
 			mem64[stack + frame.e0] = t0
 			t0 := r_s4
 			t1 = 16
@@ -10549,13 +10702,13 @@ _aaa:
 			t0 := r0
 			t0:32 := t0:32
 			r_s2 := t0
-			// @loc tree.hydro:1653
+			// @loc tree.hydro:1685
 			if r_s2 == 0 then
-				// @loc tree.hydro:1654
-				goto .L339
+				// @loc tree.hydro:1686
+				goto .L343
 			end
-			// @loc tree.hydro:1656
-			t0 = mem64[r_s0 + 584]
+			// @loc tree.hydro:1688
+			t0 = mem64[r_s0 + 608]
 			mem64[stack + frame.e0] = t0
 			t0 := r_s4
 			t1 = 16
@@ -10565,42 +10718,42 @@ _aaa:
 			t1 := t0
 			t0 := r_s2
 			mem32[t1] = t0
-			// @loc tree.hydro:1657
+			// @loc tree.hydro:1689
 			a0 := r_s0
 			a1 := r_s1
 			a2 := r_s2
 			invoke _oe_replace_node
 			t0 := r0
 			r_s4 := t0
-			// @loc tree.hydro:1658
+			// @loc tree.hydro:1690
 			t0 = mem64[stack + frame.l25]
 			if t0 ~= 0 then
-				goto .L359
+				goto .L364
 			end
-			// @loc tree.hydro:1659
+			// @loc tree.hydro:1691
 			a0 := r_s0
 			a1 := r_s2
 			invoke _afe_index_of
 			t0 := r0
 			t0 = sext32(t0)
 			r_s4 := t0
-			// @loc tree.hydro:1660
+			// @loc tree.hydro:1692
 			if r_s4 >=s 0 then
-				// @loc tree.hydro:1661
+				// @loc tree.hydro:1693
 				t0 := r_s4
 				t0:32 := t0:32
 				t0 += 1
 				t0:32 := t0:32
 				r_s3 := t0
 			end
-			// @loc tree.hydro:1663
+			// @loc tree.hydro:1695
 			t0 = 1
 			mem64[stack + frame.l25] = t0
-			.L359:
-			// @loc tree.hydro:1665
+			.L364:
+			// @loc tree.hydro:1697
 			t0 = mem64[stack + frame.l23]
 			if t0 ~= 0 then
-				// @loc tree.hydro:1666
+				// @loc tree.hydro:1698
 				t0 = mem64[r_s0]
 				a0 := t0
 				a1 := r_s2
@@ -10609,20 +10762,20 @@ _aaa:
 				invoke dom.tb_insert_node
 				t0 := r0
 				r_s4 := t0
-				// @loc tree.hydro:1667
+				// @loc tree.hydro:1699
 			end
-			// @loc tree.hydro:1669
+			// @loc tree.hydro:1701
 			t0 := r_s2
 			mem64[stack + frame.l23] = t0
-			// @loc tree.hydro:1670
+			// @loc tree.hydro:1702
 			t0 = mem64[stack + frame.l26]
 			mem64[stack + frame.l22] = t0
-			goto .L354
-			.L355:
-			// @loc tree.hydro:1673
+			goto .L359
+			.L360:
+			// @loc tree.hydro:1705
 			t0 = mem64[stack + frame.l23]
 			if t0 ~= 0 then
-				// @loc tree.hydro:1674
+				// @loc tree.hydro:1706
 				t0 = mem64[r_s0]
 				a0 := t0
 				a1 = mem64[stack + frame.l23]
@@ -10630,7 +10783,7 @@ _aaa:
 				t0 := r0
 				t0:32 := t0:32
 				r_s1 := t0
-				// @loc tree.hydro:1675
+				// @loc tree.hydro:1707
 				a0 := r_s0
 				a1 = mem64[stack + frame.l19]
 				invoke _appropriate_place
@@ -10640,59 +10793,59 @@ _aaa:
 				t0 := r1
 				t0:32 := t0:32
 				mem64[stack + frame.l38] = t0
-				// @loc tree.hydro:1676
+				// @loc tree.hydro:1708
 				if r_s1 ~= 0 then
-					// @loc tree.hydro:1677
+					// @loc tree.hydro:1709
 					t0 = mem64[r_s0]
 					mem64[stack + frame.e0] = t0
 					if r_s1 == 0 then
-						goto .L362
+						goto .L367
 					end
 					t0 = mem64[stack + frame.e0]
 					t0 = mem32[t0 + 32]
 					if r_s1 <u t0 then
-						goto .L361
+						goto .L366
 					end
-					.L362:
+					.L367:
 					t0 = 0
-					goto .L360
-					.L361:
+					goto .L365
+					.L366:
 					a0 = mem64[stack + frame.e0]
 					a1 := r_s1
 					invoke dom._node_at
 					t0 := r0
-					.L360:
+					.L365:
 					r_s2 := t0
-					// @loc tree.hydro:1678
+					// @loc tree.hydro:1710
 					r_s4 = 0
-					// @loc tree.hydro:1679
+					// @loc tree.hydro:1711
 					t0 := r_s2
 					if t0 == 0 then
-						goto .L363
+						goto .L368
 					end
 					t0 = mem16[r_s2]
 					t0 &= 7
 					t0 = zext16(t0)
 					if t0 ~= 1 then
-						goto .L363
+						goto .L368
 					end
-					// @loc tree.hydro:1680
+					// @loc tree.hydro:1712
 					r_s4 = 1
-					.L363:
-					// @loc tree.hydro:1682
+					.L368:
+					// @loc tree.hydro:1714
 					if r_s4 ~= 0 then
-						goto .L364
+						goto .L369
 					end
-					// @loc tree.hydro:1683
+					// @loc tree.hydro:1715
 					a0 := r_s0
 					a1 := r_s1
 					a2 = mem64[stack + frame.l23]
 					a3 = mem64[stack + frame.l38]
 					invoke _insert_node_at
-					.L364:
+					.L369:
 				end
 			end
-			// @loc tree.hydro:1687
+			// @loc tree.hydro:1719
 			a0 := r_s0
 			a1 = mem64[stack + frame.l8]
 			a2 = mem64[stack + frame.l9]
@@ -10701,43 +10854,43 @@ _aaa:
 			t0 := r0
 			t0:32 := t0:32
 			r_s1 := t0
-			// @loc tree.hydro:1688
+			// @loc tree.hydro:1720
 			if r_s1 == 0 then
-				// @loc tree.hydro:1689
-				goto .L339
+				// @loc tree.hydro:1721
+				goto .L343
 			end
-			// @loc tree.hydro:1691
+			// @loc tree.hydro:1723
 			a0 := r_s0
 			a1 = mem64[stack + frame.l7]
 			invoke _afe_index_of
 			t0 := r0
 			t0 = sext32(t0)
 			r_s2 := t0
-			// @loc tree.hydro:1692
+			// @loc tree.hydro:1724
 			if r_s2 >=s 0 then
-				// @loc tree.hydro:1693
+				// @loc tree.hydro:1725
 				t0 := r_s2
 				t0:32 := t0:32
 				if t0 <u r_s3 then
-					// @loc tree.hydro:1694
+					// @loc tree.hydro:1726
 					r_s3 -= 1
 					r_s3:32 := r_s3:32
 				end
-				// @loc tree.hydro:1696
+				// @loc tree.hydro:1728
 				a0 := r_s0
 				t0 := r_s2
 				t0:32 := t0:32
 				a1 := t0
 				invoke _afe_remove_index
 			end
-			// @loc tree.hydro:1698
-			t0 = mem32[r_s0 + 592]
+			// @loc tree.hydro:1730
+			t0 = mem32[r_s0 + 616]
 			if r_s3 >u t0 then
-				// @loc tree.hydro:1699
-				t0 = mem32[r_s0 + 592]
+				// @loc tree.hydro:1731
+				t0 = mem32[r_s0 + 616]
 				r_s3 := t0
 			end
-			// @loc tree.hydro:1701
+			// @loc tree.hydro:1733
 			a0 := r_s0
 			a1 := r_s3
 			a2 := r_s1
@@ -10761,26 +10914,26 @@ _aaa:
 			invoke _afe_insert_at
 			t0 := r0
 			r_s2 := t0
-			// @loc tree.hydro:1702
+			// @loc tree.hydro:1734
 			a0 := r_s0
 			a1 = mem64[stack + frame.l7]
 			invoke _oe_remove_node
 			t0 := r0
 			r_s2 := t0
-			// @loc tree.hydro:1703
+			// @loc tree.hydro:1735
 			a0 := r_s0
 			a1 := r_s1
 			a2 = mem64[stack + frame.l18]
 			invoke _oe_insert_below
 			t0 := r0
 			r_s2 := t0
-			// @loc tree.hydro:1704
+			// @loc tree.hydro:1736
 			t0 = mem64[r_s0]
 			a0 := t0
 			a1 = mem64[stack + frame.l18]
 			a2 := r_s1
 			invoke dom.tb_reparent_children
-			// @loc tree.hydro:1705
+			// @loc tree.hydro:1737
 			a0 := r_s0
 			a1 = mem64[stack + frame.l18]
 			invoke _appropriate_place
@@ -10790,27 +10943,27 @@ _aaa:
 			t0 := r1
 			t0:32 := t0:32
 			r_s3 := t0
-			// @loc tree.hydro:1706
+			// @loc tree.hydro:1738
 			a0 := r_s0
 			a1 := r_s2
 			a2 := r_s1
 			a3 := r_s3
 			invoke _insert_node_at
-			goto .L346
-			.L347:
-			.L339:
+			goto .L350
+			.L351:
+			.L343:
 		end
 		ret
 	end
 
-// @hydro-local _reset_insertion_mode p *Parser tree.hydro 1714 1 0 0 8 7
-// @hydro-local _reset_insertion_mode node_idx i32 tree.hydro 1719 1 2 0 4 6
-// @hydro-local _reset_insertion_mode last bool tree.hydro 1720 1 4 0 1 6
-// @hydro-local _reset_insertion_mode cur_node u32 tree.hydro 1722 0 0 0 4 2
-// @hydro-local _reset_insertion_mode cur_atom u32 tree.hydro 1723 1 1 0 4 6
-// @hydro-local _reset_insertion_mode cur_ns u32 tree.hydro 1724 1 3 0 4 6
-// @hydro-local _reset_insertion_mode cn *dom.DomNode tree.hydro 1733 0 0 8 8 2
-// @loc tree.hydro:1714
+// @hydro-local _reset_insertion_mode p *Parser tree.hydro 1746 1 0 0 8 7
+// @hydro-local _reset_insertion_mode node_idx i32 tree.hydro 1751 1 2 0 4 6
+// @hydro-local _reset_insertion_mode last bool tree.hydro 1752 1 4 0 1 6
+// @hydro-local _reset_insertion_mode cur_node u32 tree.hydro 1754 0 0 0 4 2
+// @hydro-local _reset_insertion_mode cur_atom u32 tree.hydro 1755 1 1 0 4 6
+// @hydro-local _reset_insertion_mode cur_ns u32 tree.hydro 1756 1 3 0 4 6
+// @hydro-local _reset_insertion_mode cn *dom.DomNode tree.hydro 1765 0 0 8 8 2
+// @loc tree.hydro:1746
 align 4
 _reset_insertion_mode:
 	do
@@ -10820,96 +10973,96 @@ _reset_insertion_mode:
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
 		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l3: u64, l6: u64, e0: u64, e1: u64), align 16
 			r_s0 := a0
-			// @loc tree.hydro:1715
-			t0 = mem32[r_s0 + 576]
+			// @loc tree.hydro:1747
+			t0 = mem32[r_s0 + 600]
 			if t0 == 0 then
-				// @loc tree.hydro:1716
+				// @loc tree.hydro:1748
 				t0 = 6
-				mem16[r_s0 + 472] = t0
-				// @loc tree.hydro:1717
-				goto .L365
+				mem16[r_s0 + 496] = t0
+				// @loc tree.hydro:1749
+				goto .L370
 			end
-			// @loc tree.hydro:1719
-			t0 = mem32[r_s0 + 576]
+			// @loc tree.hydro:1751
+			t0 = mem32[r_s0 + 600]
 			t0 = sext32(t0)
 			t0 -= 1
 			t0 = sext32(t0)
 			r_s2 := t0
-			// @loc tree.hydro:1720
+			// @loc tree.hydro:1752
 			r_s4 = 0
-			// @loc tree.hydro:1721
-			.L366:
-			// @loc tree.hydro:1722
+			// @loc tree.hydro:1753
+			.L371:
+			// @loc tree.hydro:1754
 			t0 = 0
 			mem64[stack + frame.l3] = t0
-			// @loc tree.hydro:1723
+			// @loc tree.hydro:1755
 			r_s1 = 0
-			// @loc tree.hydro:1724
+			// @loc tree.hydro:1756
 			r_s3 = 0
-			// @loc tree.hydro:1725
+			// @loc tree.hydro:1757
 			if r_s2 <s 0 then
-				// @loc tree.hydro:1727
+				// @loc tree.hydro:1759
 				t0 = 6
-				mem16[r_s0 + 472] = t0
-				// @loc tree.hydro:1728
-				goto .L365
+				mem16[r_s0 + 496] = t0
+				// @loc tree.hydro:1760
+				goto .L370
 			end
-			// @loc tree.hydro:1730
+			// @loc tree.hydro:1762
 			if r_s2 == 0 then
-				// @loc tree.hydro:1731
+				// @loc tree.hydro:1763
 				r_s4 = 1
-				// @loc tree.hydro:1732
-				t0 = mem8[r_s0 + 675]
+				// @loc tree.hydro:1764
+				t0 = mem8[r_s0 + 699]
 				if t0 == 0 then
-					goto .L368
+					goto .L373
 				end
-				t0 = mem32[r_s0 + 664]
+				t0 = mem32[r_s0 + 688]
 				if t0 == 0 then
-					goto .L368
+					goto .L373
 				end
-				// @loc tree.hydro:1733
+				// @loc tree.hydro:1765
 				t0 = mem64[r_s0]
 				mem64[stack + frame.e0] = t0
-				t0 = mem32[r_s0 + 664]
+				t0 = mem32[r_s0 + 688]
 				mem64[stack + frame.e1] = t0
 				if t0 == 0 then
-					goto .L371
+					goto .L376
 				end
 				t0 = mem64[stack + frame.e0]
 				t0 = mem32[t0 + 32]
 				t1 := t0
 				t0 = mem64[stack + frame.e1]
 				if t0 <u t1 then
-					goto .L370
+					goto .L375
 				end
-				.L371:
+				.L376:
 				t0 = 0
-				goto .L369
-				.L370:
+				goto .L374
+				.L375:
 				a0 = mem64[stack + frame.e0]
 				a1 = mem64[stack + frame.e1]
 				invoke dom._node_at
 				t0 := r0
-				.L369:
+				.L374:
 				mem64[stack + frame.l6] = t0
-				// @loc tree.hydro:1734
-				t0 = mem32[r_s0 + 664]
+				// @loc tree.hydro:1766
+				t0 = mem32[r_s0 + 688]
 				mem64[stack + frame.l3] = t0
-				// @loc tree.hydro:1735
+				// @loc tree.hydro:1767
 				t0 = mem64[stack + frame.l6]
 				t0 = mem16[t0 + 2]
 				r_s1 := t0
-				// @loc tree.hydro:1736
+				// @loc tree.hydro:1768
 				t0 = mem64[stack + frame.l6]
 				t0 = mem16[t0]
 				t0 >>= 3
 				t0 &= 7
 				t0 = zext16(t0)
 				r_s3 := t0
-				goto .L372
-				.L368:
-				// @loc tree.hydro:1738
-				t0 = mem64[r_s0 + 568]
+				goto .L377
+				.L373:
+				// @loc tree.hydro:1770
+				t0 = mem64[r_s0 + 592]
 				mem64[stack + frame.e0] = t0
 				t0 = 0
 				t0 <<= 3
@@ -10917,8 +11070,8 @@ _reset_insertion_mode:
 				t0 += t1
 				t0 = mem32[t0]
 				mem64[stack + frame.l3] = t0
-				// @loc tree.hydro:1739
-				t0 = mem64[r_s0 + 568]
+				// @loc tree.hydro:1771
+				t0 = mem64[r_s0 + 592]
 				mem64[stack + frame.e0] = t0
 				t0 = 0
 				t0 <<= 3
@@ -10928,8 +11081,8 @@ _reset_insertion_mode:
 				t0 &= 65535
 				t0:32 := t0:32
 				r_s1 := t0
-				// @loc tree.hydro:1740
-				t0 = mem64[r_s0 + 568]
+				// @loc tree.hydro:1772
+				t0 = mem64[r_s0 + 592]
 				mem64[stack + frame.e0] = t0
 				t0 = 0
 				t0 <<= 3
@@ -10938,10 +11091,10 @@ _reset_insertion_mode:
 				t0 = mem32[t0 + 4]
 				t0 >>= 16
 				r_s3 := t0
-				.L372:
+				.L377:
 			else
-				// @loc tree.hydro:1743
-				t0 = mem64[r_s0 + 568]
+				// @loc tree.hydro:1775
+				t0 = mem64[r_s0 + 592]
 				mem64[stack + frame.e0] = t0
 				t0 := r_s2
 				t0 <<= 3
@@ -10949,11 +11102,11 @@ _reset_insertion_mode:
 				t0 += t1
 				t0 = mem32[t0]
 				mem64[stack + frame.l3] = t0
-				// @loc tree.hydro:1744
+				// @loc tree.hydro:1776
 				t0 := r_s2
 				t0:32 := t0:32
 				mem64[stack + frame.e0] = t0
-				t0 = mem64[r_s0 + 568]
+				t0 = mem64[r_s0 + 592]
 				mem64[stack + frame.e1] = t0
 				t0 = mem64[stack + frame.e0]
 				t0 <<= 3
@@ -10963,11 +11116,11 @@ _reset_insertion_mode:
 				t0 &= 65535
 				t0:32 := t0:32
 				r_s1 := t0
-				// @loc tree.hydro:1745
+				// @loc tree.hydro:1777
 				t0 := r_s2
 				t0:32 := t0:32
 				mem64[stack + frame.e0] = t0
-				t0 = mem64[r_s0 + 568]
+				t0 = mem64[r_s0 + 592]
 				mem64[stack + frame.e1] = t0
 				t0 = mem64[stack + frame.e0]
 				t0 <<= 3
@@ -10977,85 +11130,85 @@ _reset_insertion_mode:
 				t0 >>= 16
 				r_s3 := t0
 			end
-			// @loc tree.hydro:1747
+			// @loc tree.hydro:1779
 			if r_s3 == 0 then
-				// @loc tree.hydro:1748
+				// @loc tree.hydro:1780
 				if r_s1 == 129 then
-					goto .L374
+					goto .L379
 				end
 				if r_s1 ~= 133 then
-					goto .L373
+					goto .L378
 				end
-				.L374:
+				.L379:
 				if r_s4 ~= 0 then
-					goto .L373
+					goto .L378
 				end
-				// @loc tree.hydro:1749
+				// @loc tree.hydro:1781
 				t0 = 14
-				mem16[r_s0 + 472] = t0
-				// @loc tree.hydro:1750
-				goto .L365
-				.L373:
-				// @loc tree.hydro:1752
+				mem16[r_s0 + 496] = t0
+				// @loc tree.hydro:1782
+				goto .L370
+				.L378:
+				// @loc tree.hydro:1784
 				if r_s1 == 137 then
-					// @loc tree.hydro:1753
+					// @loc tree.hydro:1785
 					t0 = 13
-					mem16[r_s0 + 472] = t0
-					// @loc tree.hydro:1754
-					goto .L365
+					mem16[r_s0 + 496] = t0
+					// @loc tree.hydro:1786
+					goto .L370
 				end
-				// @loc tree.hydro:1756
+				// @loc tree.hydro:1788
 				if r_s1 == 128 then
-					goto .L376
+					goto .L381
 				end
 				if r_s1 == 134 then
-					goto .L376
+					goto .L381
 				end
 				if r_s1 ~= 132 then
-					goto .L375
+					goto .L380
 				end
-				.L376:
-				// @loc tree.hydro:1757
+				.L381:
+				// @loc tree.hydro:1789
 				t0 = 12
-				mem16[r_s0 + 472] = t0
-				// @loc tree.hydro:1758
-				goto .L365
-				.L375:
-				// @loc tree.hydro:1760
+				mem16[r_s0 + 496] = t0
+				// @loc tree.hydro:1790
+				goto .L370
+				.L380:
+				// @loc tree.hydro:1792
 				if r_s1 == 23 then
-					// @loc tree.hydro:1761
+					// @loc tree.hydro:1793
 					t0 = 10
-					mem16[r_s0 + 472] = t0
-					// @loc tree.hydro:1762
-					goto .L365
+					mem16[r_s0 + 496] = t0
+					// @loc tree.hydro:1794
+					goto .L370
 				end
-				// @loc tree.hydro:1764
+				// @loc tree.hydro:1796
 				if r_s1 == 28 then
-					// @loc tree.hydro:1765
+					// @loc tree.hydro:1797
 					t0 = 11
-					mem16[r_s0 + 472] = t0
-					// @loc tree.hydro:1766
-					goto .L365
+					mem16[r_s0 + 496] = t0
+					// @loc tree.hydro:1798
+					goto .L370
 				end
-				// @loc tree.hydro:1768
+				// @loc tree.hydro:1800
 				if r_s1 == 127 then
-					// @loc tree.hydro:1769
+					// @loc tree.hydro:1801
 					t0 = 8
-					mem16[r_s0 + 472] = t0
-					// @loc tree.hydro:1770
-					goto .L365
+					mem16[r_s0 + 496] = t0
+					// @loc tree.hydro:1802
+					goto .L370
 				end
-				// @loc tree.hydro:1772
+				// @loc tree.hydro:1804
 				if r_s1 == 130 then
-					// @loc tree.hydro:1773
-					t0 = mem32[r_s0 + 608]
+					// @loc tree.hydro:1805
+					t0 = mem32[r_s0 + 632]
 					if t0 == 0 then
 						t0 = 15
-						goto .L377
+						goto .L382
 					end
-					t0 = mem64[r_s0 + 600]
+					t0 = mem64[r_s0 + 624]
 					mem64[stack + frame.e0] = t0
-					t0 = mem32[r_s0 + 608]
+					t0 = mem32[r_s0 + 632]
 					t0 -= 1
 					t0:32 := t0:32
 					t0 <<= 2
@@ -11063,77 +11216,77 @@ _reset_insertion_mode:
 					t0 += t1
 					t0 = mem32[t0]
 					t0 = zext16(t0)
-					.L377:
-					mem16[r_s0 + 472] = t0
-					// @loc tree.hydro:1774
-					goto .L365
+					.L382:
+					mem16[r_s0 + 496] = t0
+					// @loc tree.hydro:1806
+					goto .L370
 				end
-				// @loc tree.hydro:1776
+				// @loc tree.hydro:1808
 				if r_s1 ~= 57 then
-					goto .L378
+					goto .L383
 				end
 				if r_s4 ~= 0 then
-					goto .L378
+					goto .L383
 				end
-				// @loc tree.hydro:1777
+				// @loc tree.hydro:1809
 				t0 = 3
-				mem16[r_s0 + 472] = t0
-				// @loc tree.hydro:1778
-				goto .L365
-				.L378:
-				// @loc tree.hydro:1780
+				mem16[r_s0 + 496] = t0
+				// @loc tree.hydro:1810
+				goto .L370
+				.L383:
+				// @loc tree.hydro:1812
 				if r_s1 == 19 then
-					// @loc tree.hydro:1781
+					// @loc tree.hydro:1813
 					t0 = 6
-					mem16[r_s0 + 472] = t0
-					// @loc tree.hydro:1782
-					goto .L365
+					mem16[r_s0 + 496] = t0
+					// @loc tree.hydro:1814
+					goto .L370
 				end
-				// @loc tree.hydro:1784
+				// @loc tree.hydro:1816
 				if r_s1 == 50 then
-					// @loc tree.hydro:1785
+					// @loc tree.hydro:1817
 					t0 = 17
-					mem16[r_s0 + 472] = t0
-					// @loc tree.hydro:1786
-					goto .L365
+					mem16[r_s0 + 496] = t0
+					// @loc tree.hydro:1818
+					goto .L370
 				end
-				// @loc tree.hydro:1788
+				// @loc tree.hydro:1820
 				if r_s1 == 61 then
-					// @loc tree.hydro:1789
-					t0 = mem32[r_s0 + 656]
+					// @loc tree.hydro:1821
+					t0 = mem32[r_s0 + 680]
 					if t0 == 0 then
-						// @loc tree.hydro:1790
+						// @loc tree.hydro:1822
 						t0 = 2
-						mem16[r_s0 + 472] = t0
+						mem16[r_s0 + 496] = t0
 					else
-						// @loc tree.hydro:1792
+						// @loc tree.hydro:1824
 						t0 = 5
-						mem16[r_s0 + 472] = t0
+						mem16[r_s0 + 496] = t0
 					end
-					// @loc tree.hydro:1794
-					goto .L365
+					// @loc tree.hydro:1826
+					goto .L370
 				end
 			end
-			// @loc tree.hydro:1797
+			// @loc tree.hydro:1829
 			if r_s4 ~= 0 then
-				// @loc tree.hydro:1798
+				// @loc tree.hydro:1830
 				t0 = 6
-				mem16[r_s0 + 472] = t0
-				// @loc tree.hydro:1799
-				goto .L365
+				mem16[r_s0 + 496] = t0
+				// @loc tree.hydro:1831
+				goto .L370
 			end
-			// @loc tree.hydro:1801
+			// @loc tree.hydro:1833
 			r_s2 -= 1
 			r_s2 = sext32(r_s2)
-			goto .L366
-			.L367:
-			.L365:
+			goto .L371
+			.L372:
+			.L370:
 		end
 		ret
 	end
 
-// @hydro-local _chunk_is_nul p const*Parser tree.hydro 1809 2 0 0 8 7
-// @loc tree.hydro:1809
+// @hydro-local _chunk_is_nul p const*Parser tree.hydro 1841 2 0 0 8 7
+// @loc tree.hydro:1841
 align 4
 _chunk_is_nul:
 	do
@@ -11142,8 +11295,8 @@ _chunk_is_nul:
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s5 @ abi.arg0
 		frame locals(e0: u64), align 16
-			// @loc tree.hydro:1810
-			t0 = mem32[r_s5 + 696]
+			// @loc tree.hydro:1842
+			t0 = mem32[r_s5 + 720]
 			t1 = 1
 			if_arch aarch64
 				cmp @t0, @t1
@@ -11154,9 +11307,9 @@ _chunk_is_nul:
 				movzx @t0:32, r10b
 			end
 			if t0 == 0 then
-				goto .L380
+				goto .L385
 			end
-			t0 = mem64[r_s5 + 688]
+			t0 = mem64[r_s5 + 712]
 			t0 = mem8[t0]
 			t1 = 0
 			if_arch aarch64
@@ -11167,16 +11320,16 @@ _chunk_is_nul:
 				sete r10b
 				movzx @t0:32, r10b
 			end
-			.L380:
+			.L385:
 			r0 := t0
-			.L379:
+			.L384:
 		end
 		ret
 	end
 
-// @hydro-local _chunk_is_ws p const*Parser tree.hydro 1813 2 0 0 8 7
-// @hydro-local _chunk_is_ws b u8 tree.hydro 1817 2 3 0 1 6
-// @loc tree.hydro:1813
+// @hydro-local _chunk_is_ws p const*Parser tree.hydro 1845 2 0 0 8 7
+// @hydro-local _chunk_is_ws b u8 tree.hydro 1849 2 3 0 1 6
+// @loc tree.hydro:1845
 align 4
 _chunk_is_ws:
 	do
@@ -11185,18 +11338,18 @@ _chunk_is_ws:
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s5 @ abi.arg0, r_s8 @ abi.arg3
 		frame locals(e0: u64), align 16
-			// @loc tree.hydro:1814
-			t0 = mem32[r_s5 + 696]
+			// @loc tree.hydro:1846
+			t0 = mem32[r_s5 + 720]
 			if t0 ~= 1 then
-				// @loc tree.hydro:1815
+				// @loc tree.hydro:1847
 				r0 = 0
-				goto .L381
+				goto .L386
 			end
-			// @loc tree.hydro:1817
-			t0 = mem64[r_s5 + 688]
+			// @loc tree.hydro:1849
+			t0 = mem64[r_s5 + 712]
 			t0 = mem8[t0]
 			r_s8 := t0
-			// @loc tree.hydro:1818
+			// @loc tree.hydro:1850
 			t0 := r_s8
 			t1 = 9
 			if_arch aarch64
@@ -11208,7 +11361,7 @@ _chunk_is_ws:
 				movzx @t0:32, r10b
 			end
 			if t0 ~= 0 then
-				goto .L385
+				goto .L390
 			end
 			t0 := r_s8
 			t1 = 10
@@ -11220,9 +11373,9 @@ _chunk_is_ws:
 				sete r10b
 				movzx @t0:32, r10b
 			end
-			.L385:
+			.L390:
 			if t0 ~= 0 then
-				goto .L384
+				goto .L389
 			end
 			t0 := r_s8
 			t1 = 12
@@ -11234,9 +11387,9 @@ _chunk_is_ws:
 				sete r10b
 				movzx @t0:32, r10b
 			end
-			.L384:
+			.L389:
 			if t0 ~= 0 then
-				goto .L383
+				goto .L388
 			end
 			t0 := r_s8
 			t1 = 13
@@ -11248,9 +11401,9 @@ _chunk_is_ws:
 				sete r10b
 				movzx @t0:32, r10b
 			end
-			.L383:
+			.L388:
 			if t0 ~= 0 then
-				goto .L382
+				goto .L387
 			end
 			t0 := r_s8
 			t1 = 32
@@ -11262,15 +11415,15 @@ _chunk_is_ws:
 				sete r10b
 				movzx @t0:32, r10b
 			end
-			.L382:
+			.L387:
 			r0 := t0
-			.L381:
+			.L386:
 		end
 		ret
 	end
 
-// @hydro-local _is_ascii_ws_byte b u8 tree.hydro 1821 2 0 0 1 7
-// @loc tree.hydro:1821
+// @hydro-local _is_ascii_ws_byte b u8 tree.hydro 1853 2 0 0 1 7
+// @loc tree.hydro:1853
 align 4
 _is_ascii_ws_byte:
 	do
@@ -11279,7 +11432,7 @@ _is_ascii_ws_byte:
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s5 @ abi.arg0
 		r_s5 = zext8(r_s5)
-		// @loc tree.hydro:1822
+		// @loc tree.hydro:1854
 		t0 := r_s5
 		t1 = 9
 		if_arch aarch64
@@ -11291,7 +11444,7 @@ _is_ascii_ws_byte:
 			movzx @t0:32, r10b
 		end
 		if t0 ~= 0 then
-			goto .L390
+			goto .L395
 		end
 		t0 := r_s5
 		t1 = 10
@@ -11303,9 +11456,9 @@ _is_ascii_ws_byte:
 			sete r10b
 			movzx @t0:32, r10b
 		end
-		.L390:
+		.L395:
 		if t0 ~= 0 then
-			goto .L389
+			goto .L394
 		end
 		t0 := r_s5
 		t1 = 12
@@ -11317,9 +11470,9 @@ _is_ascii_ws_byte:
 			sete r10b
 			movzx @t0:32, r10b
 		end
-		.L389:
+		.L394:
 		if t0 ~= 0 then
-			goto .L388
+			goto .L393
 		end
 		t0 := r_s5
 		t1 = 13
@@ -11331,57 +11484,12 @@ _is_ascii_ws_byte:
 			sete r10b
 			movzx @t0:32, r10b
 		end
-		.L388:
+		.L393:
 		if t0 ~= 0 then
-			goto .L387
-		end
-		t0 := r_s5
-		t1 = 32
-		if_arch aarch64
-			cmp @t0, @t1
-			cset @t0:32, eq
-		elseif_arch x86
-			cmp @t0, @t1
-			sete r10b
-			movzx @t0:32, r10b
-		end
-		.L387:
-		r0 := t0
-		.L386:
-		ret
-	end
-
-// @hydro-local _is_nonchar_start p const*Parser tree.hydro 1825 2 0 0 8 7
-// @hydro-local _is_nonchar_start atom u32 tree.hydro 1825 2 1 0 4 7
-// @loc tree.hydro:1825
-align 4
-_is_nonchar_start:
-	do
-		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-		let r0 @ abi.ret0, r1 @ abi.ret1
-		let t0 @ abi.t0, t1 @ abi.t1
-		let r_s5 @ abi.arg0, r_s6 @ abi.arg1
-		r_s6:32 := r_s6:32
-		// @loc tree.hydro:1826
-		t0 := r_s5
-		t0 += 480
-		t0 = mem32[t0]
-		t1 = 1
-		if_arch aarch64
-			cmp @t0, @t1
-			cset @t0:32, eq
-		elseif_arch x86
-			cmp @t0, @t1
-			sete r10b
-			movzx @t0:32, r10b
-		end
-		if t0 == 0 then
 			goto .L392
 		end
 		t0 := r_s5
-		t0 += 480
-		t0 = mem32[t0 + 8]
-		t1 := r_s6
+		t1 = 32
 		if_arch aarch64
 			cmp @t0, @t1
 			cset @t0:32, eq
@@ -11396,9 +11504,54 @@ _is_nonchar_start:
 		ret
 	end
 
-// @hydro-local _is_nonchar_end p const*Parser tree.hydro 1829 2 0 0 8 7
-// @hydro-local _is_nonchar_end atom u32 tree.hydro 1829 2 1 0 4 7
-// @loc tree.hydro:1829
+// @hydro-local _is_nonchar_start p const*Parser tree.hydro 1857 2 0 0 8 7
+// @hydro-local _is_nonchar_start atom u32 tree.hydro 1857 2 1 0 4 7
+// @loc tree.hydro:1857
+align 4
+_is_nonchar_start:
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s5 @ abi.arg0, r_s6 @ abi.arg1
+		r_s6:32 := r_s6:32
+		// @loc tree.hydro:1858
+		t0 := r_s5
+		t0 += 504
+		t0 = mem32[t0]
+		t1 = 1
+		if_arch aarch64
+			cmp @t0, @t1
+			cset @t0:32, eq
+		elseif_arch x86
+			cmp @t0, @t1
+			sete r10b
+			movzx @t0:32, r10b
+		end
+		if t0 == 0 then
+			goto .L397
+		end
+		t0 := r_s5
+		t0 += 504
+		t0 = mem32[t0 + 8]
+		t1 := r_s6
+		if_arch aarch64
+			cmp @t0, @t1
+			cset @t0:32, eq
+		elseif_arch x86
+			cmp @t0, @t1
+			sete r10b
+			movzx @t0:32, r10b
+		end
+		.L397:
+		r0 := t0
+		.L396:
+		ret
+	end
+
+// @hydro-local _is_nonchar_end p const*Parser tree.hydro 1861 2 0 0 8 7
+// @hydro-local _is_nonchar_end atom u32 tree.hydro 1861 2 1 0 4 7
+// @loc tree.hydro:1861
 align 4
 _is_nonchar_end:
 	do
@@ -11407,9 +11560,9 @@ _is_nonchar_end:
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s5 @ abi.arg0, r_s6 @ abi.arg1
 		r_s6:32 := r_s6:32
-		// @loc tree.hydro:1830
+		// @loc tree.hydro:1862
 		t0 := r_s5
-		t0 += 480
+		t0 += 504
 		t0 = mem32[t0]
 		t1 = 2
 		if_arch aarch64
@@ -11421,10 +11574,10 @@ _is_nonchar_end:
 			movzx @t0:32, r10b
 		end
 		if t0 == 0 then
-			goto .L394
+			goto .L399
 		end
 		t0 := r_s5
-		t0 += 480
+		t0 += 504
 		t0 = mem32[t0 + 8]
 		t1 := r_s6
 		if_arch aarch64
@@ -11435,14 +11588,14 @@ _is_nonchar_end:
 			sete r10b
 			movzx @t0:32, r10b
 		end
-		.L394:
+		.L399:
 		r0 := t0
-		.L393:
+		.L398:
 		ret
 	end
 
-// @hydro-local _is_start_tag p const*Parser tree.hydro 1833 2 0 0 8 7
-// @loc tree.hydro:1833
+// @hydro-local _is_start_tag p const*Parser tree.hydro 1865 2 0 0 8 7
+// @loc tree.hydro:1865
 align 4
 _is_start_tag:
 	do
@@ -11450,9 +11603,9 @@ _is_start_tag:
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s5 @ abi.arg0
-		// @loc tree.hydro:1834
+		// @loc tree.hydro:1866
 		t0 := r_s5
-		t0 += 480
+		t0 += 504
 		t0 = mem32[t0]
 		t1 = 1
 		if_arch aarch64
@@ -11464,12 +11617,12 @@ _is_start_tag:
 			movzx @t0:32, r10b
 		end
 		r0 := t0
-		.L395:
+		.L400:
 		ret
 	end
 
-// @hydro-local _is_end_tag p const*Parser tree.hydro 1837 2 0 0 8 7
-// @loc tree.hydro:1837
+// @hydro-local _is_end_tag p const*Parser tree.hydro 1869 2 0 0 8 7
+// @loc tree.hydro:1869
 align 4
 _is_end_tag:
 	do
@@ -11477,9 +11630,9 @@ _is_end_tag:
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s5 @ abi.arg0
-		// @loc tree.hydro:1838
+		// @loc tree.hydro:1870
 		t0 := r_s5
-		t0 += 480
+		t0 += 504
 		t0 = mem32[t0]
 		t1 = 2
 		if_arch aarch64
@@ -11491,30 +11644,30 @@ _is_end_tag:
 			movzx @t0:32, r10b
 		end
 		r0 := t0
-		.L396:
+		.L401:
 		ret
 	end
 
-// @hydro-local _insert_doctype_and_quirks p *Parser tree.hydro 1845 1 0 0 8 7
-// @hydro-local _insert_doctype_and_quirks name_atom u32 tree.hydro 1846 0 0 0 4 2
-// @hydro-local _insert_doctype_and_quirks np const*u8 tree.hydro 1848 1 1 0 8 6
-// @hydro-local _insert_doctype_and_quirks pub_p const*u8 tree.hydro 1851 0 0 8 8 2
-// @hydro-local _insert_doctype_and_quirks pub_l u32 tree.hydro 1852 0 0 16 4 2
-// @hydro-local _insert_doctype_and_quirks sys_p const*u8 tree.hydro 1859 0 0 24 8 2
-// @hydro-local _insert_doctype_and_quirks sys_l u32 tree.hydro 1860 1 3 0 4 6
-// @hydro-local _insert_doctype_and_quirks dt u32 tree.hydro 1867 0 0 32 4 2
-// @hydro-local _insert_doctype_and_quirks has_dt_el bool tree.hydro 1873 1 4 0 1 6
-// @hydro-local _insert_doctype_and_quirks root u32 tree.hydro 1874 0 0 40 4 2
-// @hydro-local _insert_doctype_and_quirks c u32 tree.hydro 1875 1 1 0 4 6
-// @hydro-local _insert_doctype_and_quirks cn *dom.DomNode tree.hydro 1877 1 2 0 8 6
-// @hydro-local _insert_doctype_and_quirks k u32 tree.hydro 1879 1 2 0 4 6
-// @hydro-local _insert_doctype_and_quirks _ bool tree.hydro 1888 0 0 48 1 2
-// @hydro-local _insert_doctype_and_quirks quirks u32 tree.hydro 1892 1 1 0 4 6
-// @hydro-local _insert_doctype_and_quirks name_ok bool tree.hydro 1896 1 2 0 1 6
-// @hydro-local _insert_doctype_and_quirks np2 const*u8 tree.hydro 1898 1 4 0 8 6
-// @hydro-local _insert_doctype_and_quirks nl2 u64 tree.hydro 1898 0 0 56 8 2
-// @hydro-local _insert_doctype_and_quirks sys_nonempty u32 tree.hydro 1906 1 2 0 4 6
-// @loc tree.hydro:1845
+// @hydro-local _insert_doctype_and_quirks p *Parser tree.hydro 1877 1 0 0 8 7
+// @hydro-local _insert_doctype_and_quirks name_atom u32 tree.hydro 1878 0 0 0 4 2
+// @hydro-local _insert_doctype_and_quirks np const*u8 tree.hydro 1880 1 1 0 8 6
+// @hydro-local _insert_doctype_and_quirks pub_p const*u8 tree.hydro 1883 0 0 8 8 2
+// @hydro-local _insert_doctype_and_quirks pub_l u32 tree.hydro 1884 0 0 16 4 2
+// @hydro-local _insert_doctype_and_quirks sys_p const*u8 tree.hydro 1891 0 0 24 8 2
+// @hydro-local _insert_doctype_and_quirks sys_l u32 tree.hydro 1892 1 3 0 4 6
+// @hydro-local _insert_doctype_and_quirks dt u32 tree.hydro 1899 0 0 32 4 2
+// @hydro-local _insert_doctype_and_quirks has_dt_el bool tree.hydro 1905 1 4 0 1 6
+// @hydro-local _insert_doctype_and_quirks root u32 tree.hydro 1906 0 0 40 4 2
+// @hydro-local _insert_doctype_and_quirks c u32 tree.hydro 1907 1 1 0 4 6
+// @hydro-local _insert_doctype_and_quirks cn *dom.DomNode tree.hydro 1909 1 2 0 8 6
+// @hydro-local _insert_doctype_and_quirks k u32 tree.hydro 1911 1 2 0 4 6
+// @hydro-local _insert_doctype_and_quirks _ bool tree.hydro 1920 0 0 48 1 2
+// @hydro-local _insert_doctype_and_quirks quirks u32 tree.hydro 1924 1 1 0 4 6
+// @hydro-local _insert_doctype_and_quirks name_ok bool tree.hydro 1928 1 2 0 1 6
+// @hydro-local _insert_doctype_and_quirks np2 const*u8 tree.hydro 1930 1 4 0 8 6
+// @hydro-local _insert_doctype_and_quirks nl2 u64 tree.hydro 1930 0 0 56 8 2
+// @hydro-local _insert_doctype_and_quirks sys_nonempty u32 tree.hydro 1938 1 2 0 4 6
+// @loc tree.hydro:1877
 align 4
 _insert_doctype_and_quirks:
 	do
@@ -11524,68 +11677,68 @@ _insert_doctype_and_quirks:
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
 		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, l3: u64, l4: u64, l5: u64, l7: u64, l9: u64, l13: u64, l17: u64, e0: u64, e1: u64), outargs 48, align 16
 			r_s0 := a0
-			// @loc tree.hydro:1846
+			// @loc tree.hydro:1878
 			t0 = 0
 			mem64[stack + frame.l1] = t0
-			// @loc tree.hydro:1847
+			// @loc tree.hydro:1879
 			t0 := r_s0
-			t0 += 480
+			t0 += 504
 			t0 = mem32[t0 + 28]
 			if t0 == 0 then
-				goto .L398
+				goto .L403
 			end
 			t0 := r_s0
-			t0 += 480
+			t0 += 504
 			t0 = mem32[t0 + 48]
 			if t0 <=u 0 then
-				goto .L398
+				goto .L403
 			end
-			// @loc tree.hydro:1848
+			// @loc tree.hydro:1880
 			t0 = mem64[r_s0]
 			a0 := t0
 			t0 := r_s0
-			t0 += 480
+			t0 += 504
 			t0 = mem32[t0 + 44]
 			a1 := t0
 			invoke dom.str_ptr
 			t0 := r0
 			r_s1 := t0
-			// @loc tree.hydro:1849
+			// @loc tree.hydro:1881
 			t0 = mem64[r_s0]
 			a0 := t0
 			a1 := r_s1
 			t0 := r_s0
-			t0 += 480
+			t0 += 504
 			t0 = mem32[t0 + 48]
 			a2 := t0
 			invoke dom.intern_atom
 			t0 := r0
 			t0:32 := t0:32
 			mem64[stack + frame.l1] = t0
-			.L398:
-			// @loc tree.hydro:1851
+			.L403:
+			// @loc tree.hydro:1883
 			t0 = 0
 			mem64[stack + frame.l3] = t0
-			// @loc tree.hydro:1852
+			// @loc tree.hydro:1884
 			t0 = 0
 			mem64[stack + frame.l4] = t0
-			// @loc tree.hydro:1853
+			// @loc tree.hydro:1885
 			t0 := r_s0
-			t0 += 480
+			t0 += 504
 			t0 = mem32[t0 + 32]
 			if t0 ~= 0 then
-				// @loc tree.hydro:1854
+				// @loc tree.hydro:1886
 				t0 := r_s0
-				t0 += 480
+				t0 += 504
 				t0 = mem32[t0 + 56]
 				mem64[stack + frame.l4] = t0
-				// @loc tree.hydro:1855
+				// @loc tree.hydro:1887
 				if t0 >u 0 then
-					// @loc tree.hydro:1856
+					// @loc tree.hydro:1888
 					t0 = mem64[r_s0]
 					a0 := t0
 					t0 := r_s0
-					t0 += 480
+					t0 += 504
 					t0 = mem32[t0 + 52]
 					a1 := t0
 					invoke dom.str_ptr
@@ -11593,28 +11746,28 @@ _insert_doctype_and_quirks:
 					mem64[stack + frame.l3] = t0
 				end
 			end
-			// @loc tree.hydro:1859
+			// @loc tree.hydro:1891
 			t0 = 0
 			mem64[stack + frame.l5] = t0
-			// @loc tree.hydro:1860
+			// @loc tree.hydro:1892
 			r_s3 = 0
-			// @loc tree.hydro:1861
+			// @loc tree.hydro:1893
 			t0 := r_s0
-			t0 += 480
+			t0 += 504
 			t0 = mem32[t0 + 36]
 			if t0 ~= 0 then
-				// @loc tree.hydro:1862
+				// @loc tree.hydro:1894
 				t0 := r_s0
-				t0 += 480
+				t0 += 504
 				t0 = mem32[t0 + 64]
 				r_s3 := t0
-				// @loc tree.hydro:1863
+				// @loc tree.hydro:1895
 				if r_s3 >u 0 then
-					// @loc tree.hydro:1864
+					// @loc tree.hydro:1896
 					t0 = mem64[r_s0]
 					a0 := t0
 					t0 := r_s0
-					t0 += 480
+					t0 += 504
 					t0 = mem32[t0 + 60]
 					a1 := t0
 					invoke dom.str_ptr
@@ -11622,7 +11775,7 @@ _insert_doctype_and_quirks:
 					mem64[stack + frame.l5] = t0
 				end
 			end
-			// @loc tree.hydro:1867
+			// @loc tree.hydro:1899
 			t0 = mem64[r_s0]
 			a0 := t0
 			a1 = mem64[stack + frame.l1]
@@ -11648,21 +11801,21 @@ _insert_doctype_and_quirks:
 			t0 := r0
 			t0:32 := t0:32
 			mem64[stack + frame.l7] = t0
-			// @loc tree.hydro:1868
+			// @loc tree.hydro:1900
 			if t0 == 0 then
-				// @loc tree.hydro:1869
+				// @loc tree.hydro:1901
 				t0 = 1
-				mem8[r_s0 + 680] = t0
-				// @loc tree.hydro:1870
-				goto .L397
+				mem8[r_s0 + 704] = t0
+				// @loc tree.hydro:1902
+				goto .L402
 			end
-			// @loc tree.hydro:1873
+			// @loc tree.hydro:1905
 			r_s4 = 0
-			// @loc tree.hydro:1874
+			// @loc tree.hydro:1906
 			t0 = mem64[r_s0]
 			t0 = mem32[t0 + 64]
 			mem64[stack + frame.l9] = t0
-			// @loc tree.hydro:1875
+			// @loc tree.hydro:1907
 			t0 = mem64[r_s0]
 			mem64[stack + frame.e0] = t0
 			a0 := t0
@@ -11672,61 +11825,61 @@ _insert_doctype_and_quirks:
 			mem64[stack + frame.e1] = t0
 			if t0 == 0 then
 				t0 = 0
-				goto .L399
+				goto .L404
 			end
 			t0 = mem64[stack + frame.e1]
 			t0 = mem32[t0 + 8]
-			.L399:
+			.L404:
 			r_s1 := t0
-			// @loc tree.hydro:1876
-			.L400:
+			// @loc tree.hydro:1908
+			.L405:
 			if r_s1 == 0 then
-				goto .L401
+				goto .L406
 			end
-			// @loc tree.hydro:1877
+			// @loc tree.hydro:1909
 			t0 = mem64[r_s0]
 			mem64[stack + frame.e0] = t0
 			if r_s1 == 0 then
-				goto .L404
+				goto .L409
 			end
 			t0 = mem64[stack + frame.e0]
 			t0 = mem32[t0 + 32]
 			if r_s1 <u t0 then
-				goto .L403
+				goto .L408
 			end
-			.L404:
+			.L409:
 			t0 = 0
-			goto .L402
-			.L403:
+			goto .L407
+			.L408:
 			a0 = mem64[stack + frame.e0]
 			a1 := r_s1
 			invoke dom._node_at
 			t0 := r0
-			.L402:
+			.L407:
 			r_s2 := t0
-			// @loc tree.hydro:1878
+			// @loc tree.hydro:1910
 			t0 := r_s2
 			if t0 ~= 0 then
-				// @loc tree.hydro:1879
+				// @loc tree.hydro:1911
 				t0 = mem16[r_s2]
 				t0 &= 7
 				t0 = zext16(t0)
 				r_s2 := t0
-				// @loc tree.hydro:1880
+				// @loc tree.hydro:1912
 				if r_s2 == 5 then
-					goto .L406
+					goto .L411
 				end
 				if r_s2 ~= 2 then
-					goto .L405
+					goto .L410
 				end
-				.L406:
-				// @loc tree.hydro:1881
+				.L411:
+				// @loc tree.hydro:1913
 				r_s4 = 1
-				// @loc tree.hydro:1882
-				goto .L401
-				.L405:
+				// @loc tree.hydro:1914
+				goto .L406
+				.L410:
 			end
-			// @loc tree.hydro:1885
+			// @loc tree.hydro:1917
 			t0 = mem64[r_s0]
 			mem64[stack + frame.e0] = t0
 			a0 := t0
@@ -11736,19 +11889,19 @@ _insert_doctype_and_quirks:
 			mem64[stack + frame.e1] = t0
 			if t0 == 0 then
 				t0 = 0
-				goto .L407
+				goto .L412
 			end
 			t0 = mem64[stack + frame.e1]
 			t0 = mem32[t0 + 16]
-			.L407:
+			.L412:
 			r_s1 := t0
-			goto .L400
-			.L401:
-			// @loc tree.hydro:1887
+			goto .L405
+			.L406:
+			// @loc tree.hydro:1919
 			if r_s4 ~= 0 then
-				goto .L408
+				goto .L413
 			end
-			// @loc tree.hydro:1888
+			// @loc tree.hydro:1920
 			t0 = mem64[r_s0]
 			a0 := t0
 			a1 = mem64[stack + frame.l9]
@@ -11757,95 +11910,95 @@ _insert_doctype_and_quirks:
 			invoke dom.tb_insert_node
 			t0 := r0
 			mem64[stack + frame.l13] = t0
-			.L408:
-			// @loc tree.hydro:1890
+			.L413:
+			// @loc tree.hydro:1922
 			t0 = mem64[r_s0]
 			t0 += 68
 			t1 := t0
 			t0 = mem64[stack + frame.l7]
 			mem32[t1] = t0
-			// @loc tree.hydro:1892
+			// @loc tree.hydro:1924
 			r_s1 = 0
-			// @loc tree.hydro:1893
+			// @loc tree.hydro:1925
 			t0 := r_s0
-			t0 += 480
+			t0 += 504
 			t0 = mem32[t0 + 40]
 			if t0 ~= 0 then
-				// @loc tree.hydro:1894
+				// @loc tree.hydro:1926
 				r_s1 = 1
 			else
-				// @loc tree.hydro:1896
+				// @loc tree.hydro:1928
 				r_s2 = 0
-				// @loc tree.hydro:1897
+				// @loc tree.hydro:1929
 				t0 = mem64[stack + frame.l1]
 				if t0 ~= 0 then
-					// @loc tree.hydro:1898
+					// @loc tree.hydro:1930
 					t0 = mem64[r_s0]
 					a0 := t0
 					a1 = mem64[stack + frame.l1]
 					invoke dom.atom_str
 					r_s4 := r0
 					mem64[stack + frame.l17] = r1
-					// @loc tree.hydro:1899
+					// @loc tree.hydro:1931
 					t0 := r1
 					if t0 ~= 4 then
-						goto .L409
+						goto .L414
 					end
 					a0 := r_s4
-					addr.near @t0, _hstr_7434
+					addr @t0, _hstr_7554
 					a1 := t0
 					a2 = 4
 					invoke mem.eq
 					t0 := r0
 					if t0 == 0 then
-						goto .L409
+						goto .L414
 					end
-					// @loc tree.hydro:1900
+					// @loc tree.hydro:1932
 					r_s2 = 1
-					.L409:
+					.L414:
 				end
-				// @loc tree.hydro:1903
+				// @loc tree.hydro:1935
 				if r_s2 ~= 0 then
-					goto .L410
+					goto .L415
 				end
-				// @loc tree.hydro:1904
+				// @loc tree.hydro:1936
 				r_s1 = 1
-				goto .L411
-				.L410:
-				// @loc tree.hydro:1906
+				goto .L416
+				.L415:
+				// @loc tree.hydro:1938
 				r_s2 = 0
-				// @loc tree.hydro:1907
+				// @loc tree.hydro:1939
 				t0 := r_s0
-				t0 += 480
+				t0 += 504
 				t0 = mem32[t0 + 36]
 				if t0 == 0 then
-					goto .L412
+					goto .L417
 				end
 				if r_s3 <=u 0 then
-					goto .L412
+					goto .L417
 				end
-				// @loc tree.hydro:1908
+				// @loc tree.hydro:1940
 				r_s2 = 1
-				.L412:
-				// @loc tree.hydro:1910
+				.L417:
+				// @loc tree.hydro:1942
 				if r_s2 ~= 0 then
-					// @loc tree.hydro:1911
+					// @loc tree.hydro:1943
 					a0 = mem64[stack + frame.l5]
 					t0 := r_s3
 					a1 := t0
-					addr.near @t0, _hstr_7482
+					addr @t0, _hstr_7602
 					a2 := t0
 					a3 = 58
 					invoke _ci_bytes_eq
 					t0 := r0
 					if t0 ~= 0 then
-						// @loc tree.hydro:1912
+						// @loc tree.hydro:1944
 						r_s1 = 1
 					end
 				end
-				// @loc tree.hydro:1915
+				// @loc tree.hydro:1947
 				if r_s1 == 0 then
-					// @loc tree.hydro:1916
+					// @loc tree.hydro:1948
 					a0 = mem64[stack + frame.l3]
 					t0 = mem64[stack + frame.l4]
 					a1 := t0
@@ -11855,26 +12008,26 @@ _insert_doctype_and_quirks:
 					t0:32 := t0:32
 					r_s1 := t0
 				end
-				.L411:
+				.L416:
 			end
-			// @loc tree.hydro:1920
+			// @loc tree.hydro:1952
 			t0 := r_s1
 			t0 = zext8(t0)
-			mem8[r_s0 + 684] = t0
-			// @loc tree.hydro:1921
+			mem8[r_s0 + 708] = t0
+			// @loc tree.hydro:1953
 			t0 = mem64[r_s0]
 			t0 += 72
 			t1 := t0
 			t0 := r_s1
 			mem32[t1] = t0
-			.L397:
+			.L402:
 		end
 		ret
 	end
 
-// @hydro-local _mode_initial p *Parser tree.hydro 1928 1 0 0 8 7
-// @hydro-local _mode_initial k u32 tree.hydro 1929 1 1 0 4 6
-// @loc tree.hydro:1928
+// @hydro-local _mode_initial p *Parser tree.hydro 1960 1 0 0 8 7
+// @hydro-local _mode_initial k u32 tree.hydro 1961 1 1 0 4 6
+// @loc tree.hydro:1960
 align 4
 _mode_initial:
 	do
@@ -11884,20 +12037,20 @@ _mode_initial:
 		let r_s0 @ abi.s0, r_s1 @ abi.s1
 		frame save abi.lr, abi.s0, abi.s1, locals(e0: u64, e1: u64), align 16
 			r_s0 := a0
-			// @loc tree.hydro:1929
+			// @loc tree.hydro:1961
 			t0 := r_s0
-			t0 += 480
+			t0 += 504
 			t0 = mem32[t0]
 			r_s1 := t0
-			// @loc tree.hydro:1930
+			// @loc tree.hydro:1962
 			if r_s1 == 5 then
-				// @loc tree.hydro:1931
-				t0 = mem32[r_s0 + 696]
+				// @loc tree.hydro:1963
+				t0 = mem32[r_s0 + 720]
 				if t0 ~= 1 then
 					t0 = 0
-					goto .L414
+					goto .L419
 				end
-				t0 = mem64[r_s0 + 688]
+				t0 = mem64[r_s0 + 712]
 				t0 = mem8[t0]
 				mem64[stack + frame.e0] = t0
 				t1 = 9
@@ -11910,7 +12063,7 @@ _mode_initial:
 					movzx @t0:32, r10b
 				end
 				if t0 ~= 0 then
-					goto .L418
+					goto .L423
 				end
 				t0 = mem64[stack + frame.e0]
 				t1 = 10
@@ -11922,9 +12075,9 @@ _mode_initial:
 					sete r10b
 					movzx @t0:32, r10b
 				end
-				.L418:
+				.L423:
 				if t0 ~= 0 then
-					goto .L417
+					goto .L422
 				end
 				t0 = mem64[stack + frame.e0]
 				t1 = 12
@@ -11936,9 +12089,9 @@ _mode_initial:
 					sete r10b
 					movzx @t0:32, r10b
 				end
-				.L417:
+				.L422:
 				if t0 ~= 0 then
-					goto .L416
+					goto .L421
 				end
 				t0 = mem64[stack + frame.e0]
 				t1 = 13
@@ -11950,9 +12103,9 @@ _mode_initial:
 					sete r10b
 					movzx @t0:32, r10b
 				end
-				.L416:
+				.L421:
 				if t0 ~= 0 then
-					goto .L415
+					goto .L420
 				end
 				t0 = mem64[stack + frame.e0]
 				t1 = 32
@@ -11964,128 +12117,140 @@ _mode_initial:
 					sete r10b
 					movzx @t0:32, r10b
 				end
-				.L415:
-				.L414:
+				.L420:
+				.L419:
 				if t0 ~= 0 then
-					// @loc tree.hydro:1932
-					goto .L413
+					// @loc tree.hydro:1964
+					goto .L418
 				end
-				// @loc tree.hydro:1934
+				// @loc tree.hydro:1966
+				a0 := r_s0
+				a1 = 19
+				invoke _tree_err
+				// @loc tree.hydro:1967
 				t0 = 1
 				t0 = zext8(t0)
-				mem8[r_s0 + 684] = t0
-				// @loc tree.hydro:1935
+				mem8[r_s0 + 708] = t0
+				// @loc tree.hydro:1968
 				t0 = mem64[r_s0]
 				t0 += 72
 				t1 := t0
 				t0 = 1
 				mem32[t1] = t0
-				// @loc tree.hydro:1936
+				// @loc tree.hydro:1969
 				t0 = 1
-				mem16[r_s0 + 472] = t0
-				// @loc tree.hydro:1937
+				mem16[r_s0 + 496] = t0
+				// @loc tree.hydro:1970
 				t0 = 1
-				mem8[r_s0 + 676] = t0
-				// @loc tree.hydro:1938
-				goto .L413
+				mem8[r_s0 + 700] = t0
+				// @loc tree.hydro:1971
+				goto .L418
 			end
-			// @loc tree.hydro:1940
+			// @loc tree.hydro:1973
 			if r_s1 == 3 then
-				// @loc tree.hydro:1941
+				// @loc tree.hydro:1974
 				a0 := r_s0
 				t0 = mem64[r_s0]
 				t0 = mem32[t0 + 64]
 				a1 := t0
 				a2 = 0
 				invoke _insert_comment_at
-				// @loc tree.hydro:1942
-				goto .L413
+				// @loc tree.hydro:1975
+				goto .L418
 			end
-			// @loc tree.hydro:1944
+			// @loc tree.hydro:1977
 			if r_s1 == 6 then
-				// @loc tree.hydro:1945
+				// @loc tree.hydro:1978
 				a0 := r_s0
 				t0 = mem64[r_s0]
 				t0 = mem32[t0 + 64]
 				a1 := t0
 				a2 = 0
 				invoke _insert_pi_at
-				// @loc tree.hydro:1946
-				goto .L413
+				// @loc tree.hydro:1979
+				goto .L418
 			end
-			// @loc tree.hydro:1948
+			// @loc tree.hydro:1981
 			if r_s1 == 4 then
-				// @loc tree.hydro:1949
+				// @loc tree.hydro:1982
 				a0 := r_s0
 				invoke _insert_doctype_and_quirks
-				// @loc tree.hydro:1950
+				// @loc tree.hydro:1983
 				t0 = 1
-				mem16[r_s0 + 472] = t0
-				// @loc tree.hydro:1951
-				goto .L413
+				mem16[r_s0 + 496] = t0
+				// @loc tree.hydro:1984
+				goto .L418
 			end
-			// @loc tree.hydro:1953
+			// @loc tree.hydro:1986
 			if r_s1 == 0 then
-				// @loc tree.hydro:1954
+				// @loc tree.hydro:1987
+				a0 := r_s0
+				a1 = 19
+				invoke _tree_err
+				// @loc tree.hydro:1988
 				t0 = 1
 				t0 = zext8(t0)
-				mem8[r_s0 + 684] = t0
-				// @loc tree.hydro:1955
+				mem8[r_s0 + 708] = t0
+				// @loc tree.hydro:1989
 				t0 = mem64[r_s0]
 				t0 += 72
 				t1 := t0
 				t0 = 1
 				mem32[t1] = t0
-				// @loc tree.hydro:1956
+				// @loc tree.hydro:1990
 				t0 = 1
-				mem16[r_s0 + 472] = t0
-				// @loc tree.hydro:1957
+				mem16[r_s0 + 496] = t0
+				// @loc tree.hydro:1991
 				t0 = 1
-				mem8[r_s0 + 676] = t0
-				// @loc tree.hydro:1958
-				goto .L413
+				mem8[r_s0 + 700] = t0
+				// @loc tree.hydro:1992
+				goto .L418
 			end
-			// @loc tree.hydro:1961
+			// @loc tree.hydro:1995
+			a0 := r_s0
+			a1 = 19
+			invoke _tree_err
+			// @loc tree.hydro:1996
 			t0 = 1
 			t0 = zext8(t0)
-			mem8[r_s0 + 684] = t0
-			// @loc tree.hydro:1962
+			mem8[r_s0 + 708] = t0
+			// @loc tree.hydro:1997
 			t0 = mem64[r_s0]
 			t0 += 72
 			t1 := t0
 			t0 = 1
 			mem32[t1] = t0
-			// @loc tree.hydro:1963
+			// @loc tree.hydro:1998
 			t0 = 1
-			mem16[r_s0 + 472] = t0
-			// @loc tree.hydro:1964
+			mem16[r_s0 + 496] = t0
+			// @loc tree.hydro:1999
 			t0 = 1
-			mem8[r_s0 + 676] = t0
-			.L413:
+			mem8[r_s0 + 700] = t0
+			.L418:
 		end
 		ret
 	end
 
-// @hydro-local _mode_before_html p *Parser tree.hydro 1967 1 0 0 8 7
-// @hydro-local _mode_before_html k u32 tree.hydro 1968 1 1 0 4 6
-// @hydro-local _mode_before_html el u32 tree.hydro 1985 1 2 0 4 6
-// @hydro-local _mode_before_html _ bool tree.hydro 1989 0 0 0 1 2
-// @hydro-local _mode_before_html _p bool tree.hydro 1990 0 0 8 1 2
-// @hydro-local _mode_before_html a u32 tree.hydro 1997 1 2 0 4 6
-// @hydro-local _mode_before_html el u32 tree.hydro 1999 1 2 0 4 6
-// @hydro-local _mode_before_html _ bool tree.hydro 2003 0 0 16 1 2
-// @hydro-local _mode_before_html _p bool tree.hydro 2004 0 0 24 1 2
-// @hydro-local _mode_before_html el2 u32 tree.hydro 2010 1 2 0 4 6
-// @hydro-local _mode_before_html _ bool tree.hydro 2014 0 0 32 1 2
-// @hydro-local _mode_before_html _p2 bool tree.hydro 2015 0 0 40 1 2
-// @hydro-local _mode_before_html a u32 tree.hydro 2022 1 1 0 4 6
-// @hydro-local _mode_before_html el u32 tree.hydro 2024 1 1 0 4 6
-// @hydro-local _mode_before_html _ bool tree.hydro 2028 0 0 48 1 2
-// @hydro-local _mode_before_html _p bool tree.hydro 2029 0 0 56 1 2
-// @hydro-local _mode_before_html el u32 tree.hydro 2038 1 1 0 4 6
-// @hydro-local _mode_before_html _ bool tree.hydro 2042 0 0 64 1 2
-// @hydro-local _mode_before_html _p bool tree.hydro 2043 0 0 72 1 2
-// @loc tree.hydro:1967
+// @hydro-local _mode_before_html p *Parser tree.hydro 2002 1 0 0 8 7
+// @hydro-local _mode_before_html k u32 tree.hydro 2003 1 1 0 4 6
+// @hydro-local _mode_before_html el u32 tree.hydro 2021 1 2 0 4 6
+// @hydro-local _mode_before_html _ bool tree.hydro 2025 0 0 0 1 2
+// @hydro-local _mode_before_html _p bool tree.hydro 2026 0 0 8 1 2
+// @hydro-local _mode_before_html a u32 tree.hydro 2033 1 2 0 4 6
+// @hydro-local _mode_before_html el u32 tree.hydro 2035 1 2 0 4 6
+// @hydro-local _mode_before_html _ bool tree.hydro 2039 0 0 16 1 2
+// @hydro-local _mode_before_html _p bool tree.hydro 2040 0 0 24 1 2
+// @hydro-local _mode_before_html el2 u32 tree.hydro 2046 1 2 0 4 6
+// @hydro-local _mode_before_html _ bool tree.hydro 2050 0 0 32 1 2
+// @hydro-local _mode_before_html _p2 bool tree.hydro 2051 0 0 40 1 2
+// @hydro-local _mode_before_html a u32 tree.hydro 2058 1 1 0 4 6
+// @hydro-local _mode_before_html el u32 tree.hydro 2060 1 1 0 4 6
+// @hydro-local _mode_before_html _ bool tree.hydro 2064 0 0 48 1 2
+// @hydro-local _mode_before_html _p bool tree.hydro 2065 0 0 56 1 2
+// @hydro-local _mode_before_html el u32 tree.hydro 2074 1 1 0 4 6
+// @hydro-local _mode_before_html _ bool tree.hydro 2078 0 0 64 1 2
+// @hydro-local _mode_before_html _p bool tree.hydro 2079 0 0 72 1 2
+// @loc tree.hydro:2002
 align 4
 _mode_before_html:
 	do
@@ -12095,51 +12260,55 @@ _mode_before_html:
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
 		frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(l3: u64, l4: u64, l7: u64, l8: u64, l10: u64, l11: u64, l14: u64, l15: u64, l17: u64, l18: u64), align 16
 			r_s0 := a0
-			// @loc tree.hydro:1968
+			// @loc tree.hydro:2003
 			t0 := r_s0
-			t0 += 480
+			t0 += 504
 			t0 = mem32[t0]
 			r_s1 := t0
-			// @loc tree.hydro:1969
+			// @loc tree.hydro:2004
 			if r_s1 == 4 then
-				// @loc tree.hydro:1970
-				goto .L419
+				// @loc tree.hydro:2005
+				a0 := r_s0
+				a1 = 22
+				invoke _tree_err
+				// @loc tree.hydro:2006
+				goto .L424
 			end
-			// @loc tree.hydro:1972
+			// @loc tree.hydro:2008
 			if r_s1 == 3 then
-				// @loc tree.hydro:1973
+				// @loc tree.hydro:2009
 				a0 := r_s0
 				t0 = mem64[r_s0]
 				t0 = mem32[t0 + 64]
 				a1 := t0
 				a2 = 0
 				invoke _insert_comment_at
-				// @loc tree.hydro:1974
-				goto .L419
+				// @loc tree.hydro:2010
+				goto .L424
 			end
-			// @loc tree.hydro:1976
+			// @loc tree.hydro:2012
 			if r_s1 == 6 then
-				// @loc tree.hydro:1977
+				// @loc tree.hydro:2013
 				a0 := r_s0
 				t0 = mem64[r_s0]
 				t0 = mem32[t0 + 64]
 				a1 := t0
 				a2 = 0
 				invoke _insert_pi_at
-				// @loc tree.hydro:1978
-				goto .L419
+				// @loc tree.hydro:2014
+				goto .L424
 			end
-			// @loc tree.hydro:1980
+			// @loc tree.hydro:2016
 			if r_s1 == 5 then
-				// @loc tree.hydro:1981
+				// @loc tree.hydro:2017
 				a0 := r_s0
 				invoke _chunk_is_ws
 				t0 := r0
 				if t0 ~= 0 then
-					// @loc tree.hydro:1982
-					goto .L419
+					// @loc tree.hydro:2018
+					goto .L424
 				end
-				// @loc tree.hydro:1985
+				// @loc tree.hydro:2021
 				a0 := r_s0
 				a1 = 61
 				a2 = 0
@@ -12148,12 +12317,12 @@ _mode_before_html:
 				t0 := r0
 				t0:32 := t0:32
 				r_s2 := t0
-				// @loc tree.hydro:1986
+				// @loc tree.hydro:2022
 				if r_s2 == 0 then
-					// @loc tree.hydro:1987
-					goto .L419
+					// @loc tree.hydro:2023
+					goto .L424
 				end
-				// @loc tree.hydro:1989
+				// @loc tree.hydro:2025
 				t0 = mem64[r_s0]
 				a0 := t0
 				t0 = mem64[r_s0]
@@ -12164,34 +12333,34 @@ _mode_before_html:
 				invoke dom.tb_insert_node
 				t0 := r0
 				mem64[stack + frame.l3] = t0
-				// @loc tree.hydro:1990
+				// @loc tree.hydro:2026
 				a0 := r_s0
 				a1 := r_s2
 				invoke _oe_push
 				t0 := r0
 				mem64[stack + frame.l4] = t0
-				// @loc tree.hydro:1991
+				// @loc tree.hydro:2027
 				t0 := r_s2
-				mem32[r_s0 + 668] = t0
-				// @loc tree.hydro:1992
+				mem32[r_s0 + 692] = t0
+				// @loc tree.hydro:2028
 				t0 = 2
-				mem16[r_s0 + 472] = t0
-				// @loc tree.hydro:1993
+				mem16[r_s0 + 496] = t0
+				// @loc tree.hydro:2029
 				t0 = 1
-				mem8[r_s0 + 676] = t0
-				// @loc tree.hydro:1994
-				goto .L419
+				mem8[r_s0 + 700] = t0
+				// @loc tree.hydro:2030
+				goto .L424
 			end
-			// @loc tree.hydro:1996
+			// @loc tree.hydro:2032
 			if r_s1 == 1 then
-				// @loc tree.hydro:1997
+				// @loc tree.hydro:2033
 				t0 := r_s0
-				t0 += 480
+				t0 += 504
 				t0 = mem32[t0 + 8]
 				r_s2 := t0
-				// @loc tree.hydro:1998
+				// @loc tree.hydro:2034
 				if r_s2 == 61 then
-					// @loc tree.hydro:1999
+					// @loc tree.hydro:2035
 					a0 := r_s0
 					a1 = 61
 					a2 = 0
@@ -12200,12 +12369,12 @@ _mode_before_html:
 					t0 := r0
 					t0:32 := t0:32
 					r_s2 := t0
-					// @loc tree.hydro:2000
+					// @loc tree.hydro:2036
 					if r_s2 == 0 then
-						// @loc tree.hydro:2001
-						goto .L419
+						// @loc tree.hydro:2037
+						goto .L424
 					end
-					// @loc tree.hydro:2003
+					// @loc tree.hydro:2039
 					t0 = mem64[r_s0]
 					a0 := t0
 					t0 = mem64[r_s0]
@@ -12216,22 +12385,22 @@ _mode_before_html:
 					invoke dom.tb_insert_node
 					t0 := r0
 					mem64[stack + frame.l7] = t0
-					// @loc tree.hydro:2004
+					// @loc tree.hydro:2040
 					a0 := r_s0
 					a1 := r_s2
 					invoke _oe_push
 					t0 := r0
 					mem64[stack + frame.l8] = t0
-					// @loc tree.hydro:2005
+					// @loc tree.hydro:2041
 					t0 := r_s2
-					mem32[r_s0 + 668] = t0
-					// @loc tree.hydro:2006
+					mem32[r_s0 + 692] = t0
+					// @loc tree.hydro:2042
 					t0 = 2
-					mem16[r_s0 + 472] = t0
-					// @loc tree.hydro:2007
-					goto .L419
+					mem16[r_s0 + 496] = t0
+					// @loc tree.hydro:2043
+					goto .L424
 				end
-				// @loc tree.hydro:2010
+				// @loc tree.hydro:2046
 				a0 := r_s0
 				a1 = 61
 				a2 = 0
@@ -12240,12 +12409,12 @@ _mode_before_html:
 				t0 := r0
 				t0:32 := t0:32
 				r_s2 := t0
-				// @loc tree.hydro:2011
+				// @loc tree.hydro:2047
 				if r_s2 == 0 then
-					// @loc tree.hydro:2012
-					goto .L419
+					// @loc tree.hydro:2048
+					goto .L424
 				end
-				// @loc tree.hydro:2014
+				// @loc tree.hydro:2050
 				t0 = mem64[r_s0]
 				a0 := t0
 				t0 = mem64[r_s0]
@@ -12256,46 +12425,46 @@ _mode_before_html:
 				invoke dom.tb_insert_node
 				t0 := r0
 				mem64[stack + frame.l10] = t0
-				// @loc tree.hydro:2015
+				// @loc tree.hydro:2051
 				a0 := r_s0
 				a1 := r_s2
 				invoke _oe_push
 				t0 := r0
 				mem64[stack + frame.l11] = t0
-				// @loc tree.hydro:2016
+				// @loc tree.hydro:2052
 				t0 := r_s2
-				mem32[r_s0 + 668] = t0
-				// @loc tree.hydro:2017
+				mem32[r_s0 + 692] = t0
+				// @loc tree.hydro:2053
 				t0 = 2
-				mem16[r_s0 + 472] = t0
-				// @loc tree.hydro:2018
+				mem16[r_s0 + 496] = t0
+				// @loc tree.hydro:2054
 				t0 = 1
-				mem8[r_s0 + 676] = t0
-				// @loc tree.hydro:2019
-				goto .L419
+				mem8[r_s0 + 700] = t0
+				// @loc tree.hydro:2055
+				goto .L424
 			end
-			// @loc tree.hydro:2021
+			// @loc tree.hydro:2057
 			if r_s1 == 2 then
-				// @loc tree.hydro:2022
+				// @loc tree.hydro:2058
 				t0 := r_s0
-				t0 += 480
+				t0 += 504
 				t0 = mem32[t0 + 8]
 				r_s1 := t0
-				// @loc tree.hydro:2023
+				// @loc tree.hydro:2059
 				if r_s1 == 57 then
-					goto .L421
+					goto .L426
 				end
 				if r_s1 == 19 then
-					goto .L421
+					goto .L426
 				end
 				if r_s1 == 61 then
-					goto .L421
+					goto .L426
 				end
 				if r_s1 ~= 20 then
-					goto .L420
+					goto .L425
 				end
-				.L421:
-				// @loc tree.hydro:2024
+				.L426:
+				// @loc tree.hydro:2060
 				a0 := r_s0
 				a1 = 61
 				a2 = 0
@@ -12304,12 +12473,12 @@ _mode_before_html:
 				t0 := r0
 				t0:32 := t0:32
 				r_s1 := t0
-				// @loc tree.hydro:2025
+				// @loc tree.hydro:2061
 				if r_s1 == 0 then
-					// @loc tree.hydro:2026
-					goto .L419
+					// @loc tree.hydro:2062
+					goto .L424
 				end
-				// @loc tree.hydro:2028
+				// @loc tree.hydro:2064
 				t0 = mem64[r_s0]
 				a0 := t0
 				t0 = mem64[r_s0]
@@ -12320,28 +12489,28 @@ _mode_before_html:
 				invoke dom.tb_insert_node
 				t0 := r0
 				mem64[stack + frame.l14] = t0
-				// @loc tree.hydro:2029
+				// @loc tree.hydro:2065
 				a0 := r_s0
 				a1 := r_s1
 				invoke _oe_push
 				t0 := r0
 				mem64[stack + frame.l15] = t0
-				// @loc tree.hydro:2030
+				// @loc tree.hydro:2066
 				t0 := r_s1
-				mem32[r_s0 + 668] = t0
-				// @loc tree.hydro:2031
+				mem32[r_s0 + 692] = t0
+				// @loc tree.hydro:2067
 				t0 = 2
-				mem16[r_s0 + 472] = t0
-				// @loc tree.hydro:2032
+				mem16[r_s0 + 496] = t0
+				// @loc tree.hydro:2068
 				t0 = 1
-				mem8[r_s0 + 676] = t0
-				// @loc tree.hydro:2033
-				goto .L419
-				.L420:
-				// @loc tree.hydro:2035
-				goto .L419
+				mem8[r_s0 + 700] = t0
+				// @loc tree.hydro:2069
+				goto .L424
+				.L425:
+				// @loc tree.hydro:2071
+				goto .L424
 			end
-			// @loc tree.hydro:2038
+			// @loc tree.hydro:2074
 			a0 := r_s0
 			a1 = 61
 			a2 = 0
@@ -12350,12 +12519,12 @@ _mode_before_html:
 			t0 := r0
 			t0:32 := t0:32
 			r_s1 := t0
-			// @loc tree.hydro:2039
+			// @loc tree.hydro:2075
 			if r_s1 == 0 then
-				// @loc tree.hydro:2040
-				goto .L419
+				// @loc tree.hydro:2076
+				goto .L424
 			end
-			// @loc tree.hydro:2042
+			// @loc tree.hydro:2078
 			t0 = mem64[r_s0]
 			a0 := t0
 			t0 = mem64[r_s0]
@@ -12366,36 +12535,36 @@ _mode_before_html:
 			invoke dom.tb_insert_node
 			t0 := r0
 			mem64[stack + frame.l17] = t0
-			// @loc tree.hydro:2043
+			// @loc tree.hydro:2079
 			a0 := r_s0
 			a1 := r_s1
 			invoke _oe_push
 			t0 := r0
 			mem64[stack + frame.l18] = t0
-			// @loc tree.hydro:2044
+			// @loc tree.hydro:2080
 			t0 := r_s1
-			mem32[r_s0 + 668] = t0
-			// @loc tree.hydro:2045
+			mem32[r_s0 + 692] = t0
+			// @loc tree.hydro:2081
 			t0 = 2
-			mem16[r_s0 + 472] = t0
-			// @loc tree.hydro:2046
+			mem16[r_s0 + 496] = t0
+			// @loc tree.hydro:2082
 			t0 = 1
-			mem8[r_s0 + 676] = t0
-			.L419:
+			mem8[r_s0 + 700] = t0
+			.L424:
 		end
 		ret
 	end
 
-// @hydro-local _mode_before_head p *Parser tree.hydro 2049 1 0 0 8 7
-// @hydro-local _mode_before_head k u32 tree.hydro 2050 1 1 0 4 6
-// @hydro-local _mode_before_head el u32 tree.hydro 2055 1 2 0 4 6
-// @hydro-local _mode_before_head a u32 tree.hydro 2075 1 2 0 4 6
-// @hydro-local _mode_before_head el u32 tree.hydro 2081 1 2 0 4 6
-// @hydro-local _mode_before_head el2 u32 tree.hydro 2088 1 2 0 4 6
-// @hydro-local _mode_before_head a u32 tree.hydro 2097 1 1 0 4 6
-// @hydro-local _mode_before_head el u32 tree.hydro 2099 1 1 0 4 6
-// @hydro-local _mode_before_head el u32 tree.hydro 2110 1 1 0 4 6
-// @loc tree.hydro:2049
+// @hydro-local _mode_before_head p *Parser tree.hydro 2085 1 0 0 8 7
+// @hydro-local _mode_before_head k u32 tree.hydro 2086 1 1 0 4 6
+// @hydro-local _mode_before_head el u32 tree.hydro 2091 1 2 0 4 6
+// @hydro-local _mode_before_head a u32 tree.hydro 2112 1 2 0 4 6
+// @hydro-local _mode_before_head el u32 tree.hydro 2118 1 2 0 4 6
+// @hydro-local _mode_before_head el2 u32 tree.hydro 2125 1 2 0 4 6
+// @hydro-local _mode_before_head a u32 tree.hydro 2134 1 1 0 4 6
+// @hydro-local _mode_before_head el u32 tree.hydro 2136 1 1 0 4 6
+// @hydro-local _mode_before_head el u32 tree.hydro 2147 1 1 0 4 6
+// @loc tree.hydro:2085
 align 4
 _mode_before_head:
 	do
@@ -12405,20 +12574,20 @@ _mode_before_head:
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
 		frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(e0: u64, e1: u64), align 16
 			r_s0 := a0
-			// @loc tree.hydro:2050
+			// @loc tree.hydro:2086
 			t0 := r_s0
-			t0 += 480
+			t0 += 504
 			t0 = mem32[t0]
 			r_s1 := t0
-			// @loc tree.hydro:2051
+			// @loc tree.hydro:2087
 			if r_s1 == 5 then
-				// @loc tree.hydro:2052
-				t0 = mem32[r_s0 + 696]
+				// @loc tree.hydro:2088
+				t0 = mem32[r_s0 + 720]
 				if t0 ~= 1 then
 					t0 = 0
-					goto .L423
+					goto .L428
 				end
-				t0 = mem64[r_s0 + 688]
+				t0 = mem64[r_s0 + 712]
 				t0 = mem8[t0]
 				mem64[stack + frame.e0] = t0
 				t1 = 9
@@ -12431,7 +12600,7 @@ _mode_before_head:
 					movzx @t0:32, r10b
 				end
 				if t0 ~= 0 then
-					goto .L427
+					goto .L432
 				end
 				t0 = mem64[stack + frame.e0]
 				t1 = 10
@@ -12443,9 +12612,9 @@ _mode_before_head:
 					sete r10b
 					movzx @t0:32, r10b
 				end
-				.L427:
+				.L432:
 				if t0 ~= 0 then
-					goto .L426
+					goto .L431
 				end
 				t0 = mem64[stack + frame.e0]
 				t1 = 12
@@ -12457,9 +12626,9 @@ _mode_before_head:
 					sete r10b
 					movzx @t0:32, r10b
 				end
-				.L426:
+				.L431:
 				if t0 ~= 0 then
-					goto .L425
+					goto .L430
 				end
 				t0 = mem64[stack + frame.e0]
 				t1 = 13
@@ -12471,9 +12640,9 @@ _mode_before_head:
 					sete r10b
 					movzx @t0:32, r10b
 				end
-				.L425:
+				.L430:
 				if t0 ~= 0 then
-					goto .L424
+					goto .L429
 				end
 				t0 = mem64[stack + frame.e0]
 				t1 = 32
@@ -12485,209 +12654,218 @@ _mode_before_head:
 					sete r10b
 					movzx @t0:32, r10b
 				end
-				.L424:
-				.L423:
+				.L429:
+				.L428:
 				if t0 ~= 0 then
-					// @loc tree.hydro:2053
-					goto .L422
+					// @loc tree.hydro:2089
+					goto .L427
 				end
-				// @loc tree.hydro:2055
+				// @loc tree.hydro:2091
 				a0 := r_s0
 				a1 = 57
 				invoke _insert_html_synthetic
 				t0 := r0
 				t0:32 := t0:32
 				r_s2 := t0
-				// @loc tree.hydro:2056
+				// @loc tree.hydro:2092
 				if r_s2 ~= 0 then
-					// @loc tree.hydro:2057
+					// @loc tree.hydro:2093
 					t0 := r_s2
-					mem32[r_s0 + 656] = t0
+					mem32[r_s0 + 680] = t0
 				end
-				// @loc tree.hydro:2059
+				// @loc tree.hydro:2095
 				t0 = 3
-				mem16[r_s0 + 472] = t0
-				// @loc tree.hydro:2060
+				mem16[r_s0 + 496] = t0
+				// @loc tree.hydro:2096
 				t0 = 1
-				mem8[r_s0 + 676] = t0
-				// @loc tree.hydro:2061
-				goto .L422
+				mem8[r_s0 + 700] = t0
+				// @loc tree.hydro:2097
+				goto .L427
 			end
-			// @loc tree.hydro:2063
+			// @loc tree.hydro:2099
 			if r_s1 == 3 then
-				// @loc tree.hydro:2064
+				// @loc tree.hydro:2100
 				a0 := r_s0
 				invoke _insert_comment
-				// @loc tree.hydro:2065
-				goto .L422
+				// @loc tree.hydro:2101
+				goto .L427
 			end
-			// @loc tree.hydro:2067
+			// @loc tree.hydro:2103
 			if r_s1 == 6 then
-				// @loc tree.hydro:2068
+				// @loc tree.hydro:2104
 				a0 := r_s0
 				invoke _insert_pi
-				// @loc tree.hydro:2069
-				goto .L422
+				// @loc tree.hydro:2105
+				goto .L427
 			end
-			// @loc tree.hydro:2071
+			// @loc tree.hydro:2107
 			if r_s1 == 4 then
-				// @loc tree.hydro:2072
-				goto .L422
+				// @loc tree.hydro:2108
+				a0 := r_s0
+				a1 = 22
+				invoke _tree_err
+				// @loc tree.hydro:2109
+				goto .L427
 			end
-			// @loc tree.hydro:2074
+			// @loc tree.hydro:2111
 			if r_s1 == 1 then
-				// @loc tree.hydro:2075
+				// @loc tree.hydro:2112
 				t0 := r_s0
-				t0 += 480
+				t0 += 504
 				t0 = mem32[t0 + 8]
 				r_s2 := t0
-				// @loc tree.hydro:2076
+				// @loc tree.hydro:2113
 				if r_s2 == 61 then
-					// @loc tree.hydro:2077
+					// @loc tree.hydro:2114
 					a0 := r_s0
 					invoke _mode_in_body
-					// @loc tree.hydro:2078
-					goto .L422
+					// @loc tree.hydro:2115
+					goto .L427
 				end
-				// @loc tree.hydro:2080
+				// @loc tree.hydro:2117
 				if r_s2 == 57 then
-					// @loc tree.hydro:2081
+					// @loc tree.hydro:2118
 					a0 := r_s0
 					a1 = 0
 					invoke _insert_el_for_token
 					t0 := r0
 					t0:32 := t0:32
 					r_s2 := t0
-					// @loc tree.hydro:2082
+					// @loc tree.hydro:2119
 					if r_s2 ~= 0 then
-						// @loc tree.hydro:2083
+						// @loc tree.hydro:2120
 						t0 := r_s2
-						mem32[r_s0 + 656] = t0
+						mem32[r_s0 + 680] = t0
 					end
-					// @loc tree.hydro:2085
+					// @loc tree.hydro:2122
 					t0 = 3
-					mem16[r_s0 + 472] = t0
-					// @loc tree.hydro:2086
-					goto .L422
+					mem16[r_s0 + 496] = t0
+					// @loc tree.hydro:2123
+					goto .L427
 				end
-				// @loc tree.hydro:2088
+				// @loc tree.hydro:2125
 				a0 := r_s0
 				a1 = 57
 				invoke _insert_html_synthetic
 				t0 := r0
 				t0:32 := t0:32
 				r_s2 := t0
-				// @loc tree.hydro:2089
+				// @loc tree.hydro:2126
 				if r_s2 ~= 0 then
-					// @loc tree.hydro:2090
+					// @loc tree.hydro:2127
 					t0 := r_s2
-					mem32[r_s0 + 656] = t0
+					mem32[r_s0 + 680] = t0
 				end
-				// @loc tree.hydro:2092
+				// @loc tree.hydro:2129
 				t0 = 3
-				mem16[r_s0 + 472] = t0
-				// @loc tree.hydro:2093
+				mem16[r_s0 + 496] = t0
+				// @loc tree.hydro:2130
 				t0 = 1
-				mem8[r_s0 + 676] = t0
-				// @loc tree.hydro:2094
-				goto .L422
+				mem8[r_s0 + 700] = t0
+				// @loc tree.hydro:2131
+				goto .L427
 			end
-			// @loc tree.hydro:2096
+			// @loc tree.hydro:2133
 			if r_s1 == 2 then
-				// @loc tree.hydro:2097
+				// @loc tree.hydro:2134
 				t0 := r_s0
-				t0 += 480
+				t0 += 504
 				t0 = mem32[t0 + 8]
 				r_s1 := t0
-				// @loc tree.hydro:2098
+				// @loc tree.hydro:2135
 				if r_s1 == 57 then
-					goto .L429
+					goto .L434
 				end
 				if r_s1 == 19 then
-					goto .L429
+					goto .L434
 				end
 				if r_s1 == 61 then
-					goto .L429
+					goto .L434
 				end
 				if r_s1 ~= 20 then
-					goto .L428
+					goto .L433
 				end
-				.L429:
-				// @loc tree.hydro:2099
+				.L434:
+				// @loc tree.hydro:2136
 				a0 := r_s0
 				a1 = 57
 				invoke _insert_html_synthetic
 				t0 := r0
 				t0:32 := t0:32
 				r_s1 := t0
-				// @loc tree.hydro:2100
+				// @loc tree.hydro:2137
 				if r_s1 ~= 0 then
-					// @loc tree.hydro:2101
+					// @loc tree.hydro:2138
 					t0 := r_s1
-					mem32[r_s0 + 656] = t0
+					mem32[r_s0 + 680] = t0
 				end
-				// @loc tree.hydro:2103
+				// @loc tree.hydro:2140
 				t0 = 3
-				mem16[r_s0 + 472] = t0
-				// @loc tree.hydro:2104
+				mem16[r_s0 + 496] = t0
+				// @loc tree.hydro:2141
 				t0 = 1
-				mem8[r_s0 + 676] = t0
-				// @loc tree.hydro:2105
-				goto .L422
-				.L428:
-				// @loc tree.hydro:2107
-				goto .L422
+				mem8[r_s0 + 700] = t0
+				// @loc tree.hydro:2142
+				goto .L427
+				.L433:
+				// @loc tree.hydro:2144
+				goto .L427
 			end
-			// @loc tree.hydro:2110
+			// @loc tree.hydro:2147
 			a0 := r_s0
 			a1 = 57
 			invoke _insert_html_synthetic
 			t0 := r0
 			t0:32 := t0:32
 			r_s1 := t0
-			// @loc tree.hydro:2111
+			// @loc tree.hydro:2148
 			if r_s1 ~= 0 then
-				// @loc tree.hydro:2112
+				// @loc tree.hydro:2149
 				t0 := r_s1
-				mem32[r_s0 + 656] = t0
+				mem32[r_s0 + 680] = t0
 			end
-			// @loc tree.hydro:2114
+			// @loc tree.hydro:2151
 			t0 = 3
-			mem16[r_s0 + 472] = t0
-			// @loc tree.hydro:2115
+			mem16[r_s0 + 496] = t0
+			// @loc tree.hydro:2152
 			t0 = 1
-			mem8[r_s0 + 676] = t0
-			.L422:
+			mem8[r_s0 + 700] = t0
+			.L427:
 		end
 		ret
 	end
 
-// @hydro-local _mode_in_head p *Parser tree.hydro 2118 1 0 0 8 7
-// @hydro-local _mode_in_head k u32 tree.hydro 2119 1 3 0 4 6
-// @hydro-local _mode_in_head _ u32 tree.hydro 2126 0 0 0 4 2
-// @hydro-local _mode_in_head a u32 tree.hydro 2143 1 1 0 4 6
-// @hydro-local _mode_in_head _el u32 tree.hydro 2149 0 0 8 4 2
-// @hydro-local _mode_in_head _ u32 tree.hydro 2150 0 0 16 4 2
-// @hydro-local _mode_in_head _el u32 tree.hydro 2154 0 0 24 4 2
-// @hydro-local _mode_in_head _ u32 tree.hydro 2155 0 0 32 4 2
-// @hydro-local _mode_in_head _el u32 tree.hydro 2166 0 0 40 4 2
-// @hydro-local _mode_in_head _el u32 tree.hydro 2176 0 0 48 4 2
-// @hydro-local _mode_in_head mode_bit u32 tree.hydro 2183 1 2 0 4 6
-// @hydro-local _mode_in_head host u32 tree.hydro 2190 1 4 0 4 6
-// @hydro-local _mode_in_head _ref u32 tree.hydro 2190 0 0 56 4 2
-// @hydro-local _mode_in_head sflags u32 tree.hydro 2193 1 2 0 4 6
-// @hydro-local _mode_in_head sr u32 tree.hydro 2206 1 4 0 4 6
-// @hydro-local _mode_in_head tmpl u32 tree.hydro 2208 1 2 0 4 6
-// @hydro-local _mode_in_head tn *dom.DomNode tree.hydro 2212 0 0 64 8 2
-// @hydro-local _mode_in_head _p bool tree.hydro 2216 0 0 72 1 2
-// @hydro-local _mode_in_head _el u32 tree.hydro 2227 0 0 80 4 2
-// @hydro-local _mode_in_head _ u32 tree.hydro 2236 0 0 88 4 2
-// @hydro-local _mode_in_head a u32 tree.hydro 2242 1 1 0 4 6
-// @hydro-local _mode_in_head _ u32 tree.hydro 2244 0 0 96 4 2
-// @hydro-local _mode_in_head _ u32 tree.hydro 2249 0 0 104 4 2
-// @hydro-local _mode_in_head popped u32 tree.hydro 2260 1 1 0 4 6
-// @hydro-local _mode_in_head _ u32 tree.hydro 2274 0 0 112 4 2
-// @loc tree.hydro:2118
+// @hydro-local _mode_in_head p *Parser tree.hydro 2155 1 0 0 8 7
+// @hydro-local _mode_in_head k u32 tree.hydro 2156 1 3 0 4 6
+// @hydro-local _mode_in_head _ u32 tree.hydro 2163 0 0 0 4 2
+// @hydro-local _mode_in_head a u32 tree.hydro 2181 1 1 0 4 6
+// @hydro-local _mode_in_head _el u32 tree.hydro 2187 0 0 8 4 2
+// @hydro-local _mode_in_head _ u32 tree.hydro 2188 0 0 16 4 2
+// @hydro-local _mode_in_head _el u32 tree.hydro 2192 0 0 24 4 2
+// @hydro-local _mode_in_head _ u32 tree.hydro 2193 0 0 32 4 2
+// @hydro-local _mode_in_head new_enc u32 tree.hydro 2195 1 2 0 4 6
+// @hydro-local _mode_in_head vp const*u8 tree.hydro 2196 0 0 40 8 2
+// @hydro-local _mode_in_head vl u32 tree.hydro 2196 1 4 0 4 6
+// @hydro-local _mode_in_head cp const*u8 tree.hydro 2201 0 0 48 8 2
+// @hydro-local _mode_in_head cl u32 tree.hydro 2201 1 4 0 4 6
+// @hydro-local _mode_in_head _el u32 tree.hydro 2230 0 0 56 4 2
+// @hydro-local _mode_in_head _el u32 tree.hydro 2240 0 0 64 4 2
+// @hydro-local _mode_in_head mode_bit u32 tree.hydro 2247 1 2 0 4 6
+// @hydro-local _mode_in_head host u32 tree.hydro 2254 1 4 0 4 6
+// @hydro-local _mode_in_head _ref u32 tree.hydro 2254 0 0 72 4 2
+// @hydro-local _mode_in_head sflags u32 tree.hydro 2257 1 2 0 4 6
+// @hydro-local _mode_in_head sr u32 tree.hydro 2270 1 4 0 4 6
+// @hydro-local _mode_in_head tmpl u32 tree.hydro 2272 1 2 0 4 6
+// @hydro-local _mode_in_head tn *dom.DomNode tree.hydro 2276 0 0 80 8 2
+// @hydro-local _mode_in_head _p bool tree.hydro 2280 0 0 88 1 2
+// @hydro-local _mode_in_head _el u32 tree.hydro 2291 0 0 96 4 2
+// @hydro-local _mode_in_head _ u32 tree.hydro 2300 0 0 104 4 2
+// @hydro-local _mode_in_head a u32 tree.hydro 2306 1 1 0 4 6
+// @hydro-local _mode_in_head _ u32 tree.hydro 2308 0 0 112 4 2
+// @hydro-local _mode_in_head _ u32 tree.hydro 2313 0 0 120 4 2
+// @hydro-local _mode_in_head popped u32 tree.hydro 2324 1 1 0 4 6
+// @hydro-local _mode_in_head _ u32 tree.hydro 2338 0 0 128 4 2
+// @loc tree.hydro:2155
 align 4
 _mode_in_head:
 	do
@@ -12695,189 +12873,305 @@ _mode_in_head:
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u64, l4: u64, l5: u64, l6: u64, l7: u64, l8: u64, l9: u64, l12: u64, l16: u64, l17: u64, l18: u64, l19: u64, l21: u64, l22: u64, l24: u64, e0: u64, e1: u64), outargs 48, align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u64, l4: u64, l5: u64, l6: u64, l7: u64, l9: u64, l11: u64, l13: u64, l14: u64, l17: u64, l21: u64, l22: u64, l23: u64, l24: u64, l26: u64, l27: u64, l29: u64, e0: u64, e1: u64), outargs 48, align 16
 			r_s0 := a0
-			// @loc tree.hydro:2119
+			// @loc tree.hydro:2156
 			t0 := r_s0
-			t0 += 480
+			t0 += 504
 			t0 = mem32[t0]
 			r_s3 := t0
-			// @loc tree.hydro:2120
+			// @loc tree.hydro:2157
 			if r_s3 == 5 then
-				// @loc tree.hydro:2121
+				// @loc tree.hydro:2158
 				a0 := r_s0
 				invoke _chunk_is_ws
 				t0 := r0
 				if t0 ~= 0 then
-					// @loc tree.hydro:2122
-					t0 = mem32[r_s0 + 696]
+					// @loc tree.hydro:2159
+					t0 = mem32[r_s0 + 720]
 					if t0 == 0 then
-						goto .L431
+						goto .L436
 					end
 					a0 := r_s0
-					t0 = mem64[r_s0 + 688]
+					t0 = mem64[r_s0 + 712]
 					a1 := t0
-					t0 = mem32[r_s0 + 696]
+					t0 = mem32[r_s0 + 720]
 					a2 := t0
 					invoke _insert_chars_ptr
-					.L431:
-					// @loc tree.hydro:2123
-					goto .L430
+					.L436:
+					// @loc tree.hydro:2160
+					goto .L435
 				end
-				// @loc tree.hydro:2126
+				// @loc tree.hydro:2163
 				a0 := r_s0
 				invoke _oe_pop
 				t0 := r0
 				t0:32 := t0:32
 				mem64[stack + frame.l2] = t0
-				// @loc tree.hydro:2127
+				// @loc tree.hydro:2164
 				t0 = 5
-				mem16[r_s0 + 472] = t0
-				// @loc tree.hydro:2128
+				mem16[r_s0 + 496] = t0
+				// @loc tree.hydro:2165
 				t0 = 1
-				mem8[r_s0 + 676] = t0
-				// @loc tree.hydro:2129
-				goto .L430
+				mem8[r_s0 + 700] = t0
+				// @loc tree.hydro:2166
+				goto .L435
 			end
-			// @loc tree.hydro:2131
+			// @loc tree.hydro:2168
 			if r_s3 == 3 then
-				// @loc tree.hydro:2132
+				// @loc tree.hydro:2169
 				a0 := r_s0
 				invoke _insert_comment
-				// @loc tree.hydro:2133
-				goto .L430
+				// @loc tree.hydro:2170
+				goto .L435
 			end
-			// @loc tree.hydro:2135
+			// @loc tree.hydro:2172
 			if r_s3 == 6 then
-				// @loc tree.hydro:2136
+				// @loc tree.hydro:2173
 				a0 := r_s0
 				invoke _insert_pi
-				// @loc tree.hydro:2137
-				goto .L430
+				// @loc tree.hydro:2174
+				goto .L435
 			end
-			// @loc tree.hydro:2139
+			// @loc tree.hydro:2176
 			if r_s3 == 4 then
-				// @loc tree.hydro:2140
-				goto .L430
+				// @loc tree.hydro:2177
+				a0 := r_s0
+				a1 = 22
+				invoke _tree_err
+				// @loc tree.hydro:2178
+				goto .L435
 			end
-			// @loc tree.hydro:2142
+			// @loc tree.hydro:2180
 			if r_s3 == 1 then
-				// @loc tree.hydro:2143
+				// @loc tree.hydro:2181
 				t0 := r_s0
-				t0 += 480
+				t0 += 504
 				t0 = mem32[t0 + 8]
 				r_s1 := t0
-				// @loc tree.hydro:2144
+				// @loc tree.hydro:2182
 				if r_s1 == 61 then
-					// @loc tree.hydro:2145
+					// @loc tree.hydro:2183
 					a0 := r_s0
 					invoke _mode_in_body
-					// @loc tree.hydro:2146
-					goto .L430
+					// @loc tree.hydro:2184
+					goto .L435
 				end
-				// @loc tree.hydro:2148
+				// @loc tree.hydro:2186
 				if r_s1 == 11 then
-					goto .L433
+					goto .L438
 				end
 				if r_s1 == 12 then
-					goto .L433
+					goto .L438
 				end
 				if r_s1 == 15 then
-					goto .L433
+					goto .L438
 				end
 				if r_s1 ~= 74 then
-					goto .L432
+					goto .L437
 				end
-				.L433:
-				// @loc tree.hydro:2149
+				.L438:
+				// @loc tree.hydro:2187
 				a0 := r_s0
 				a1 = 0
 				invoke _insert_el_for_token
 				t0 := r0
 				t0:32 := t0:32
 				mem64[stack + frame.l4] = t0
-				// @loc tree.hydro:2150
+				// @loc tree.hydro:2188
 				a0 := r_s0
 				invoke _oe_pop
 				t0 := r0
 				t0:32 := t0:32
 				mem64[stack + frame.l5] = t0
-				// @loc tree.hydro:2151
-				goto .L430
-				.L432:
-				// @loc tree.hydro:2153
+				// @loc tree.hydro:2189
+				goto .L435
+				.L437:
+				// @loc tree.hydro:2191
 				if r_s1 == 83 then
-					// @loc tree.hydro:2154
+					// @loc tree.hydro:2192
 					a0 := r_s0
 					a1 = 0
 					invoke _insert_el_for_token
 					t0 := r0
 					t0:32 := t0:32
 					mem64[stack + frame.l6] = t0
-					// @loc tree.hydro:2155
+					// @loc tree.hydro:2193
 					a0 := r_s0
 					invoke _oe_pop
 					t0 := r0
 					t0:32 := t0:32
 					mem64[stack + frame.l7] = t0
-					// @loc tree.hydro:2156
-					goto .L430
+					// @loc tree.hydro:2194
+					t0 = mem8[r_s0 + 710]
+					if t0 ~= 0 then
+						// @loc tree.hydro:2195
+						r_s2 = 0
+						// @loc tree.hydro:2196
+						a0 := r_s0
+						a1 = 260
+						invoke _tok_attr_val
+						mem64[stack + frame.l9] = r0
+						t0 := r1
+						t0:32 := t0:32
+						r_s4 := t0
+						// @loc tree.hydro:2197
+						movi @t0, 4294967295
+						if r_s4 == t0 then
+							goto .L439
+						end
+						if r_s4 <=u 0 then
+							goto .L439
+						end
+						// @loc tree.hydro:2198
+						a0 = mem64[stack + frame.l9]
+						t0 := r_s4
+						a1 := t0
+						invoke tables.encoding_lookup
+						t0 := r0
+						t0:32 := t0:32
+						r_s2 := t0
+						.L439:
+						// @loc tree.hydro:2200
+						if r_s2 ~= 0 then
+							goto .L440
+						end
+						a0 := r_s0
+						a1 = 301
+						addr @t0, _hstr_8526
+						a2 := t0
+						a3 = 12
+						invoke _tok_attr_ci_eq
+						t0 := r0
+						if t0 == 0 then
+							goto .L440
+						end
+						// @loc tree.hydro:2201
+						a0 := r_s0
+						a1 = 270
+						invoke _tok_attr_val
+						mem64[stack + frame.l11] = r0
+						t0 := r1
+						t0:32 := t0:32
+						r_s4 := t0
+						// @loc tree.hydro:2202
+						movi @t0, 4294967295
+						if r_s4 == t0 then
+							goto .L441
+						end
+						if r_s4 <=u 0 then
+							goto .L441
+						end
+						// @loc tree.hydro:2203
+						a0 = mem64[stack + frame.l11]
+						t0 := r_s4
+						a1 := t0
+						invoke enc.extract_meta_charset
+						t0 := r0
+						t0:32 := t0:32
+						r_s2 := t0
+						.L441:
+						.L440:
+						// @loc tree.hydro:2206
+						if r_s2 == 2 then
+							goto .L443
+						end
+						if r_s2 ~= 3 then
+							goto .L442
+						end
+						.L443:
+						// @loc tree.hydro:2207
+						r_s2 = 1
+						.L442:
+						// @loc tree.hydro:2209
+						if r_s2 == 5 then
+							goto .L445
+						end
+						if r_s2 ~= 4 then
+							goto .L444
+						end
+						.L445:
+						// @loc tree.hydro:2210
+						r_s2 = 0
+						.L444:
+						// @loc tree.hydro:2212
+						if r_s2 ~= 0 then
+							// @loc tree.hydro:2213
+							t0 = 0
+							mem8[r_s0 + 710] = t0
+							// @loc tree.hydro:2214
+							t0 = mem8[r_s0 + 728]
+							if r_s2 ~= t0 then
+								// @loc tree.hydro:2215
+								t0 := r_s2
+								t0 &= 255
+								t0:32 := t0:32
+								t0 = zext8(t0)
+								mem8[r_s0 + 729] = t0
+								// @loc tree.hydro:2216
+								t0 = 1
+								mem8[r_s0 + 730] = t0
+							end
+						end
+					end
+					// @loc tree.hydro:2220
+					goto .L435
 				end
-				// @loc tree.hydro:2158
+				// @loc tree.hydro:2222
 				if r_s1 == 136 then
-					// @loc tree.hydro:2159
+					// @loc tree.hydro:2223
 					a0 := r_s0
 					invoke _generic_rcdata
-					// @loc tree.hydro:2160
-					goto .L430
+					// @loc tree.hydro:2224
+					goto .L435
 				end
-				// @loc tree.hydro:2162
+				// @loc tree.hydro:2226
 				if r_s1 == 91 then
-					// @loc tree.hydro:2163
-					t0 = mem8[r_s0 + 674]
+					// @loc tree.hydro:2227
+					t0 = mem8[r_s0 + 698]
 					if t0 ~= 0 then
-						// @loc tree.hydro:2164
+						// @loc tree.hydro:2228
 						a0 := r_s0
 						invoke _generic_rawtext
 					else
-						// @loc tree.hydro:2166
+						// @loc tree.hydro:2230
 						a0 := r_s0
 						a1 = 0
 						invoke _insert_el_for_token
 						t0 := r0
 						t0:32 := t0:32
-						mem64[stack + frame.l8] = t0
-						// @loc tree.hydro:2167
+						mem64[stack + frame.l13] = t0
+						// @loc tree.hydro:2231
 						t0 = 4
-						mem16[r_s0 + 472] = t0
+						mem16[r_s0 + 496] = t0
 					end
-					// @loc tree.hydro:2169
-					goto .L430
-				end
-				// @loc tree.hydro:2171
-				if r_s1 == 90 then
+					// @loc tree.hydro:2233
 					goto .L435
 				end
-				if r_s1 ~= 122 then
-					goto .L434
+				// @loc tree.hydro:2235
+				if r_s1 == 90 then
+					goto .L447
 				end
-				.L435:
-				// @loc tree.hydro:2172
+				if r_s1 ~= 122 then
+					goto .L446
+				end
+				.L447:
+				// @loc tree.hydro:2236
 				a0 := r_s0
 				invoke _generic_rawtext
-				// @loc tree.hydro:2173
-				goto .L430
-				.L434:
-				// @loc tree.hydro:2175
+				// @loc tree.hydro:2237
+				goto .L435
+				.L446:
+				// @loc tree.hydro:2239
 				if r_s1 == 111 then
-					// @loc tree.hydro:2176
+					// @loc tree.hydro:2240
 					a0 := r_s0
 					a1 = 0
 					invoke _insert_el_for_token
 					t0 := r0
 					t0:32 := t0:32
-					mem64[stack + frame.l9] = t0
-					// @loc tree.hydro:2177
+					mem64[stack + frame.l14] = t0
+					// @loc tree.hydro:2241
 					t0 := r_s0
 					t0 += 8
 					mem64[stack + frame.e0] = t0
@@ -12885,54 +13179,54 @@ _mode_in_head:
 					t1 := t0
 					t0 = 3
 					mem32[t1] = t0
-					.L436:
-					// @loc tree.hydro:2178
-					t0 = mem16[r_s0 + 472]
-					mem16[r_s0 + 474] = t0
-					// @loc tree.hydro:2179
+					.L448:
+					// @loc tree.hydro:2242
+					t0 = mem16[r_s0 + 496]
+					mem16[r_s0 + 498] = t0
+					// @loc tree.hydro:2243
 					t0 = 7
-					mem16[r_s0 + 472] = t0
-					// @loc tree.hydro:2180
-					goto .L430
+					mem16[r_s0 + 496] = t0
+					// @loc tree.hydro:2244
+					goto .L435
 				end
-				// @loc tree.hydro:2182
+				// @loc tree.hydro:2246
 				if r_s1 == 130 then
-					// @loc tree.hydro:2183
+					// @loc tree.hydro:2247
 					r_s2 = 0
-					// @loc tree.hydro:2184
+					// @loc tree.hydro:2248
 					a0 := r_s0
 					a1 = 371
-					addr.near @t0, _hstr_8436
+					addr @t0, _hstr_8717
 					a2 := t0
 					a3 = 4
 					invoke _tok_attr_ci_eq
 					t0 := r0
 					if t0 ~= 0 then
-						// @loc tree.hydro:2185
+						// @loc tree.hydro:2249
 						r_s2 = 1
 					else
-						// @loc tree.hydro:2186
+						// @loc tree.hydro:2250
 						a0 := r_s0
 						a1 = 371
-						addr.near @t0, _hstr_8452
+						addr @t0, _hstr_8733
 						a2 := t0
 						a3 = 6
 						invoke _tok_attr_ci_eq
 						t0 := r0
 						if t0 ~= 0 then
-							// @loc tree.hydro:2187
+							// @loc tree.hydro:2251
 							r_s2 = 2
 						end
 					end
-					// @loc tree.hydro:2189
+					// @loc tree.hydro:2253
 					if r_s2 == 0 then
-						goto .L437
+						goto .L449
 					end
-					t0 = mem8[r_s0 + 685]
+					t0 = mem8[r_s0 + 709]
 					if t0 == 0 then
-						goto .L437
+						goto .L449
 					end
-					// @loc tree.hydro:2190
+					// @loc tree.hydro:2254
 					a0 := r_s0
 					a1 = 0
 					invoke _appropriate_place
@@ -12941,14 +13235,14 @@ _mode_in_head:
 					r_s4 := t0
 					t0 := r1
 					t0:32 := t0:32
-					mem64[stack + frame.l12] = t0
-					// @loc tree.hydro:2191
+					mem64[stack + frame.l17] = t0
+					// @loc tree.hydro:2255
 					if r_s4 == 0 then
-						goto .L438
+						goto .L450
 					end
-					t0 = mem32[r_s0 + 668]
+					t0 = mem32[r_s0 + 692]
 					if r_s4 == t0 then
-						goto .L438
+						goto .L450
 					end
 					t0 = mem64[r_s0]
 					a0 := t0
@@ -12956,7 +13250,7 @@ _mode_in_head:
 					invoke dom.is_valid_shadow_host
 					t0 := r0
 					if t0 == 0 then
-						goto .L438
+						goto .L450
 					end
 					t0 = mem64[r_s0]
 					mem64[stack + frame.e0] = t0
@@ -12967,7 +13261,7 @@ _mode_in_head:
 					mem64[stack + frame.e1] = t0
 					if t0 == 0 then
 						t0 = 0
-						goto .L439
+						goto .L451
 					end
 					t0 = mem64[stack + frame.e1]
 					t0 = mem16[t0]
@@ -12975,70 +13269,70 @@ _mode_in_head:
 					t0 &= t1
 					if t0 == 0 then
 						t0 = 0
-						goto .L439
+						goto .L451
 					end
 					t0 = mem64[stack + frame.e1]
 					t0 = mem32[t0 + 28]
-					.L439:
+					.L451:
 					if t0 ~= 0 then
-						goto .L438
+						goto .L450
 					end
-					// @loc tree.hydro:2193
+					// @loc tree.hydro:2257
 					t0 = 64
 					t0 |= r_s2
 					r_s2 := t0
-					// @loc tree.hydro:2194
+					// @loc tree.hydro:2258
 					a0 := r_s0
 					a1 = 370
 					invoke _tok_has_attr
 					t0 := r0
 					if t0 ~= 0 then
-						// @loc tree.hydro:2195
+						// @loc tree.hydro:2259
 						t0 := r_s2
 						t1 = 4
 						t0 |= t1
 						r_s2 := t0
 					end
-					// @loc tree.hydro:2197
+					// @loc tree.hydro:2261
 					a0 := r_s0
 					a1 = 369
 					invoke _tok_has_attr
 					t0 := r0
 					if t0 ~= 0 then
-						// @loc tree.hydro:2198
+						// @loc tree.hydro:2262
 						t0 := r_s2
 						t1 = 8
 						t0 |= t1
 						r_s2 := t0
 					end
-					// @loc tree.hydro:2200
+					// @loc tree.hydro:2264
 					a0 := r_s0
 					a1 = 468
 					invoke _tok_has_attr
 					t0 := r0
 					if t0 ~= 0 then
-						// @loc tree.hydro:2201
+						// @loc tree.hydro:2265
 						t0 := r_s2
 						t1 = 16
 						t0 |= t1
 						r_s2 := t0
 					end
-					// @loc tree.hydro:2203
+					// @loc tree.hydro:2267
 					a0 := r_s0
 					a1 = 469
-					addr.near @t0, _hstr_8551
+					addr @t0, _hstr_8832
 					a2 := t0
 					a3 = 6
 					invoke _tok_attr_ci_eq
 					t0 := r0
 					if t0 ~= 0 then
-						// @loc tree.hydro:2204
+						// @loc tree.hydro:2268
 						t0 := r_s2
 						t1 = 32
 						t0 |= t1
 						r_s2 := t0
 					end
-					// @loc tree.hydro:2206
+					// @loc tree.hydro:2270
 					t0 = mem64[r_s0]
 					a0 := t0
 					a1 := r_s4
@@ -13047,9 +13341,9 @@ _mode_in_head:
 					t0 := r0
 					t0:32 := t0:32
 					r_s4 := t0
-					// @loc tree.hydro:2207
+					// @loc tree.hydro:2271
 					if r_s4 ~= 0 then
-						// @loc tree.hydro:2208
+						// @loc tree.hydro:2272
 						a0 := r_s0
 						a1 = 130
 						a2 = 0
@@ -13058,48 +13352,48 @@ _mode_in_head:
 						t0 := r0
 						t0:32 := t0:32
 						r_s2 := t0
-						// @loc tree.hydro:2209
+						// @loc tree.hydro:2273
 						if r_s2 == 0 then
-							// @loc tree.hydro:2210
-							goto .L430
+							// @loc tree.hydro:2274
+							goto .L435
 						end
-						// @loc tree.hydro:2212
+						// @loc tree.hydro:2276
 						t0 = mem64[r_s0]
 						mem64[stack + frame.e0] = t0
 						if r_s2 == 0 then
-							goto .L442
+							goto .L454
 						end
 						t0 = mem64[stack + frame.e0]
 						t0 = mem32[t0 + 32]
 						if r_s2 <u t0 then
-							goto .L441
+							goto .L453
 						end
-						.L442:
+						.L454:
 						t0 = 0
-						goto .L440
-						.L441:
+						goto .L452
+						.L453:
 						a0 = mem64[stack + frame.e0]
 						a1 := r_s2
 						invoke dom._node_at
 						t0 := r0
-						.L440:
-						mem64[stack + frame.l16] = t0
-						// @loc tree.hydro:2213
+						.L452:
+						mem64[stack + frame.l21] = t0
+						// @loc tree.hydro:2277
 						if t0 ~= 0 then
-							// @loc tree.hydro:2214
-							t0 = mem64[stack + frame.l16]
+							// @loc tree.hydro:2278
+							t0 = mem64[stack + frame.l21]
 							t0 += 28
 							t1 := t0
 							t0 := r_s4
 							mem32[t1] = t0
 						end
-						// @loc tree.hydro:2216
+						// @loc tree.hydro:2280
 						a0 := r_s0
 						a1 := r_s2
 						invoke _oe_push
 						t0 := r0
-						mem64[stack + frame.l17] = t0
-						// @loc tree.hydro:2217
+						mem64[stack + frame.l22] = t0
+						// @loc tree.hydro:2281
 						a0 := r_s0
 						movi @a1, 4294967295
 						a2 = 0
@@ -13115,31 +13409,31 @@ _mode_in_head:
 						invoke _afe_push_raw
 						t0 := r0
 						mem64[stack + frame.e0] = t0
-						.L443:
-						// @loc tree.hydro:2218
+						.L455:
+						// @loc tree.hydro:2282
 						t0 = 0
-						mem8[r_s0 + 672] = t0
-						// @loc tree.hydro:2219
+						mem8[r_s0 + 696] = t0
+						// @loc tree.hydro:2283
 						t0 = 15
-						mem16[r_s0 + 472] = t0
-						// @loc tree.hydro:2220
+						mem16[r_s0 + 496] = t0
+						// @loc tree.hydro:2284
 						a0 := r_s0
-						t0 = mem32[r_s0 + 608]
+						t0 = mem32[r_s0 + 632]
 						t0 += 1
 						t0:32 := t0:32
 						a1 := t0
 						invoke _tmpl_reserve
 						t0 := r0
 						if t0 ~= 0 then
-							goto .L445
+							goto .L457
 						end
 						t0 = 1
-						mem8[r_s0 + 680] = t0
-						goto .L444
-						.L445:
-						t0 = mem64[r_s0 + 600]
+						mem8[r_s0 + 704] = t0
+						goto .L456
+						.L457:
+						t0 = mem64[r_s0 + 624]
 						mem64[stack + frame.e0] = t0
-						t0 = mem32[r_s0 + 608]
+						t0 = mem32[r_s0 + 632]
 						t0 <<= 2
 						t1 = mem64[stack + frame.e0]
 						t0 += t1
@@ -13147,17 +13441,17 @@ _mode_in_head:
 						t0 = 15
 						t1 = mem64[stack + frame.e0]
 						mem32[t1] = t0
-						t0 = mem32[r_s0 + 608]
+						t0 = mem32[r_s0 + 632]
 						t0 += 1
 						t0:32 := t0:32
-						mem32[r_s0 + 608] = t0
-						.L444:
-						// @loc tree.hydro:2221
-						goto .L430
+						mem32[r_s0 + 632] = t0
+						.L456:
+						// @loc tree.hydro:2285
+						goto .L435
 					end
-					.L438:
-					.L437:
-					// @loc tree.hydro:2225
+					.L450:
+					.L449:
+					// @loc tree.hydro:2289
 					a0 := r_s0
 					movi @a1, 4294967295
 					a2 = 0
@@ -13173,38 +13467,38 @@ _mode_in_head:
 					invoke _afe_push_raw
 					t0 := r0
 					mem64[stack + frame.e0] = t0
-					.L446:
-					// @loc tree.hydro:2226
+					.L458:
+					// @loc tree.hydro:2290
 					t0 = 0
-					mem8[r_s0 + 672] = t0
-					// @loc tree.hydro:2227
+					mem8[r_s0 + 696] = t0
+					// @loc tree.hydro:2291
 					a0 := r_s0
 					a1 = 0
 					invoke _insert_el_for_token
 					t0 := r0
 					t0:32 := t0:32
-					mem64[stack + frame.l18] = t0
-					// @loc tree.hydro:2228
+					mem64[stack + frame.l23] = t0
+					// @loc tree.hydro:2292
 					t0 = 15
-					mem16[r_s0 + 472] = t0
-					// @loc tree.hydro:2229
+					mem16[r_s0 + 496] = t0
+					// @loc tree.hydro:2293
 					a0 := r_s0
-					t0 = mem32[r_s0 + 608]
+					t0 = mem32[r_s0 + 632]
 					t0 += 1
 					t0:32 := t0:32
 					a1 := t0
 					invoke _tmpl_reserve
 					t0 := r0
 					if t0 ~= 0 then
-						goto .L448
+						goto .L460
 					end
 					t0 = 1
-					mem8[r_s0 + 680] = t0
-					goto .L447
-					.L448:
-					t0 = mem64[r_s0 + 600]
+					mem8[r_s0 + 704] = t0
+					goto .L459
+					.L460:
+					t0 = mem64[r_s0 + 624]
 					mem64[stack + frame.e0] = t0
-					t0 = mem32[r_s0 + 608]
+					t0 = mem32[r_s0 + 632]
 					t0 <<= 2
 					t1 = mem64[stack + frame.e0]
 					t0 += t1
@@ -13212,107 +13506,107 @@ _mode_in_head:
 					t0 = 15
 					t1 = mem64[stack + frame.e0]
 					mem32[t1] = t0
-					t0 = mem32[r_s0 + 608]
+					t0 = mem32[r_s0 + 632]
 					t0 += 1
 					t0:32 := t0:32
-					mem32[r_s0 + 608] = t0
-					.L447:
-					// @loc tree.hydro:2230
-					goto .L430
+					mem32[r_s0 + 632] = t0
+					.L459:
+					// @loc tree.hydro:2294
+					goto .L435
 				end
-				// @loc tree.hydro:2232
+				// @loc tree.hydro:2296
 				if r_s1 == 57 then
-					// @loc tree.hydro:2233
-					goto .L430
+					// @loc tree.hydro:2297
+					goto .L435
 				end
-				// @loc tree.hydro:2236
+				// @loc tree.hydro:2300
 				a0 := r_s0
 				invoke _oe_pop
 				t0 := r0
 				t0:32 := t0:32
-				mem64[stack + frame.l19] = t0
-				// @loc tree.hydro:2237
+				mem64[stack + frame.l24] = t0
+				// @loc tree.hydro:2301
 				t0 = 5
-				mem16[r_s0 + 472] = t0
-				// @loc tree.hydro:2238
+				mem16[r_s0 + 496] = t0
+				// @loc tree.hydro:2302
 				t0 = 1
-				mem8[r_s0 + 676] = t0
-				// @loc tree.hydro:2239
-				goto .L430
+				mem8[r_s0 + 700] = t0
+				// @loc tree.hydro:2303
+				goto .L435
 			end
-			// @loc tree.hydro:2241
+			// @loc tree.hydro:2305
 			if r_s3 == 2 then
-				// @loc tree.hydro:2242
+				// @loc tree.hydro:2306
 				t0 := r_s0
-				t0 += 480
+				t0 += 504
 				t0 = mem32[t0 + 8]
 				r_s1 := t0
-				// @loc tree.hydro:2243
+				// @loc tree.hydro:2307
 				if r_s1 == 57 then
-					// @loc tree.hydro:2244
+					// @loc tree.hydro:2308
 					a0 := r_s0
 					invoke _oe_pop
 					t0 := r0
 					t0:32 := t0:32
-					mem64[stack + frame.l21] = t0
-					// @loc tree.hydro:2245
+					mem64[stack + frame.l26] = t0
+					// @loc tree.hydro:2309
 					t0 = 5
-					mem16[r_s0 + 472] = t0
-					// @loc tree.hydro:2246
-					goto .L430
+					mem16[r_s0 + 496] = t0
+					// @loc tree.hydro:2310
+					goto .L435
 				end
-				// @loc tree.hydro:2248
+				// @loc tree.hydro:2312
 				if r_s1 == 19 then
-					goto .L450
+					goto .L462
 				end
 				if r_s1 == 61 then
-					goto .L450
+					goto .L462
 				end
 				if r_s1 ~= 20 then
-					goto .L449
+					goto .L461
 				end
-				.L450:
-				// @loc tree.hydro:2249
+				.L462:
+				// @loc tree.hydro:2313
 				a0 := r_s0
 				invoke _oe_pop
 				t0 := r0
 				t0:32 := t0:32
-				mem64[stack + frame.l22] = t0
-				// @loc tree.hydro:2250
+				mem64[stack + frame.l27] = t0
+				// @loc tree.hydro:2314
 				t0 = 5
-				mem16[r_s0 + 472] = t0
-				// @loc tree.hydro:2251
+				mem16[r_s0 + 496] = t0
+				// @loc tree.hydro:2315
 				t0 = 1
-				mem8[r_s0 + 676] = t0
-				// @loc tree.hydro:2252
-				goto .L430
-				.L449:
-				// @loc tree.hydro:2254
+				mem8[r_s0 + 700] = t0
+				// @loc tree.hydro:2316
+				goto .L435
+				.L461:
+				// @loc tree.hydro:2318
 				if r_s1 == 130 then
-					// @loc tree.hydro:2255
-					t0 = mem16[r_s0 + 630]
+					// @loc tree.hydro:2319
+					t0 = mem16[r_s0 + 654]
 					if t0 >u 0 then
-						goto .L451
+						goto .L463
 					end
-					// @loc tree.hydro:2256
-					goto .L430
-					.L451:
-					// @loc tree.hydro:2258
+					// @loc tree.hydro:2320
+					goto .L435
+					.L463:
+					// @loc tree.hydro:2322
 					a0 := r_s0
 					invoke _gen_all_implied_end_tags
-					// @loc tree.hydro:2259
-					.L452:
-					t0 = mem32[r_s0 + 576]
+					// @loc tree.hydro:2323
+					.L464:
+					t0 = mem32[r_s0 + 600]
 					if t0 <=u 0 then
-						goto .L453
+						goto .L465
 					end
-					// @loc tree.hydro:2260
+					// @loc tree.hydro:2324
 					a0 := r_s0
 					invoke _oe_pop
 					t0 := r0
 					t0:32 := t0:32
 					r_s1 := t0
-					// @loc tree.hydro:2261
+					// @loc tree.hydro:2325
 					t0 = mem64[r_s0]
 					a0 := t0
 					a1 := r_s1
@@ -13320,62 +13614,62 @@ _mode_in_head:
 					invoke _node_is_html_el
 					t0 := r0
 					if t0 ~= 0 then
-						// @loc tree.hydro:2262
-						goto .L453
+						// @loc tree.hydro:2326
+						goto .L465
 					end
-					goto .L452
-					.L453:
-					// @loc tree.hydro:2265
+					goto .L464
+					.L465:
+					// @loc tree.hydro:2329
 					a0 := r_s0
 					invoke _clear_afe_to_marker
-					// @loc tree.hydro:2266
-					t0 = mem32[r_s0 + 608]
+					// @loc tree.hydro:2330
+					t0 = mem32[r_s0 + 632]
 					if t0 >u 0 then
-						t0 = mem32[r_s0 + 608]
+						t0 = mem32[r_s0 + 632]
 						t0 -= 1
 						t0:32 := t0:32
-						mem32[r_s0 + 608] = t0
+						mem32[r_s0 + 632] = t0
 					end
-					.L454:
-					// @loc tree.hydro:2267
+					.L466:
+					// @loc tree.hydro:2331
 					a0 := r_s0
 					invoke _reset_insertion_mode
-					// @loc tree.hydro:2268
-					goto .L430
+					// @loc tree.hydro:2332
+					goto .L435
 				end
-				// @loc tree.hydro:2271
-				goto .L430
+				// @loc tree.hydro:2335
+				goto .L435
 			end
-			// @loc tree.hydro:2273
+			// @loc tree.hydro:2337
 			if r_s3 == 0 then
-				// @loc tree.hydro:2274
+				// @loc tree.hydro:2338
 				a0 := r_s0
 				invoke _oe_pop
 				t0 := r0
 				t0:32 := t0:32
-				mem64[stack + frame.l24] = t0
-				// @loc tree.hydro:2275
+				mem64[stack + frame.l29] = t0
+				// @loc tree.hydro:2339
 				t0 = 5
-				mem16[r_s0 + 472] = t0
-				// @loc tree.hydro:2276
+				mem16[r_s0 + 496] = t0
+				// @loc tree.hydro:2340
 				t0 = 1
-				mem8[r_s0 + 676] = t0
-				// @loc tree.hydro:2277
+				mem8[r_s0 + 700] = t0
+				// @loc tree.hydro:2341
 			end
-			.L430:
+			.L435:
 		end
 		ret
 	end
 
-// @hydro-local _mode_in_head_noscript p *Parser tree.hydro 2281 1 0 0 8 7
-// @hydro-local _mode_in_head_noscript k u32 tree.hydro 2282 1 2 0 4 6
-// @hydro-local _mode_in_head_noscript a u32 tree.hydro 2287 1 1 0 4 6
-// @hydro-local _mode_in_head_noscript _ u32 tree.hydro 2302 0 0 0 4 2
-// @hydro-local _mode_in_head_noscript a u32 tree.hydro 2310 1 1 0 4 6
-// @hydro-local _mode_in_head_noscript _ u32 tree.hydro 2312 0 0 8 4 2
-// @hydro-local _mode_in_head_noscript _ u32 tree.hydro 2317 0 0 16 4 2
-// @hydro-local _mode_in_head_noscript _ u32 tree.hydro 2336 0 0 24 4 2
-// @loc tree.hydro:2281
+// @hydro-local _mode_in_head_noscript p *Parser tree.hydro 2345 1 0 0 8 7
+// @hydro-local _mode_in_head_noscript k u32 tree.hydro 2346 1 2 0 4 6
+// @hydro-local _mode_in_head_noscript a u32 tree.hydro 2352 1 1 0 4 6
+// @hydro-local _mode_in_head_noscript _ u32 tree.hydro 2367 0 0 0 4 2
+// @hydro-local _mode_in_head_noscript a u32 tree.hydro 2375 1 1 0 4 6
+// @hydro-local _mode_in_head_noscript _ u32 tree.hydro 2377 0 0 8 4 2
+// @hydro-local _mode_in_head_noscript _ u32 tree.hydro 2382 0 0 16 4 2
+// @hydro-local _mode_in_head_noscript _ u32 tree.hydro 2401 0 0 24 4 2
+// @loc tree.hydro:2345
 align 4
 _mode_in_head_noscript:
 	do
@@ -13385,198 +13679,202 @@ _mode_in_head_noscript:
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
 		frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(l3: u64, l5: u64, l6: u64, l7: u64), align 16
 			r_s0 := a0
-			// @loc tree.hydro:2282
+			// @loc tree.hydro:2346
 			t0 := r_s0
-			t0 += 480
+			t0 += 504
 			t0 = mem32[t0]
 			r_s2 := t0
-			// @loc tree.hydro:2283
+			// @loc tree.hydro:2347
 			if r_s2 == 4 then
-				// @loc tree.hydro:2284
-				goto .L455
+				// @loc tree.hydro:2348
+				a0 := r_s0
+				a1 = 22
+				invoke _tree_err
+				// @loc tree.hydro:2349
+				goto .L467
 			end
-			// @loc tree.hydro:2286
+			// @loc tree.hydro:2351
 			if r_s2 == 1 then
-				// @loc tree.hydro:2287
+				// @loc tree.hydro:2352
 				t0 := r_s0
-				t0 += 480
+				t0 += 504
 				t0 = mem32[t0 + 8]
 				r_s1 := t0
-				// @loc tree.hydro:2288
+				// @loc tree.hydro:2353
 				if r_s1 == 61 then
-					// @loc tree.hydro:2289
+					// @loc tree.hydro:2354
 					a0 := r_s0
 					invoke _mode_in_body
-					// @loc tree.hydro:2290
-					goto .L455
+					// @loc tree.hydro:2355
+					goto .L467
 				end
-				// @loc tree.hydro:2292
+				// @loc tree.hydro:2357
 				if r_s1 == 12 then
-					goto .L457
+					goto .L469
 				end
 				if r_s1 == 15 then
-					goto .L457
+					goto .L469
 				end
 				if r_s1 == 74 then
-					goto .L457
+					goto .L469
 				end
 				if r_s1 == 83 then
-					goto .L457
+					goto .L469
 				end
 				if r_s1 == 90 then
-					goto .L457
+					goto .L469
 				end
 				if r_s1 ~= 122 then
-					goto .L456
+					goto .L468
 				end
-				.L457:
-				// @loc tree.hydro:2294
+				.L469:
+				// @loc tree.hydro:2359
 				a0 := r_s0
 				invoke _mode_in_head
-				// @loc tree.hydro:2295
-				goto .L455
-				.L456:
-				// @loc tree.hydro:2297
+				// @loc tree.hydro:2360
+				goto .L467
+				.L468:
+				// @loc tree.hydro:2362
 				if r_s1 == 57 then
-					goto .L459
+					goto .L471
 				end
 				if r_s1 ~= 91 then
-					goto .L458
+					goto .L470
 				end
-				.L459:
-				// @loc tree.hydro:2298
-				goto .L455
-				.L458:
-				// @loc tree.hydro:2300
+				.L471:
+				// @loc tree.hydro:2363
+				goto .L467
+				.L470:
+				// @loc tree.hydro:2365
 				t0 := r_s0
-				t0 += 480
+				t0 += 504
 				t0 = mem32[t0]
 				if t0 == 1 then
-					// @loc tree.hydro:2302
+					// @loc tree.hydro:2367
 					a0 := r_s0
 					invoke _oe_pop
 					t0 := r0
 					t0:32 := t0:32
 					mem64[stack + frame.l3] = t0
-					// @loc tree.hydro:2303
+					// @loc tree.hydro:2368
 					t0 = 3
-					mem16[r_s0 + 472] = t0
-					// @loc tree.hydro:2304
+					mem16[r_s0 + 496] = t0
+					// @loc tree.hydro:2369
 					t0 = 1
-					mem8[r_s0 + 676] = t0
-					// @loc tree.hydro:2305
-					goto .L455
+					mem8[r_s0 + 700] = t0
+					// @loc tree.hydro:2370
+					goto .L467
 				end
-				// @loc tree.hydro:2307
-				goto .L455
+				// @loc tree.hydro:2372
+				goto .L467
 			end
-			// @loc tree.hydro:2309
+			// @loc tree.hydro:2374
 			if r_s2 == 2 then
-				// @loc tree.hydro:2310
+				// @loc tree.hydro:2375
 				t0 := r_s0
-				t0 += 480
+				t0 += 504
 				t0 = mem32[t0 + 8]
 				r_s1 := t0
-				// @loc tree.hydro:2311
+				// @loc tree.hydro:2376
 				if r_s1 == 91 then
-					// @loc tree.hydro:2312
+					// @loc tree.hydro:2377
 					a0 := r_s0
 					invoke _oe_pop
 					t0 := r0
 					t0:32 := t0:32
 					mem64[stack + frame.l5] = t0
-					// @loc tree.hydro:2313
+					// @loc tree.hydro:2378
 					t0 = 3
-					mem16[r_s0 + 472] = t0
-					// @loc tree.hydro:2314
-					goto .L455
+					mem16[r_s0 + 496] = t0
+					// @loc tree.hydro:2379
+					goto .L467
 				end
-				// @loc tree.hydro:2316
+				// @loc tree.hydro:2381
 				if r_s1 == 20 then
-					// @loc tree.hydro:2317
+					// @loc tree.hydro:2382
 					a0 := r_s0
 					invoke _oe_pop
 					t0 := r0
 					t0:32 := t0:32
 					mem64[stack + frame.l6] = t0
-					// @loc tree.hydro:2318
+					// @loc tree.hydro:2383
 					t0 = 3
-					mem16[r_s0 + 472] = t0
-					// @loc tree.hydro:2319
+					mem16[r_s0 + 496] = t0
+					// @loc tree.hydro:2384
 					t0 = 1
-					mem8[r_s0 + 676] = t0
-					// @loc tree.hydro:2320
-					goto .L455
+					mem8[r_s0 + 700] = t0
+					// @loc tree.hydro:2385
+					goto .L467
 				end
-				// @loc tree.hydro:2322
-				goto .L455
+				// @loc tree.hydro:2387
+				goto .L467
 			end
-			// @loc tree.hydro:2324
+			// @loc tree.hydro:2389
 			if r_s2 == 5 then
-				goto .L461
+				goto .L473
 			end
 			if r_s2 == 3 then
-				goto .L461
+				goto .L473
 			end
 			if r_s2 ~= 6 then
-				goto .L460
+				goto .L472
 			end
-			.L461:
-			// @loc tree.hydro:2325
+			.L473:
+			// @loc tree.hydro:2390
 			if r_s2 == 5 then
-				// @loc tree.hydro:2326
+				// @loc tree.hydro:2391
 				a0 := r_s0
 				invoke _chunk_is_ws
 				t0 := r0
 				if t0 ~= 0 then
-					// @loc tree.hydro:2327
+					// @loc tree.hydro:2392
 					a0 := r_s0
 					invoke _mode_in_head
-					// @loc tree.hydro:2328
-					goto .L455
+					// @loc tree.hydro:2393
+					goto .L467
 				end
 			else
-				// @loc tree.hydro:2331
+				// @loc tree.hydro:2396
 				a0 := r_s0
 				invoke _mode_in_head
-				// @loc tree.hydro:2332
-				goto .L455
+				// @loc tree.hydro:2397
+				goto .L467
 			end
-			.L460:
-			// @loc tree.hydro:2336
+			.L472:
+			// @loc tree.hydro:2401
 			a0 := r_s0
 			invoke _oe_pop
 			t0 := r0
 			t0:32 := t0:32
 			mem64[stack + frame.l7] = t0
-			// @loc tree.hydro:2337
+			// @loc tree.hydro:2402
 			t0 = 3
-			mem16[r_s0 + 472] = t0
-			// @loc tree.hydro:2338
+			mem16[r_s0 + 496] = t0
+			// @loc tree.hydro:2403
 			t0 = 1
-			mem8[r_s0 + 676] = t0
-			.L455:
+			mem8[r_s0 + 700] = t0
+			.L467:
 		end
 		ret
 	end
 
-// @hydro-local _mode_after_head p *Parser tree.hydro 2341 1 0 0 8 7
-// @hydro-local _mode_after_head k u32 tree.hydro 2342 1 2 0 4 6
-// @hydro-local _mode_after_head el u32 tree.hydro 2348 1 1 0 4 6
-// @hydro-local _mode_after_head _ u32 tree.hydro 2349 0 0 0 4 2
-// @hydro-local _mode_after_head a u32 tree.hydro 2367 1 1 0 4 6
-// @hydro-local _mode_after_head _el u32 tree.hydro 2373 0 0 8 4 2
-// @hydro-local _mode_after_head _el u32 tree.hydro 2379 0 0 16 4 2
-// @hydro-local _mode_after_head _r1 bool tree.hydro 2388 0 0 24 1 2
-// @hydro-local _mode_after_head _r2 bool tree.hydro 2390 0 0 32 1 2
-// @hydro-local _mode_after_head el2 u32 tree.hydro 2399 1 1 0 4 6
-// @hydro-local _mode_after_head _ u32 tree.hydro 2400 0 0 40 4 2
-// @hydro-local _mode_after_head a u32 tree.hydro 2407 1 1 0 4 6
+// @hydro-local _mode_after_head p *Parser tree.hydro 2406 1 0 0 8 7
+// @hydro-local _mode_after_head k u32 tree.hydro 2407 1 2 0 4 6
 // @hydro-local _mode_after_head el u32 tree.hydro 2413 1 1 0 4 6
-// @hydro-local _mode_after_head _ u32 tree.hydro 2414 0 0 48 4 2
-// @hydro-local _mode_after_head el u32 tree.hydro 2423 1 1 0 4 6
-// @hydro-local _mode_after_head _ u32 tree.hydro 2424 0 0 56 4 2
-// @loc tree.hydro:2341
+// @hydro-local _mode_after_head _ u32 tree.hydro 2414 0 0 0 4 2
+// @hydro-local _mode_after_head a u32 tree.hydro 2433 1 1 0 4 6
+// @hydro-local _mode_after_head _el u32 tree.hydro 2439 0 0 8 4 2
+// @hydro-local _mode_after_head _el u32 tree.hydro 2445 0 0 16 4 2
+// @hydro-local _mode_after_head _r1 bool tree.hydro 2454 0 0 24 1 2
+// @hydro-local _mode_after_head _r2 bool tree.hydro 2456 0 0 32 1 2
+// @hydro-local _mode_after_head el2 u32 tree.hydro 2465 1 1 0 4 6
+// @hydro-local _mode_after_head _ u32 tree.hydro 2466 0 0 40 4 2
+// @hydro-local _mode_after_head a u32 tree.hydro 2473 1 1 0 4 6
+// @hydro-local _mode_after_head el u32 tree.hydro 2479 1 1 0 4 6
+// @hydro-local _mode_after_head _ u32 tree.hydro 2480 0 0 48 4 2
+// @hydro-local _mode_after_head el u32 tree.hydro 2489 1 1 0 4 6
+// @hydro-local _mode_after_head _ u32 tree.hydro 2490 0 0 56 4 2
+// @loc tree.hydro:2406
 align 4
 _mode_after_head:
 	do
@@ -13586,237 +13884,33 @@ _mode_after_head:
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
 		frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(l3: u64, l5: u64, l6: u64, l7: u64, l8: u64, l10: u64, l13: u64, l15: u64), align 16
 			r_s0 := a0
-			// @loc tree.hydro:2342
+			// @loc tree.hydro:2407
 			t0 := r_s0
-			t0 += 480
+			t0 += 504
 			t0 = mem32[t0]
 			r_s2 := t0
-			// @loc tree.hydro:2343
+			// @loc tree.hydro:2408
 			if r_s2 == 5 then
-				// @loc tree.hydro:2344
+				// @loc tree.hydro:2409
 				a0 := r_s0
 				invoke _chunk_is_ws
 				t0 := r0
 				if t0 ~= 0 then
-					// @loc tree.hydro:2345
-					t0 = mem32[r_s0 + 696]
+					// @loc tree.hydro:2410
+					t0 = mem32[r_s0 + 720]
 					if t0 == 0 then
-						goto .L463
+						goto .L475
 					end
 					a0 := r_s0
-					t0 = mem64[r_s0 + 688]
+					t0 = mem64[r_s0 + 712]
 					a1 := t0
-					t0 = mem32[r_s0 + 696]
+					t0 = mem32[r_s0 + 720]
 					a2 := t0
 					invoke _insert_chars_ptr
-					.L463:
-					// @loc tree.hydro:2346
-					goto .L462
+					.L475:
+					// @loc tree.hydro:2411
+					goto .L474
 				end
-				// @loc tree.hydro:2348
-				a0 := r_s0
-				a1 = 19
-				invoke _insert_html_synthetic
-				t0 := r0
-				t0:32 := t0:32
-				r_s1 := t0
-				// @loc tree.hydro:2349
-				t0 := r_s1
-				mem64[stack + frame.l3] = t0
-				// @loc tree.hydro:2350
-				t0 = 1
-				mem8[r_s0 + 672] = t0
-				// @loc tree.hydro:2351
-				t0 = 6
-				mem16[r_s0 + 472] = t0
-				// @loc tree.hydro:2352
-				t0 = 1
-				mem8[r_s0 + 676] = t0
-				// @loc tree.hydro:2353
-				goto .L462
-			end
-			// @loc tree.hydro:2355
-			if r_s2 == 3 then
-				// @loc tree.hydro:2356
-				a0 := r_s0
-				invoke _insert_comment
-				// @loc tree.hydro:2357
-				goto .L462
-			end
-			// @loc tree.hydro:2359
-			if r_s2 == 6 then
-				// @loc tree.hydro:2360
-				a0 := r_s0
-				invoke _insert_pi
-				// @loc tree.hydro:2361
-				goto .L462
-			end
-			// @loc tree.hydro:2363
-			if r_s2 == 4 then
-				// @loc tree.hydro:2364
-				goto .L462
-			end
-			// @loc tree.hydro:2366
-			if r_s2 == 1 then
-				// @loc tree.hydro:2367
-				t0 := r_s0
-				t0 += 480
-				t0 = mem32[t0 + 8]
-				r_s1 := t0
-				// @loc tree.hydro:2368
-				if r_s1 == 61 then
-					// @loc tree.hydro:2369
-					a0 := r_s0
-					invoke _mode_in_body
-					// @loc tree.hydro:2370
-					goto .L462
-				end
-				// @loc tree.hydro:2372
-				if r_s1 == 19 then
-					// @loc tree.hydro:2373
-					a0 := r_s0
-					a1 = 0
-					invoke _insert_el_for_token
-					t0 := r0
-					t0:32 := t0:32
-					mem64[stack + frame.l5] = t0
-					// @loc tree.hydro:2374
-					t0 = 0
-					mem8[r_s0 + 672] = t0
-					// @loc tree.hydro:2375
-					t0 = 6
-					mem16[r_s0 + 472] = t0
-					// @loc tree.hydro:2376
-					goto .L462
-				end
-				// @loc tree.hydro:2378
-				if r_s1 == 50 then
-					// @loc tree.hydro:2379
-					a0 := r_s0
-					a1 = 0
-					invoke _insert_el_for_token
-					t0 := r0
-					t0:32 := t0:32
-					mem64[stack + frame.l6] = t0
-					// @loc tree.hydro:2380
-					t0 = 17
-					mem16[r_s0 + 472] = t0
-					// @loc tree.hydro:2381
-					goto .L462
-				end
-				// @loc tree.hydro:2383
-				if r_s1 == 11 then
-					goto .L465
-				end
-				if r_s1 == 12 then
-					goto .L465
-				end
-				if r_s1 == 15 then
-					goto .L465
-				end
-				if r_s1 == 74 then
-					goto .L465
-				end
-				if r_s1 == 83 then
-					goto .L465
-				end
-				if r_s1 == 90 then
-					goto .L465
-				end
-				if r_s1 == 111 then
-					goto .L465
-				end
-				if r_s1 == 122 then
-					goto .L465
-				end
-				if r_s1 == 130 then
-					goto .L465
-				end
-				if r_s1 ~= 136 then
-					goto .L464
-				end
-				.L465:
-				// @loc tree.hydro:2387
-				t0 = mem32[r_s0 + 656]
-				if t0 ~= 0 then
-					// @loc tree.hydro:2388
-					a0 := r_s0
-					t0 = mem32[r_s0 + 656]
-					a1 := t0
-					invoke _oe_push
-					t0 := r0
-					mem64[stack + frame.l7] = t0
-					// @loc tree.hydro:2389
-					a0 := r_s0
-					invoke _mode_in_head
-					// @loc tree.hydro:2390
-					a0 := r_s0
-					t0 = mem32[r_s0 + 656]
-					a1 := t0
-					invoke _oe_remove_node
-					t0 := r0
-					mem64[stack + frame.l8] = t0
-				else
-					// @loc tree.hydro:2392
-					a0 := r_s0
-					invoke _mode_in_head
-				end
-				// @loc tree.hydro:2394
-				goto .L462
-				.L464:
-				// @loc tree.hydro:2396
-				if r_s1 == 57 then
-					// @loc tree.hydro:2397
-					goto .L462
-				end
-				// @loc tree.hydro:2399
-				a0 := r_s0
-				a1 = 19
-				invoke _insert_html_synthetic
-				t0 := r0
-				t0:32 := t0:32
-				r_s1 := t0
-				// @loc tree.hydro:2400
-				t0 := r_s1
-				mem64[stack + frame.l10] = t0
-				// @loc tree.hydro:2401
-				t0 = 1
-				mem8[r_s0 + 672] = t0
-				// @loc tree.hydro:2402
-				t0 = 6
-				mem16[r_s0 + 472] = t0
-				// @loc tree.hydro:2403
-				t0 = 1
-				mem8[r_s0 + 676] = t0
-				// @loc tree.hydro:2404
-				goto .L462
-			end
-			// @loc tree.hydro:2406
-			if r_s2 == 2 then
-				// @loc tree.hydro:2407
-				t0 := r_s0
-				t0 += 480
-				t0 = mem32[t0 + 8]
-				r_s1 := t0
-				// @loc tree.hydro:2408
-				if r_s1 == 130 then
-					// @loc tree.hydro:2409
-					a0 := r_s0
-					invoke _mode_in_head
-					// @loc tree.hydro:2410
-					goto .L462
-				end
-				// @loc tree.hydro:2412
-				if r_s1 == 19 then
-					goto .L467
-				end
-				if r_s1 == 61 then
-					goto .L467
-				end
-				if r_s1 ~= 20 then
-					goto .L466
-				end
-				.L467:
 				// @loc tree.hydro:2413
 				a0 := r_s0
 				a1 = 19
@@ -13826,51 +13920,259 @@ _mode_after_head:
 				r_s1 := t0
 				// @loc tree.hydro:2414
 				t0 := r_s1
-				mem64[stack + frame.l13] = t0
+				mem64[stack + frame.l3] = t0
 				// @loc tree.hydro:2415
 				t0 = 1
-				mem8[r_s0 + 672] = t0
+				mem8[r_s0 + 696] = t0
 				// @loc tree.hydro:2416
 				t0 = 6
-				mem16[r_s0 + 472] = t0
+				mem16[r_s0 + 496] = t0
 				// @loc tree.hydro:2417
 				t0 = 1
-				mem8[r_s0 + 676] = t0
+				mem8[r_s0 + 700] = t0
 				// @loc tree.hydro:2418
-				goto .L462
-				.L466:
-				// @loc tree.hydro:2420
-				goto .L462
+				goto .L474
 			end
-			// @loc tree.hydro:2423
+			// @loc tree.hydro:2420
+			if r_s2 == 3 then
+				// @loc tree.hydro:2421
+				a0 := r_s0
+				invoke _insert_comment
+				// @loc tree.hydro:2422
+				goto .L474
+			end
+			// @loc tree.hydro:2424
+			if r_s2 == 6 then
+				// @loc tree.hydro:2425
+				a0 := r_s0
+				invoke _insert_pi
+				// @loc tree.hydro:2426
+				goto .L474
+			end
+			// @loc tree.hydro:2428
+			if r_s2 == 4 then
+				// @loc tree.hydro:2429
+				a0 := r_s0
+				a1 = 22
+				invoke _tree_err
+				// @loc tree.hydro:2430
+				goto .L474
+			end
+			// @loc tree.hydro:2432
+			if r_s2 == 1 then
+				// @loc tree.hydro:2433
+				t0 := r_s0
+				t0 += 504
+				t0 = mem32[t0 + 8]
+				r_s1 := t0
+				// @loc tree.hydro:2434
+				if r_s1 == 61 then
+					// @loc tree.hydro:2435
+					a0 := r_s0
+					invoke _mode_in_body
+					// @loc tree.hydro:2436
+					goto .L474
+				end
+				// @loc tree.hydro:2438
+				if r_s1 == 19 then
+					// @loc tree.hydro:2439
+					a0 := r_s0
+					a1 = 0
+					invoke _insert_el_for_token
+					t0 := r0
+					t0:32 := t0:32
+					mem64[stack + frame.l5] = t0
+					// @loc tree.hydro:2440
+					t0 = 0
+					mem8[r_s0 + 696] = t0
+					// @loc tree.hydro:2441
+					t0 = 6
+					mem16[r_s0 + 496] = t0
+					// @loc tree.hydro:2442
+					goto .L474
+				end
+				// @loc tree.hydro:2444
+				if r_s1 == 50 then
+					// @loc tree.hydro:2445
+					a0 := r_s0
+					a1 = 0
+					invoke _insert_el_for_token
+					t0 := r0
+					t0:32 := t0:32
+					mem64[stack + frame.l6] = t0
+					// @loc tree.hydro:2446
+					t0 = 17
+					mem16[r_s0 + 496] = t0
+					// @loc tree.hydro:2447
+					goto .L474
+				end
+				// @loc tree.hydro:2449
+				if r_s1 == 11 then
+					goto .L477
+				end
+				if r_s1 == 12 then
+					goto .L477
+				end
+				if r_s1 == 15 then
+					goto .L477
+				end
+				if r_s1 == 74 then
+					goto .L477
+				end
+				if r_s1 == 83 then
+					goto .L477
+				end
+				if r_s1 == 90 then
+					goto .L477
+				end
+				if r_s1 == 111 then
+					goto .L477
+				end
+				if r_s1 == 122 then
+					goto .L477
+				end
+				if r_s1 == 130 then
+					goto .L477
+				end
+				if r_s1 ~= 136 then
+					goto .L476
+				end
+				.L477:
+				// @loc tree.hydro:2453
+				t0 = mem32[r_s0 + 680]
+				if t0 ~= 0 then
+					// @loc tree.hydro:2454
+					a0 := r_s0
+					t0 = mem32[r_s0 + 680]
+					a1 := t0
+					invoke _oe_push
+					t0 := r0
+					mem64[stack + frame.l7] = t0
+					// @loc tree.hydro:2455
+					a0 := r_s0
+					invoke _mode_in_head
+					// @loc tree.hydro:2456
+					a0 := r_s0
+					t0 = mem32[r_s0 + 680]
+					a1 := t0
+					invoke _oe_remove_node
+					t0 := r0
+					mem64[stack + frame.l8] = t0
+				else
+					// @loc tree.hydro:2458
+					a0 := r_s0
+					invoke _mode_in_head
+				end
+				// @loc tree.hydro:2460
+				goto .L474
+				.L476:
+				// @loc tree.hydro:2462
+				if r_s1 == 57 then
+					// @loc tree.hydro:2463
+					goto .L474
+				end
+				// @loc tree.hydro:2465
+				a0 := r_s0
+				a1 = 19
+				invoke _insert_html_synthetic
+				t0 := r0
+				t0:32 := t0:32
+				r_s1 := t0
+				// @loc tree.hydro:2466
+				t0 := r_s1
+				mem64[stack + frame.l10] = t0
+				// @loc tree.hydro:2467
+				t0 = 1
+				mem8[r_s0 + 696] = t0
+				// @loc tree.hydro:2468
+				t0 = 6
+				mem16[r_s0 + 496] = t0
+				// @loc tree.hydro:2469
+				t0 = 1
+				mem8[r_s0 + 700] = t0
+				// @loc tree.hydro:2470
+				goto .L474
+			end
+			// @loc tree.hydro:2472
+			if r_s2 == 2 then
+				// @loc tree.hydro:2473
+				t0 := r_s0
+				t0 += 504
+				t0 = mem32[t0 + 8]
+				r_s1 := t0
+				// @loc tree.hydro:2474
+				if r_s1 == 130 then
+					// @loc tree.hydro:2475
+					a0 := r_s0
+					invoke _mode_in_head
+					// @loc tree.hydro:2476
+					goto .L474
+				end
+				// @loc tree.hydro:2478
+				if r_s1 == 19 then
+					goto .L479
+				end
+				if r_s1 == 61 then
+					goto .L479
+				end
+				if r_s1 ~= 20 then
+					goto .L478
+				end
+				.L479:
+				// @loc tree.hydro:2479
+				a0 := r_s0
+				a1 = 19
+				invoke _insert_html_synthetic
+				t0 := r0
+				t0:32 := t0:32
+				r_s1 := t0
+				// @loc tree.hydro:2480
+				t0 := r_s1
+				mem64[stack + frame.l13] = t0
+				// @loc tree.hydro:2481
+				t0 = 1
+				mem8[r_s0 + 696] = t0
+				// @loc tree.hydro:2482
+				t0 = 6
+				mem16[r_s0 + 496] = t0
+				// @loc tree.hydro:2483
+				t0 = 1
+				mem8[r_s0 + 700] = t0
+				// @loc tree.hydro:2484
+				goto .L474
+				.L478:
+				// @loc tree.hydro:2486
+				goto .L474
+			end
+			// @loc tree.hydro:2489
 			a0 := r_s0
 			a1 = 19
 			invoke _insert_html_synthetic
 			t0 := r0
 			t0:32 := t0:32
 			r_s1 := t0
-			// @loc tree.hydro:2424
+			// @loc tree.hydro:2490
 			t0 := r_s1
 			mem64[stack + frame.l15] = t0
-			// @loc tree.hydro:2425
+			// @loc tree.hydro:2491
 			t0 = 1
-			mem8[r_s0 + 672] = t0
-			// @loc tree.hydro:2426
+			mem8[r_s0 + 696] = t0
+			// @loc tree.hydro:2492
 			t0 = 6
-			mem16[r_s0 + 472] = t0
-			// @loc tree.hydro:2427
+			mem16[r_s0 + 496] = t0
+			// @loc tree.hydro:2493
 			t0 = 1
-			mem8[r_s0 + 676] = t0
-			.L462:
+			mem8[r_s0 + 700] = t0
+			.L474:
 		end
 		ret
 	end
 
-// @hydro-local _mode_text p *Parser tree.hydro 2430 1 0 0 8 7
-// @hydro-local _mode_text k u32 tree.hydro 2431 1 1 0 4 6
-// @hydro-local _mode_text popped u32 tree.hydro 2438 1 1 0 4 6
-// @hydro-local _mode_text _ u32 tree.hydro 2446 0 0 0 4 2
-// @loc tree.hydro:2430
+// @hydro-local _mode_text p *Parser tree.hydro 2496 1 0 0 8 7
+// @hydro-local _mode_text k u32 tree.hydro 2497 1 1 0 4 6
+// @hydro-local _mode_text popped u32 tree.hydro 2504 1 1 0 4 6
+// @hydro-local _mode_text _ u32 tree.hydro 2512 0 0 0 4 2
+// @loc tree.hydro:2496
 align 4
 _mode_text:
 	do
@@ -13880,51 +14182,51 @@ _mode_text:
 		let r_s0 @ abi.s0, r_s1 @ abi.s1
 		frame save abi.lr, abi.s0, abi.s1, locals(l3: u64, e0: u64, e1: u64, e2: u64), align 16
 			r_s0 := a0
-			// @loc tree.hydro:2431
+			// @loc tree.hydro:2497
 			t0 := r_s0
-			t0 += 480
+			t0 += 504
 			t0 = mem32[t0]
 			r_s1 := t0
-			// @loc tree.hydro:2432
+			// @loc tree.hydro:2498
 			if r_s1 == 5 then
-				// @loc tree.hydro:2433
-				t0 = mem32[r_s0 + 696]
+				// @loc tree.hydro:2499
+				t0 = mem32[r_s0 + 720]
 				if t0 == 0 then
-					goto .L469
+					goto .L481
 				end
 				a0 := r_s0
-				t0 = mem64[r_s0 + 688]
+				t0 = mem64[r_s0 + 712]
 				a1 := t0
-				t0 = mem32[r_s0 + 696]
+				t0 = mem32[r_s0 + 720]
 				a2 := t0
 				invoke _insert_chars_ptr
-				.L469:
-				// @loc tree.hydro:2434
-				goto .L468
+				.L481:
+				// @loc tree.hydro:2500
+				goto .L480
 			end
-			// @loc tree.hydro:2436
+			// @loc tree.hydro:2502
 			if r_s1 == 2 then
-				// @loc tree.hydro:2438
-				t0 = mem32[r_s0 + 576]
+				// @loc tree.hydro:2504
+				t0 = mem32[r_s0 + 600]
 				if t0 == 0 then
 					t0 = 0
-					goto .L470
+					goto .L482
 				end
-				t0 = mem32[r_s0 + 576]
+				t0 = mem32[r_s0 + 600]
 				t0 -= 1
 				t0:32 := t0:32
-				mem32[r_s0 + 576] = t0
-				t0 = mem64[r_s0 + 568]
+				mem32[r_s0 + 600] = t0
+				t0 = mem64[r_s0 + 592]
 				mem64[stack + frame.e2] = t0
-				t0 = mem32[r_s0 + 576]
+				t0 = mem32[r_s0 + 600]
 				t0 <<= 3
 				t1 = mem64[stack + frame.e2]
 				t0 += t1
 				t0 = mem32[t0]
 				mem64[stack + frame.e0] = t0
-				t0 = mem64[r_s0 + 568]
+				t0 = mem64[r_s0 + 592]
 				mem64[stack + frame.e2] = t0
-				t0 = mem32[r_s0 + 576]
+				t0 = mem32[r_s0 + 600]
 				t0 <<= 3
 				t1 = mem64[stack + frame.e2]
 				t0 += t1
@@ -13934,26 +14236,26 @@ _mode_text:
 				a1 = mem64[stack + frame.e1]
 				invoke _oe_track_sub
 				t0 = mem64[stack + frame.e0]
-				.L470:
+				.L482:
 				r_s1 := t0
-				// @loc tree.hydro:2439
-				t0 = mem16[r_s0 + 474]
-				mem16[r_s0 + 472] = t0
-				// @loc tree.hydro:2440
-				t0 = mem8[r_s0 + 683]
+				// @loc tree.hydro:2505
+				t0 = mem16[r_s0 + 498]
+				mem16[r_s0 + 496] = t0
+				// @loc tree.hydro:2506
+				t0 = mem8[r_s0 + 707]
 				if t0 == 0 then
-					goto .L471
+					goto .L483
 				end
-				t0 = mem8[r_s0 + 674]
+				t0 = mem8[r_s0 + 698]
 				if t0 == 0 then
-					goto .L471
+					goto .L483
 				end
-				t0 = mem8[r_s0 + 675]
+				t0 = mem8[r_s0 + 699]
 				if t0 ~= 0 then
-					goto .L471
+					goto .L483
 				end
 				if r_s1 == 0 then
-					goto .L471
+					goto .L483
 				end
 				t0 = mem64[r_s0]
 				mem64[stack + frame.e0] = t0
@@ -13964,7 +14266,7 @@ _mode_text:
 				mem64[stack + frame.e1] = t0
 				if t0 == 0 then
 					t0 = 0
-					goto .L472
+					goto .L484
 				end
 				t0 = mem64[stack + frame.e1]
 				t0 = mem16[t0]
@@ -13980,7 +14282,7 @@ _mode_text:
 					movzx @t0:32, r10b
 				end
 				if t0 == 0 then
-					goto .L474
+					goto .L486
 				end
 				t0 = mem64[stack + frame.e1]
 				t0 = mem16[t0]
@@ -13996,9 +14298,9 @@ _mode_text:
 					sete r10b
 					movzx @t0:32, r10b
 				end
-				.L474:
+				.L486:
 				if t0 == 0 then
-					goto .L473
+					goto .L485
 				end
 				t0 = mem64[stack + frame.e1]
 				t0 = mem16[t0 + 2]
@@ -14011,66 +14313,66 @@ _mode_text:
 					sete r10b
 					movzx @t0:32, r10b
 				end
-				.L473:
-				.L472:
+				.L485:
+				.L484:
 				if t0 == 0 then
-					goto .L471
+					goto .L483
 				end
-				t0 = mem16[r_s0 + 630]
+				t0 = mem16[r_s0 + 654]
 				if t0 <=u 0 then
-					goto .L476
+					goto .L488
 				end
 				t0 = 1
-				goto .L475
-				.L476:
-				t0 = mem8[r_s0 + 675]
+				goto .L487
+				.L488:
+				t0 = mem8[r_s0 + 699]
 				if t0 == 0 then
-					goto .L477
+					goto .L489
 				end
-				t0 = mem32[r_s0 + 664]
+				t0 = mem32[r_s0 + 688]
 				if t0 == 0 then
-					goto .L477
+					goto .L489
 				end
 				a0 := r_s0
-				t0 = mem32[r_s0 + 664]
+				t0 = mem32[r_s0 + 688]
 				a1 := t0
 				invoke _is_template_node
 				t0 := r0
-				goto .L475
-				.L477:
+				goto .L487
+				.L489:
 				t0 = 0
-				.L475:
+				.L487:
 				if t0 ~= 0 then
-					goto .L471
+					goto .L483
 				end
-				// @loc tree.hydro:2441
+				// @loc tree.hydro:2507
 				t0 := r_s1
-				mem32[r_s0 + 476] = t0
-				.L471:
-				// @loc tree.hydro:2443
-				goto .L468
+				mem32[r_s0 + 500] = t0
+				.L483:
+				// @loc tree.hydro:2509
+				goto .L480
 			end
-			// @loc tree.hydro:2446
-			t0 = mem32[r_s0 + 576]
+			// @loc tree.hydro:2512
+			t0 = mem32[r_s0 + 600]
 			if t0 == 0 then
 				t0 = 0
-				goto .L478
+				goto .L490
 			end
-			t0 = mem32[r_s0 + 576]
+			t0 = mem32[r_s0 + 600]
 			t0 -= 1
 			t0:32 := t0:32
-			mem32[r_s0 + 576] = t0
-			t0 = mem64[r_s0 + 568]
+			mem32[r_s0 + 600] = t0
+			t0 = mem64[r_s0 + 592]
 			mem64[stack + frame.e2] = t0
-			t0 = mem32[r_s0 + 576]
+			t0 = mem32[r_s0 + 600]
 			t0 <<= 3
 			t1 = mem64[stack + frame.e2]
 			t0 += t1
 			t0 = mem32[t0]
 			mem64[stack + frame.e0] = t0
-			t0 = mem64[r_s0 + 568]
+			t0 = mem64[r_s0 + 592]
 			mem64[stack + frame.e2] = t0
-			t0 = mem32[r_s0 + 576]
+			t0 = mem32[r_s0 + 600]
 			t0 <<= 3
 			t1 = mem64[stack + frame.e2]
 			t0 += t1
@@ -14080,26 +14382,26 @@ _mode_text:
 			a1 = mem64[stack + frame.e1]
 			invoke _oe_track_sub
 			t0 = mem64[stack + frame.e0]
-			.L478:
+			.L490:
 			mem64[stack + frame.l3] = t0
-			// @loc tree.hydro:2447
-			t0 = mem16[r_s0 + 474]
-			mem16[r_s0 + 472] = t0
-			// @loc tree.hydro:2448
+			// @loc tree.hydro:2513
+			t0 = mem16[r_s0 + 498]
+			mem16[r_s0 + 496] = t0
+			// @loc tree.hydro:2514
 			t0 = 1
-			mem8[r_s0 + 676] = t0
-			.L468:
+			mem8[r_s0 + 700] = t0
+			.L480:
 		end
 		ret
 	end
 
-// @hydro-local _has_html_attr doc const*dom.Doc tree.hydro 2451 1 0 0 8 7
-// @hydro-local _has_html_attr id u32 tree.hydro 2451 1 1 0 4 7
-// @hydro-local _has_html_attr atom u32 tree.hydro 2451 1 2 0 4 7
-// @hydro-local _has_html_attr vp const*u8 tree.hydro 2452 1 0 0 8 6
-// @hydro-local _has_html_attr vl u32 tree.hydro 2452 1 1 0 4 6
-// @hydro-local _has_html_attr _unused const*u8 tree.hydro 2453 0 0 0 8 2
-// @loc tree.hydro:2451
+// @hydro-local _has_html_attr doc const*dom.Doc tree.hydro 2517 1 0 0 8 7
+// @hydro-local _has_html_attr id u32 tree.hydro 2517 1 1 0 4 7
+// @hydro-local _has_html_attr atom u32 tree.hydro 2517 1 2 0 4 7
+// @hydro-local _has_html_attr vp const*u8 tree.hydro 2518 1 0 0 8 6
+// @hydro-local _has_html_attr vl u32 tree.hydro 2518 1 1 0 4 6
+// @hydro-local _has_html_attr _unused const*u8 tree.hydro 2519 0 0 0 8 2
+// @loc tree.hydro:2517
 align 4
 _has_html_attr:
 	do
@@ -14113,7 +14415,7 @@ _has_html_attr:
 			r_s1:32 := r_s1:32
 			r_s2 := a2
 			r_s2:32 := r_s2:32
-			// @loc tree.hydro:2452
+			// @loc tree.hydro:2518
 			a0 := r_s0
 			a1 := r_s1
 			a2 := r_s2
@@ -14123,10 +14425,10 @@ _has_html_attr:
 			t0 := r1
 			t0:32 := t0:32
 			r_s1 := t0
-			// @loc tree.hydro:2453
+			// @loc tree.hydro:2519
 			t0 := r_s0
 			mem64[stack + frame.l5] = t0
-			// @loc tree.hydro:2454
+			// @loc tree.hydro:2520
 			t0 := r_s1
 			movi @t1, 4294967295
 			if_arch aarch64
@@ -14138,17 +14440,17 @@ _has_html_attr:
 				movzx @t0:32, r10b
 			end
 			r0 := t0
-			.L479:
+			.L491:
 		end
 		ret
 	end
 
-// @hydro-local _is_excluded_from_selectedcontent doc const*dom.Doc tree.hydro 2457 1 0 0 8 7
-// @hydro-local _is_excluded_from_selectedcontent id u32 tree.hydro 2457 1 1 0 4 7
-// @hydro-local _is_excluded_from_selectedcontent n *dom.DomNode tree.hydro 2458 1 0 0 8 6
-// @hydro-local _is_excluded_from_selectedcontent ns u32 tree.hydro 2462 1 1 0 4 6
-// @hydro-local _is_excluded_from_selectedcontent a u32 tree.hydro 2463 1 0 0 4 6
-// @loc tree.hydro:2457
+// @hydro-local _is_excluded_from_selectedcontent doc const*dom.Doc tree.hydro 2523 1 0 0 8 7
+// @hydro-local _is_excluded_from_selectedcontent id u32 tree.hydro 2523 1 1 0 4 7
+// @hydro-local _is_excluded_from_selectedcontent n *dom.DomNode tree.hydro 2524 1 0 0 8 6
+// @hydro-local _is_excluded_from_selectedcontent ns u32 tree.hydro 2528 1 1 0 4 6
+// @hydro-local _is_excluded_from_selectedcontent a u32 tree.hydro 2529 1 0 0 4 6
+// @loc tree.hydro:2523
 align 4
 _is_excluded_from_selectedcontent:
 	do
@@ -14160,52 +14462,52 @@ _is_excluded_from_selectedcontent:
 			r_s0 := a0
 			r_s1 := a1
 			r_s1:32 := r_s1:32
-			// @loc tree.hydro:2458
+			// @loc tree.hydro:2524
 			if r_s1 == 0 then
-				goto .L483
+				goto .L495
 			end
 			t0 = mem32[r_s0 + 32]
 			if r_s1 <u t0 then
-				goto .L482
+				goto .L494
 			end
-			.L483:
+			.L495:
 			t0 = 0
-			goto .L481
-			.L482:
+			goto .L493
+			.L494:
 			a0 := r_s0
 			a1 := r_s1
 			invoke dom._node_at
 			t0 := r0
-			.L481:
+			.L493:
 			r_s0 := t0
-			// @loc tree.hydro:2459
+			// @loc tree.hydro:2525
 			t0 := r_s0
 			if t0 == 0 then
-				goto .L485
+				goto .L497
 			end
 			t0 = mem16[r_s0]
 			t0 &= 7
 			t0 = zext16(t0)
 			if t0 == 2 then
-				goto .L484
+				goto .L496
 			end
-			.L485:
-			// @loc tree.hydro:2460
+			.L497:
+			// @loc tree.hydro:2526
 			r0 = 0
-			goto .L480
-			.L484:
-			// @loc tree.hydro:2462
+			goto .L492
+			.L496:
+			// @loc tree.hydro:2528
 			t0 = mem16[r_s0]
 			t0 >>= 3
 			t0 &= 7
 			t0 = zext16(t0)
 			r_s1 := t0
-			// @loc tree.hydro:2463
+			// @loc tree.hydro:2529
 			t0 = mem16[r_s0 + 2]
 			r_s0 := t0
-			// @loc tree.hydro:2464
+			// @loc tree.hydro:2530
 			if r_s1 == 0 then
-				// @loc tree.hydro:2465
+				// @loc tree.hydro:2531
 				t0 := r_s0
 				t1 = 111
 				if_arch aarch64
@@ -14217,7 +14519,7 @@ _is_excluded_from_selectedcontent:
 					movzx @t0:32, r10b
 				end
 				if t0 ~= 0 then
-					goto .L489
+					goto .L501
 				end
 				t0 := r_s0
 				t1 = 49
@@ -14229,9 +14531,9 @@ _is_excluded_from_selectedcontent:
 					sete r10b
 					movzx @t0:32, r10b
 				end
-				.L489:
+				.L501:
 				if t0 ~= 0 then
-					goto .L488
+					goto .L500
 				end
 				t0 := r_s0
 				t1 = 63
@@ -14243,9 +14545,9 @@ _is_excluded_from_selectedcontent:
 					sete r10b
 					movzx @t0:32, r10b
 				end
-				.L488:
+				.L500:
 				if t0 ~= 0 then
-					goto .L487
+					goto .L499
 				end
 				t0 := r_s0
 				t1 = 42
@@ -14257,9 +14559,9 @@ _is_excluded_from_selectedcontent:
 					sete r10b
 					movzx @t0:32, r10b
 				end
-				.L487:
+				.L499:
 				if t0 ~= 0 then
-					goto .L486
+					goto .L498
 				end
 				t0 := r_s0
 				t1 = 92
@@ -14271,13 +14573,13 @@ _is_excluded_from_selectedcontent:
 					sete r10b
 					movzx @t0:32, r10b
 				end
-				.L486:
+				.L498:
 				r0 := t0
-				goto .L480
+				goto .L492
 			end
-			// @loc tree.hydro:2468
+			// @loc tree.hydro:2534
 			if r_s1 == 1 then
-				// @loc tree.hydro:2469
+				// @loc tree.hydro:2535
 				t0 := r_s0
 				t1 = 111
 				if_arch aarch64
@@ -14289,33 +14591,33 @@ _is_excluded_from_selectedcontent:
 					movzx @t0:32, r10b
 				end
 				r0 := t0
-				goto .L480
+				goto .L492
 			end
-			// @loc tree.hydro:2471
+			// @loc tree.hydro:2537
 			r0 = 0
-			.L480:
+			.L492:
 		end
 		ret
 	end
 
-// @hydro-local _clone_node_shallow p *Parser tree.hydro 2474 1 0 0 8 7
-// @hydro-local _clone_node_shallow src_id u32 tree.hydro 2474 0 0 0 4 3
-// @hydro-local _clone_node_shallow sn *dom.DomNode tree.hydro 2475 1 1 0 8 6
-// @hydro-local _clone_node_shallow kind u32 tree.hydro 2479 1 2 0 4 6
-// @hydro-local _clone_node_shallow ptr const*u8 tree.hydro 2481 1 3 0 8 6
-// @hydro-local _clone_node_shallow id u32 tree.hydro 2485 1 3 0 4 6
-// @hydro-local _clone_node_shallow ptr const*u8 tree.hydro 2492 1 3 0 8 6
-// @hydro-local _clone_node_shallow id u32 tree.hydro 2496 1 3 0 4 6
-// @hydro-local _clone_node_shallow tp const*u8 tree.hydro 2503 1 4 0 8 6
-// @hydro-local _clone_node_shallow tl u64 tree.hydro 2503 0 0 8 8 2
-// @hydro-local _clone_node_shallow dp const*u8 tree.hydro 2504 1 3 0 8 6
-// @hydro-local _clone_node_shallow id u32 tree.hydro 2508 1 3 0 4 6
-// @hydro-local _clone_node_shallow id u32 tree.hydro 2515 1 4 0 4 6
-// @hydro-local _clone_node_shallow ac u32 tree.hydro 2520 0 0 16 4 2
-// @hydro-local _clone_node_shallow i u32 tree.hydro 2521 1 2 0 4 6
-// @hydro-local _clone_node_shallow a *dom.Attr tree.hydro 2523 1 1 0 8 6
-// @hydro-local _clone_node_shallow vp const*u8 tree.hydro 2525 1 3 0 8 6
-// @loc tree.hydro:2474
+// @hydro-local _clone_node_shallow p *Parser tree.hydro 2540 1 0 0 8 7
+// @hydro-local _clone_node_shallow src_id u32 tree.hydro 2540 0 0 0 4 3
+// @hydro-local _clone_node_shallow sn *dom.DomNode tree.hydro 2541 1 1 0 8 6
+// @hydro-local _clone_node_shallow kind u32 tree.hydro 2545 1 2 0 4 6
+// @hydro-local _clone_node_shallow ptr const*u8 tree.hydro 2547 1 3 0 8 6
+// @hydro-local _clone_node_shallow id u32 tree.hydro 2551 1 3 0 4 6
+// @hydro-local _clone_node_shallow ptr const*u8 tree.hydro 2558 1 3 0 8 6
+// @hydro-local _clone_node_shallow id u32 tree.hydro 2562 1 3 0 4 6
+// @hydro-local _clone_node_shallow tp const*u8 tree.hydro 2569 1 4 0 8 6
+// @hydro-local _clone_node_shallow tl u64 tree.hydro 2569 0 0 8 8 2
+// @hydro-local _clone_node_shallow dp const*u8 tree.hydro 2570 1 3 0 8 6
+// @hydro-local _clone_node_shallow id u32 tree.hydro 2574 1 3 0 4 6
+// @hydro-local _clone_node_shallow id u32 tree.hydro 2581 1 4 0 4 6
+// @hydro-local _clone_node_shallow ac u32 tree.hydro 2586 0 0 16 4 2
+// @hydro-local _clone_node_shallow i u32 tree.hydro 2587 1 2 0 4 6
+// @hydro-local _clone_node_shallow a *dom.Attr tree.hydro 2589 1 1 0 8 6
+// @hydro-local _clone_node_shallow vp const*u8 tree.hydro 2591 1 3 0 8 6
+// @loc tree.hydro:2540
 align 4
 _clone_node_shallow:
 	do
@@ -14328,51 +14630,51 @@ _clone_node_shallow:
 			t0 := a1
 			t0:32 := t0:32
 			mem64[stack + frame.l1] = t0
-			// @loc tree.hydro:2475
+			// @loc tree.hydro:2541
 			t0 = mem64[r_s0]
 			mem64[stack + frame.e0] = t0
 			t0 = mem64[stack + frame.l1]
 			if t0 == 0 then
-				goto .L493
+				goto .L505
 			end
 			t0 = mem64[stack + frame.e0]
 			t0 = mem32[t0 + 32]
 			t1 := t0
 			t0 = mem64[stack + frame.l1]
 			if t0 <u t1 then
-				goto .L492
+				goto .L504
 			end
-			.L493:
+			.L505:
 			t0 = 0
-			goto .L491
-			.L492:
+			goto .L503
+			.L504:
 			a0 = mem64[stack + frame.e0]
 			a1 = mem64[stack + frame.l1]
 			invoke dom._node_at
 			t0 := r0
-			.L491:
+			.L503:
 			r_s1 := t0
-			// @loc tree.hydro:2476
+			// @loc tree.hydro:2542
 			t0 := r_s1
 			if t0 == 0 then
-				// @loc tree.hydro:2477
+				// @loc tree.hydro:2543
 				r0 = 0
-				goto .L490
+				goto .L502
 			end
-			// @loc tree.hydro:2479
+			// @loc tree.hydro:2545
 			t0 = mem16[r_s1]
 			t0 &= 7
 			t0 = zext16(t0)
 			r_s2 := t0
-			// @loc tree.hydro:2480
+			// @loc tree.hydro:2546
 			if r_s2 == 3 then
-				// @loc tree.hydro:2481
+				// @loc tree.hydro:2547
 				t0 = 0
 				r_s3 := t0
-				// @loc tree.hydro:2482
+				// @loc tree.hydro:2548
 				t0 = mem32[r_s1 + 24]
 				if t0 >u 0 then
-					// @loc tree.hydro:2483
+					// @loc tree.hydro:2549
 					t0 = mem64[r_s0]
 					mem64[stack + frame.e0] = t0
 					t0 = mem32[r_s1 + 20]
@@ -14386,7 +14688,7 @@ _clone_node_shallow:
 					t0 = mem64[stack + frame.e2]
 					if t0 >=u t1 then
 						t0 = 0
-						goto .L494
+						goto .L506
 					end
 					t0 = mem64[stack + frame.e1]
 					t0 &= 65535
@@ -14406,10 +14708,10 @@ _clone_node_shallow:
 					t1 := t0
 					t0 = mem64[stack + frame.e5]
 					t0 += t1
-					.L494:
+					.L506:
 					r_s3 := t0
 				end
-				// @loc tree.hydro:2485
+				// @loc tree.hydro:2551
 				t0 = mem64[r_s0]
 				a0 := t0
 				a1 := r_s3
@@ -14419,25 +14721,25 @@ _clone_node_shallow:
 				t0 := r0
 				t0:32 := t0:32
 				r_s3 := t0
-				// @loc tree.hydro:2486
+				// @loc tree.hydro:2552
 				if r_s3 == 0 then
-					// @loc tree.hydro:2487
+					// @loc tree.hydro:2553
 					t0 = 1
-					mem8[r_s0 + 680] = t0
+					mem8[r_s0 + 704] = t0
 				end
-				// @loc tree.hydro:2489
+				// @loc tree.hydro:2555
 				r0 := r_s3
-				goto .L490
+				goto .L502
 			end
-			// @loc tree.hydro:2491
+			// @loc tree.hydro:2557
 			if r_s2 == 4 then
-				// @loc tree.hydro:2492
+				// @loc tree.hydro:2558
 				t0 = 0
 				r_s3 := t0
-				// @loc tree.hydro:2493
+				// @loc tree.hydro:2559
 				t0 = mem32[r_s1 + 24]
 				if t0 >u 0 then
-					// @loc tree.hydro:2494
+					// @loc tree.hydro:2560
 					t0 = mem64[r_s0]
 					mem64[stack + frame.e0] = t0
 					t0 = mem32[r_s1 + 20]
@@ -14451,7 +14753,7 @@ _clone_node_shallow:
 					t0 = mem64[stack + frame.e2]
 					if t0 >=u t1 then
 						t0 = 0
-						goto .L495
+						goto .L507
 					end
 					t0 = mem64[stack + frame.e1]
 					t0 &= 65535
@@ -14471,10 +14773,10 @@ _clone_node_shallow:
 					t1 := t0
 					t0 = mem64[stack + frame.e5]
 					t0 += t1
-					.L495:
+					.L507:
 					r_s3 := t0
 				end
-				// @loc tree.hydro:2496
+				// @loc tree.hydro:2562
 				t0 = mem64[r_s0]
 				a0 := t0
 				a1 := r_s3
@@ -14484,19 +14786,19 @@ _clone_node_shallow:
 				t0 := r0
 				t0:32 := t0:32
 				r_s3 := t0
-				// @loc tree.hydro:2497
+				// @loc tree.hydro:2563
 				if r_s3 == 0 then
-					// @loc tree.hydro:2498
+					// @loc tree.hydro:2564
 					t0 = 1
-					mem8[r_s0 + 680] = t0
+					mem8[r_s0 + 704] = t0
 				end
-				// @loc tree.hydro:2500
+				// @loc tree.hydro:2566
 				r0 := r_s3
-				goto .L490
+				goto .L502
 			end
-			// @loc tree.hydro:2502
+			// @loc tree.hydro:2568
 			if r_s2 == 7 then
-				// @loc tree.hydro:2503
+				// @loc tree.hydro:2569
 				t0 = mem64[r_s0]
 				mem64[stack + frame.e0] = t0
 				t0 = mem16[r_s1 + 2]
@@ -14505,13 +14807,13 @@ _clone_node_shallow:
 				invoke dom.atom_str
 				r_s4 := r0
 				mem64[stack + frame.l9] = r1
-				// @loc tree.hydro:2504
+				// @loc tree.hydro:2570
 				t0 = 0
 				r_s3 := t0
-				// @loc tree.hydro:2505
+				// @loc tree.hydro:2571
 				t0 = mem32[r_s1 + 24]
 				if t0 >u 0 then
-					// @loc tree.hydro:2506
+					// @loc tree.hydro:2572
 					t0 = mem64[r_s0]
 					mem64[stack + frame.e0] = t0
 					t0 = mem32[r_s1 + 20]
@@ -14525,7 +14827,7 @@ _clone_node_shallow:
 					t0 = mem64[stack + frame.e2]
 					if t0 >=u t1 then
 						t0 = 0
-						goto .L496
+						goto .L508
 					end
 					t0 = mem64[stack + frame.e1]
 					t0 &= 65535
@@ -14545,10 +14847,10 @@ _clone_node_shallow:
 					t1 := t0
 					t0 = mem64[stack + frame.e5]
 					t0 += t1
-					.L496:
+					.L508:
 					r_s3 := t0
 				end
-				// @loc tree.hydro:2508
+				// @loc tree.hydro:2574
 				t0 = mem64[r_s0]
 				a0 := t0
 				a1 := r_s4
@@ -14566,19 +14868,19 @@ _clone_node_shallow:
 				t0 := r0
 				t0:32 := t0:32
 				r_s3 := t0
-				// @loc tree.hydro:2509
+				// @loc tree.hydro:2575
 				if r_s3 == 0 then
-					// @loc tree.hydro:2510
+					// @loc tree.hydro:2576
 					t0 = 1
-					mem8[r_s0 + 680] = t0
+					mem8[r_s0 + 704] = t0
 				end
-				// @loc tree.hydro:2512
+				// @loc tree.hydro:2578
 				r0 := r_s3
-				goto .L490
+				goto .L502
 			end
-			// @loc tree.hydro:2514
+			// @loc tree.hydro:2580
 			if r_s2 == 2 then
-				// @loc tree.hydro:2515
+				// @loc tree.hydro:2581
 				t0 = mem64[r_s0]
 				mem64[stack + frame.e0] = t0
 				t0 = mem16[r_s1]
@@ -14594,29 +14896,29 @@ _clone_node_shallow:
 				t0 := r0
 				t0:32 := t0:32
 				r_s4 := t0
-				// @loc tree.hydro:2516
+				// @loc tree.hydro:2582
 				if r_s4 == 0 then
-					// @loc tree.hydro:2517
+					// @loc tree.hydro:2583
 					t0 = 1
-					mem8[r_s0 + 680] = t0
-					// @loc tree.hydro:2518
+					mem8[r_s0 + 704] = t0
+					// @loc tree.hydro:2584
 					r0 = 0
-					goto .L490
+					goto .L502
 				end
-				// @loc tree.hydro:2520
+				// @loc tree.hydro:2586
 				t0 = mem32[r_s1 + 24]
 				t0 &= 65535
 				t0:32 := t0:32
 				mem64[stack + frame.l13] = t0
-				// @loc tree.hydro:2521
+				// @loc tree.hydro:2587
 				r_s2 = 0
-				// @loc tree.hydro:2522
-				.L497:
+				// @loc tree.hydro:2588
+				.L509:
 				t0 = mem64[stack + frame.l13]
 				if r_s2 >=u t0 then
-					goto .L498
+					goto .L510
 				end
-				// @loc tree.hydro:2523
+				// @loc tree.hydro:2589
 				t0 = mem64[r_s0]
 				a0 := t0
 				a1 = mem64[stack + frame.l1]
@@ -14624,16 +14926,16 @@ _clone_node_shallow:
 				invoke dom.attr_at
 				t0 := r0
 				r_s1 := t0
-				// @loc tree.hydro:2524
+				// @loc tree.hydro:2590
 				t0 := r_s1
 				if t0 ~= 0 then
-					// @loc tree.hydro:2525
+					// @loc tree.hydro:2591
 					t0 = 0
 					r_s3 := t0
-					// @loc tree.hydro:2526
+					// @loc tree.hydro:2592
 					t0 = mem32[r_s1 + 8]
 					if t0 >u 0 then
-						// @loc tree.hydro:2527
+						// @loc tree.hydro:2593
 						t0 = mem64[r_s0]
 						mem64[stack + frame.e0] = t0
 						t0 = mem32[r_s1 + 4]
@@ -14647,7 +14949,7 @@ _clone_node_shallow:
 						t0 = mem64[stack + frame.e2]
 						if t0 >=u t1 then
 							t0 = 0
-							goto .L499
+							goto .L511
 						end
 						t0 = mem64[stack + frame.e1]
 						t0 &= 65535
@@ -14667,10 +14969,10 @@ _clone_node_shallow:
 						t1 := t0
 						t0 = mem64[stack + frame.e5]
 						t0 += t1
-						.L499:
+						.L511:
 						r_s3 := t0
 					end
-					// @loc tree.hydro:2529
+					// @loc tree.hydro:2595
 					t0 = mem64[r_s0]
 					a0 := t0
 					a1 := r_s4
@@ -14697,63 +14999,63 @@ _clone_node_shallow:
 					invoke dom.set_attr_raw
 					t0 := r0
 					if t0 ~= 0 then
-						goto .L500
+						goto .L512
 					end
-					// @loc tree.hydro:2530
+					// @loc tree.hydro:2596
 					t0 = 1
-					mem8[r_s0 + 680] = t0
-					// @loc tree.hydro:2531
+					mem8[r_s0 + 704] = t0
+					// @loc tree.hydro:2597
 					r0 = 0
-					goto .L490
-					.L500:
+					goto .L502
+					.L512:
 				end
-				// @loc tree.hydro:2534
+				// @loc tree.hydro:2600
 				r_s2 += 1
 				r_s2:32 := r_s2:32
-				goto .L497
-				.L498:
-				// @loc tree.hydro:2536
+				goto .L509
+				.L510:
+				// @loc tree.hydro:2602
 				r0 := r_s4
-				goto .L490
+				goto .L502
 			end
-			// @loc tree.hydro:2538
+			// @loc tree.hydro:2604
 			r0 = 0
-			.L490:
+			.L502:
 		end
 		ret
 	end
 
-// @hydro-local _clone_option_children p *Parser tree.hydro 2543 1 0 0 8 7
-// @hydro-local _clone_option_children option_id u32 tree.hydro 2543 1 4 0 4 7
-// @hydro-local _clone_option_children target u32 tree.hydro 2543 0 0 0 4 3
-// @hydro-local _clone_option_children cap u64 tree.hydro 2544 1 1 0 8 6
-// @hydro-local _clone_option_children raw *u8 tree.hydro 2545 1 3 0 8 6
-// @hydro-local _clone_option_children tasks *CloneTask tree.hydro 2550 0 0 8 8 2
-// @hydro-local _clone_option_children sp u64 tree.hydro 2551 1 2 0 8 6
-// @hydro-local _clone_option_children first u32 tree.hydro 2553 1 4 0 4 6
-// @hydro-local _clone_option_children fn *dom.DomNode tree.hydro 2555 1 4 0 8 6
-// @hydro-local _clone_option_children last u32 tree.hydro 2556 0 0 16 4 2
-// @hydro-local _clone_option_children cur u32 tree.hydro 2560 1 4 0 4 6
-// @hydro-local _clone_option_children ncap u64 tree.hydro 2564 0 0 24 8 2
-// @hydro-local _clone_option_children nraw *u8 tree.hydro 2565 0 0 32 8 2
-// @hydro-local _clone_option_children cn *dom.DomNode tree.hydro 2581 0 0 40 8 2
-// @hydro-local _clone_option_children prev u32 tree.hydro 2585 0 0 48 4 2
-// @hydro-local _clone_option_children src u32 tree.hydro 2594 0 0 56 4 2
-// @hydro-local _clone_option_children dst_parent u32 tree.hydro 2595 0 0 64 4 2
-// @hydro-local _clone_option_children clone u32 tree.hydro 2596 1 4 0 4 6
-// @hydro-local _clone_option_children cn *dom.DomNode tree.hydro 2605 0 0 72 8 2
-// @hydro-local _clone_option_children child_dst u32 tree.hydro 2607 0 0 80 4 2
-// @hydro-local _clone_option_children cln *dom.DomNode tree.hydro 2608 0 0 88 8 2
-// @hydro-local _clone_option_children tc u32 tree.hydro 2610 1 4 0 4 6
-// @hydro-local _clone_option_children sfirst u32 tree.hydro 2615 1 4 0 4 6
-// @hydro-local _clone_option_children sfn *dom.DomNode tree.hydro 2617 1 4 0 8 6
-// @hydro-local _clone_option_children slast u32 tree.hydro 2618 0 0 96 4 2
-// @hydro-local _clone_option_children scur u32 tree.hydro 2622 1 4 0 4 6
-// @hydro-local _clone_option_children ncap u64 tree.hydro 2626 0 0 104 8 2
-// @hydro-local _clone_option_children nraw *u8 tree.hydro 2627 0 0 112 8 2
-// @hydro-local _clone_option_children scn *dom.DomNode tree.hydro 2643 0 0 120 8 2
-// @hydro-local _clone_option_children sprev u32 tree.hydro 2647 0 0 128 4 2
-// @loc tree.hydro:2543
+// @hydro-local _clone_option_children p *Parser tree.hydro 2609 1 0 0 8 7
+// @hydro-local _clone_option_children option_id u32 tree.hydro 2609 1 4 0 4 7
+// @hydro-local _clone_option_children target u32 tree.hydro 2609 0 0 0 4 3
+// @hydro-local _clone_option_children cap u64 tree.hydro 2610 1 1 0 8 6
+// @hydro-local _clone_option_children raw *u8 tree.hydro 2611 1 3 0 8 6
+// @hydro-local _clone_option_children tasks *CloneTask tree.hydro 2616 0 0 8 8 2
+// @hydro-local _clone_option_children sp u64 tree.hydro 2617 1 2 0 8 6
+// @hydro-local _clone_option_children first u32 tree.hydro 2619 1 4 0 4 6
+// @hydro-local _clone_option_children fn *dom.DomNode tree.hydro 2621 1 4 0 8 6
+// @hydro-local _clone_option_children last u32 tree.hydro 2622 0 0 16 4 2
+// @hydro-local _clone_option_children cur u32 tree.hydro 2626 1 4 0 4 6
+// @hydro-local _clone_option_children ncap u64 tree.hydro 2630 0 0 24 8 2
+// @hydro-local _clone_option_children nraw *u8 tree.hydro 2631 0 0 32 8 2
+// @hydro-local _clone_option_children cn *dom.DomNode tree.hydro 2647 0 0 40 8 2
+// @hydro-local _clone_option_children prev u32 tree.hydro 2651 0 0 48 4 2
+// @hydro-local _clone_option_children src u32 tree.hydro 2660 0 0 56 4 2
+// @hydro-local _clone_option_children dst_parent u32 tree.hydro 2661 0 0 64 4 2
+// @hydro-local _clone_option_children clone u32 tree.hydro 2662 1 4 0 4 6
+// @hydro-local _clone_option_children cn *dom.DomNode tree.hydro 2671 0 0 72 8 2
+// @hydro-local _clone_option_children child_dst u32 tree.hydro 2673 0 0 80 4 2
+// @hydro-local _clone_option_children cln *dom.DomNode tree.hydro 2674 0 0 88 8 2
+// @hydro-local _clone_option_children tc u32 tree.hydro 2676 1 4 0 4 6
+// @hydro-local _clone_option_children sfirst u32 tree.hydro 2681 1 4 0 4 6
+// @hydro-local _clone_option_children sfn *dom.DomNode tree.hydro 2683 1 4 0 8 6
+// @hydro-local _clone_option_children slast u32 tree.hydro 2684 0 0 96 4 2
+// @hydro-local _clone_option_children scur u32 tree.hydro 2688 1 4 0 4 6
+// @hydro-local _clone_option_children ncap u64 tree.hydro 2692 0 0 104 8 2
+// @hydro-local _clone_option_children nraw *u8 tree.hydro 2693 0 0 112 8 2
+// @hydro-local _clone_option_children scn *dom.DomNode tree.hydro 2709 0 0 120 8 2
+// @hydro-local _clone_option_children sprev u32 tree.hydro 2713 0 0 128 4 2
+// @loc tree.hydro:2609
 align 4
 _clone_option_children:
 	do
@@ -14768,9 +15070,9 @@ _clone_option_children:
 			t0 := a2
 			t0:32 := t0:32
 			mem64[stack + frame.l2] = t0
-			// @loc tree.hydro:2544
+			// @loc tree.hydro:2610
 			r_s1 = 32
-			// @loc tree.hydro:2545
+			// @loc tree.hydro:2611
 			t0 = mem64[r_s0]
 			mem64[stack + frame.e0] = t0
 			t0 := r_s1
@@ -14780,24 +15082,24 @@ _clone_option_children:
 			a1 = mem64[stack + frame.e1]
 			invoke dom._doc_alloc
 			t0 := r0
-			.L502:
+			.L514:
 			r_s3 := t0
-			// @loc tree.hydro:2546
+			// @loc tree.hydro:2612
 			t0 := r_s3
 			if t0 == 0 then
-				// @loc tree.hydro:2547
+				// @loc tree.hydro:2613
 				t0 = 1
-				mem8[r_s0 + 680] = t0
-				// @loc tree.hydro:2548
+				mem8[r_s0 + 704] = t0
+				// @loc tree.hydro:2614
 				r0 = 0
-				goto .L501
+				goto .L513
 			end
-			// @loc tree.hydro:2550
+			// @loc tree.hydro:2616
 			t0 := r_s3
 			mem64[stack + frame.l5] = t0
-			// @loc tree.hydro:2551
+			// @loc tree.hydro:2617
 			r_s2 = 0
-			// @loc tree.hydro:2553
+			// @loc tree.hydro:2619
 			t0 = mem64[r_s0]
 			mem64[stack + frame.e0] = t0
 			a0 := t0
@@ -14807,69 +15109,69 @@ _clone_option_children:
 			mem64[stack + frame.e1] = t0
 			if t0 == 0 then
 				t0 = 0
-				goto .L503
+				goto .L515
 			end
 			t0 = mem64[stack + frame.e1]
 			t0 = mem32[t0 + 8]
-			.L503:
+			.L515:
 			r_s4 := t0
-			// @loc tree.hydro:2554
+			// @loc tree.hydro:2620
 			if r_s4 ~= 0 then
-				// @loc tree.hydro:2555
+				// @loc tree.hydro:2621
 				t0 = mem64[r_s0]
 				mem64[stack + frame.e0] = t0
 				if r_s4 == 0 then
-					goto .L506
+					goto .L518
 				end
 				t0 = mem64[stack + frame.e0]
 				t0 = mem32[t0 + 32]
 				if r_s4 <u t0 then
-					goto .L505
+					goto .L517
 				end
-				.L506:
+				.L518:
 				t0 = 0
-				goto .L504
-				.L505:
+				goto .L516
+				.L517:
 				a0 = mem64[stack + frame.e0]
 				a1 := r_s4
 				invoke dom._node_at
 				t0 := r0
-				.L504:
+				.L516:
 				r_s4 := t0
-				// @loc tree.hydro:2556
+				// @loc tree.hydro:2622
 				t0 = 0
 				t0:32 := t0:32
 				mem64[stack + frame.l9] = t0
-				// @loc tree.hydro:2557
+				// @loc tree.hydro:2623
 				t0 := r_s4
 				if t0 ~= 0 then
-					// @loc tree.hydro:2558
+					// @loc tree.hydro:2624
 					t0 = mem32[r_s4 + 12]
 					mem64[stack + frame.l9] = t0
 				end
-				// @loc tree.hydro:2560
+				// @loc tree.hydro:2626
 				r_s4 = mem64[stack + frame.l9]
-				// @loc tree.hydro:2561
-				.L507:
+				// @loc tree.hydro:2627
+				.L519:
 				if r_s4 == 0 then
-					goto .L508
+					goto .L520
 				end
-				// @loc tree.hydro:2562
+				// @loc tree.hydro:2628
 				t0 = mem64[r_s0]
 				a0 := t0
 				a1 := r_s4
 				invoke _is_excluded_from_selectedcontent
 				t0 := r0
 				if t0 ~= 0 then
-					goto .L509
+					goto .L521
 				end
-				// @loc tree.hydro:2563
+				// @loc tree.hydro:2629
 				if r_s2 == r_s1 then
-					// @loc tree.hydro:2564
+					// @loc tree.hydro:2630
 					t0 := r_s1
 					t0 <<= 1
 					mem64[stack + frame.l11] = t0
-					// @loc tree.hydro:2565
+					// @loc tree.hydro:2631
 					t0 = mem64[r_s0]
 					mem64[stack + frame.e0] = t0
 					t0 = mem64[stack + frame.l11]
@@ -14879,11 +15181,11 @@ _clone_option_children:
 					a1 = mem64[stack + frame.e1]
 					invoke dom._doc_alloc
 					t0 := r0
-					.L510:
+					.L522:
 					mem64[stack + frame.l12] = t0
-					// @loc tree.hydro:2566
+					// @loc tree.hydro:2632
 					if t0 == 0 then
-						// @loc tree.hydro:2567
+						// @loc tree.hydro:2633
 						t0 = mem64[r_s0]
 						mem64[stack + frame.e0] = t0
 						t0 := r_s1
@@ -14893,15 +15195,15 @@ _clone_option_children:
 						a1 := r_s3
 						a2 = mem64[stack + frame.e1]
 						invoke dom._doc_free
-						.L511:
-						// @loc tree.hydro:2568
+						.L523:
+						// @loc tree.hydro:2634
 						t0 = 1
-						mem8[r_s0 + 680] = t0
-						// @loc tree.hydro:2569
+						mem8[r_s0 + 704] = t0
+						// @loc tree.hydro:2635
 						r0 = 0
-						goto .L501
+						goto .L513
 					end
-					// @loc tree.hydro:2571
+					// @loc tree.hydro:2637
 					a0 = mem64[stack + frame.l12]
 					a1 := r_s3
 					t0 := r_s1
@@ -14909,7 +15211,7 @@ _clone_option_children:
 					a2 := t0
 					invoke mem.copy
 					t0 := r0
-					// @loc tree.hydro:2572
+					// @loc tree.hydro:2638
 					t0 = mem64[r_s0]
 					mem64[stack + frame.e0] = t0
 					t0 := r_s1
@@ -14919,16 +15221,16 @@ _clone_option_children:
 					a1 := r_s3
 					a2 = mem64[stack + frame.e1]
 					invoke dom._doc_free
-					.L512:
-					// @loc tree.hydro:2573
+					.L524:
+					// @loc tree.hydro:2639
 					r_s3 = mem64[stack + frame.l12]
-					// @loc tree.hydro:2574
+					// @loc tree.hydro:2640
 					t0 := r_s3
 					mem64[stack + frame.l5] = t0
-					// @loc tree.hydro:2575
+					// @loc tree.hydro:2641
 					r_s1 = mem64[stack + frame.l11]
 				end
-				// @loc tree.hydro:2577
+				// @loc tree.hydro:2643
 				t0 := r_s2
 				t0 <<= 3
 				t1 = mem64[stack + frame.l5]
@@ -14936,7 +15238,7 @@ _clone_option_children:
 				t1 := t0
 				t0 := r_s4
 				mem32[t1] = t0
-				// @loc tree.hydro:2578
+				// @loc tree.hydro:2644
 				t0 := r_s2
 				t0 <<= 3
 				t1 = mem64[stack + frame.l5]
@@ -14945,81 +15247,81 @@ _clone_option_children:
 				t1 := t0
 				t0 = mem64[stack + frame.l2]
 				mem32[t1] = t0
-				// @loc tree.hydro:2579
+				// @loc tree.hydro:2645
 				r_s2 += 1
-				.L509:
-				// @loc tree.hydro:2581
+				.L521:
+				// @loc tree.hydro:2647
 				t0 = mem64[r_s0]
 				mem64[stack + frame.e0] = t0
 				if r_s4 == 0 then
-					goto .L515
+					goto .L527
 				end
 				t0 = mem64[stack + frame.e0]
 				t0 = mem32[t0 + 32]
 				if r_s4 <u t0 then
-					goto .L514
+					goto .L526
 				end
-				.L515:
+				.L527:
 				t0 = 0
-				goto .L513
-				.L514:
+				goto .L525
+				.L526:
 				a0 = mem64[stack + frame.e0]
 				a1 := r_s4
 				invoke dom._node_at
 				t0 := r0
-				.L513:
+				.L525:
 				mem64[stack + frame.l13] = t0
-				// @loc tree.hydro:2582
+				// @loc tree.hydro:2648
 				if t0 == 0 then
-					// @loc tree.hydro:2583
-					goto .L508
+					// @loc tree.hydro:2649
+					goto .L520
 				end
-				// @loc tree.hydro:2585
+				// @loc tree.hydro:2651
 				t0 = mem64[stack + frame.l13]
 				t0 = mem32[t0 + 12]
 				mem64[stack + frame.l14] = t0
-				// @loc tree.hydro:2586
+				// @loc tree.hydro:2652
 				t1 = mem64[stack + frame.l9]
 				if t0 == t1 then
-					// @loc tree.hydro:2587
-					goto .L508
+					// @loc tree.hydro:2653
+					goto .L520
 				end
-				// @loc tree.hydro:2589
+				// @loc tree.hydro:2655
 				r_s4 = mem64[stack + frame.l14]
-				goto .L507
-				.L508:
+				goto .L519
+				.L520:
 			end
-			// @loc tree.hydro:2592
-			.L516:
+			// @loc tree.hydro:2658
+			.L528:
 			if r_s2 <=u 0 then
-				goto .L517
+				goto .L529
 			end
-			// @loc tree.hydro:2593
+			// @loc tree.hydro:2659
 			r_s2 -= 1
-			// @loc tree.hydro:2594
+			// @loc tree.hydro:2660
 			t0 := r_s2
 			t0 <<= 3
 			t1 = mem64[stack + frame.l5]
 			t0 += t1
 			t0 = mem32[t0]
 			mem64[stack + frame.l15] = t0
-			// @loc tree.hydro:2595
+			// @loc tree.hydro:2661
 			t0 := r_s2
 			t0 <<= 3
 			t1 = mem64[stack + frame.l5]
 			t0 += t1
 			t0 = mem32[t0 + 4]
 			mem64[stack + frame.l16] = t0
-			// @loc tree.hydro:2596
+			// @loc tree.hydro:2662
 			a0 := r_s0
 			a1 = mem64[stack + frame.l15]
 			invoke _clone_node_shallow
 			t0 := r0
 			t0:32 := t0:32
 			r_s4 := t0
-			// @loc tree.hydro:2597
+			// @loc tree.hydro:2663
 			if r_s4 == 0 then
-				// @loc tree.hydro:2598
+				// @loc tree.hydro:2664
 				t0 = mem64[r_s0]
 				mem64[stack + frame.e0] = t0
 				t0 := r_s1
@@ -15029,12 +15331,12 @@ _clone_option_children:
 				a1 := r_s3
 				a2 = mem64[stack + frame.e1]
 				invoke dom._doc_free
-				.L518:
-				// @loc tree.hydro:2599
+				.L530:
+				// @loc tree.hydro:2665
 				r0 = 0
-				goto .L501
+				goto .L513
 			end
-			// @loc tree.hydro:2601
+			// @loc tree.hydro:2667
 			t0 = mem64[r_s0]
 			a0 := t0
 			a1 = mem64[stack + frame.l16]
@@ -15043,9 +15345,9 @@ _clone_option_children:
 			invoke dom.tb_insert_node
 			t0 := r0
 			if t0 ~= 0 then
-				goto .L519
+				goto .L531
 			end
-			// @loc tree.hydro:2602
+			// @loc tree.hydro:2668
 			t0 = mem64[r_s0]
 			mem64[stack + frame.e0] = t0
 			t0 := r_s1
@@ -15055,82 +15357,82 @@ _clone_option_children:
 			a1 := r_s3
 			a2 = mem64[stack + frame.e1]
 			invoke dom._doc_free
-			.L520:
-			// @loc tree.hydro:2603
+			.L532:
+			// @loc tree.hydro:2669
 			r0 = 0
-			goto .L501
-			.L519:
-			// @loc tree.hydro:2605
+			goto .L513
+			.L531:
+			// @loc tree.hydro:2671
 			t0 = mem64[r_s0]
 			mem64[stack + frame.e0] = t0
 			t0 = mem64[stack + frame.l15]
 			if t0 == 0 then
-				goto .L523
+				goto .L535
 			end
 			t0 = mem64[stack + frame.e0]
 			t0 = mem32[t0 + 32]
 			t1 := t0
 			t0 = mem64[stack + frame.l15]
 			if t0 <u t1 then
-				goto .L522
+				goto .L534
 			end
-			.L523:
+			.L535:
 			t0 = 0
-			goto .L521
-			.L522:
+			goto .L533
+			.L534:
 			a0 = mem64[stack + frame.e0]
 			a1 = mem64[stack + frame.l15]
 			invoke dom._node_at
 			t0 := r0
-			.L521:
+			.L533:
 			mem64[stack + frame.l18] = t0
-			// @loc tree.hydro:2606
+			// @loc tree.hydro:2672
 			if t0 == 0 then
-				goto .L524
+				goto .L536
 			end
 			t0 = mem64[stack + frame.l18]
 			t0 = mem16[t0]
 			t0 &= 7
 			t0 = zext16(t0)
 			if t0 ~= 2 then
-				goto .L524
+				goto .L536
 			end
-			// @loc tree.hydro:2607
+			// @loc tree.hydro:2673
 			t0 := r_s4
 			mem64[stack + frame.l19] = t0
-			// @loc tree.hydro:2608
+			// @loc tree.hydro:2674
 			t0 = mem64[r_s0]
 			mem64[stack + frame.e0] = t0
 			if r_s4 == 0 then
-				goto .L527
+				goto .L539
 			end
 			t0 = mem64[stack + frame.e0]
 			t0 = mem32[t0 + 32]
 			if r_s4 <u t0 then
-				goto .L526
+				goto .L538
 			end
-			.L527:
+			.L539:
 			t0 = 0
-			goto .L525
-			.L526:
+			goto .L537
+			.L538:
 			a0 = mem64[stack + frame.e0]
 			a1 := r_s4
 			invoke dom._node_at
 			t0 := r0
-			.L525:
+			.L537:
 			mem64[stack + frame.l20] = t0
-			// @loc tree.hydro:2609
+			// @loc tree.hydro:2675
 			if t0 == 0 then
-				goto .L528
+				goto .L540
 			end
 			t0 = mem64[stack + frame.l20]
 			t0 = mem16[t0]
 			t1 = 256
 			t0 &= t1
 			if t0 == 0 then
-				goto .L528
+				goto .L540
 			end
-			// @loc tree.hydro:2610
+			// @loc tree.hydro:2676
 			t0 = mem64[r_s0]
 			mem64[stack + frame.e0] = t0
 			a0 := t0
@@ -15140,7 +15442,7 @@ _clone_option_children:
 			mem64[stack + frame.e1] = t0
 			if t0 == 0 then
 				t0 = 0
-				goto .L529
+				goto .L541
 			end
 			t0 = mem64[stack + frame.e1]
 			t0 = mem16[t0]
@@ -15148,66 +15450,66 @@ _clone_option_children:
 			t0 &= t1
 			if t0 == 0 then
 				t0 = 0
-				goto .L529
+				goto .L541
 			end
 			t0 = mem64[stack + frame.e1]
 			t0 = mem32[t0 + 28]
-			.L529:
+			.L541:
 			r_s4 := t0
-			// @loc tree.hydro:2611
+			// @loc tree.hydro:2677
 			if r_s4 ~= 0 then
-				// @loc tree.hydro:2612
+				// @loc tree.hydro:2678
 				t0 := r_s4
 				mem64[stack + frame.l19] = t0
 			end
-			.L528:
-			// @loc tree.hydro:2615
+			.L540:
+			// @loc tree.hydro:2681
 			t0 = mem64[stack + frame.l18]
 			t0 = mem32[t0 + 8]
 			r_s4 := t0
-			// @loc tree.hydro:2616
+			// @loc tree.hydro:2682
 			if r_s4 ~= 0 then
-				// @loc tree.hydro:2617
+				// @loc tree.hydro:2683
 				t0 = mem64[r_s0]
 				a0 := t0
 				a1 := r_s4
 				invoke dom.node
 				t0 := r0
 				r_s4 := t0
-				// @loc tree.hydro:2618
+				// @loc tree.hydro:2684
 				t0 = 0
 				t0:32 := t0:32
 				mem64[stack + frame.l24] = t0
-				// @loc tree.hydro:2619
+				// @loc tree.hydro:2685
 				t0 := r_s4
 				if t0 ~= 0 then
-					// @loc tree.hydro:2620
+					// @loc tree.hydro:2686
 					t0 = mem32[r_s4 + 12]
 					mem64[stack + frame.l24] = t0
 				end
-				// @loc tree.hydro:2622
+				// @loc tree.hydro:2688
 				r_s4 = mem64[stack + frame.l24]
-				// @loc tree.hydro:2623
-				.L530:
+				// @loc tree.hydro:2689
+				.L542:
 				if r_s4 == 0 then
-					goto .L531
+					goto .L543
 				end
-				// @loc tree.hydro:2624
+				// @loc tree.hydro:2690
 				t0 = mem64[r_s0]
 				a0 := t0
 				a1 := r_s4
 				invoke _is_excluded_from_selectedcontent
 				t0 := r0
 				if t0 ~= 0 then
-					goto .L532
+					goto .L544
 				end
-				// @loc tree.hydro:2625
+				// @loc tree.hydro:2691
 				if r_s2 == r_s1 then
-					// @loc tree.hydro:2626
+					// @loc tree.hydro:2692
 					t0 := r_s1
 					t0 <<= 1
 					mem64[stack + frame.l26] = t0
-					// @loc tree.hydro:2627
+					// @loc tree.hydro:2693
 					t0 = mem64[r_s0]
 					mem64[stack + frame.e0] = t0
 					t0 = mem64[stack + frame.l26]
@@ -15217,11 +15519,11 @@ _clone_option_children:
 					a1 = mem64[stack + frame.e1]
 					invoke dom._doc_alloc
 					t0 := r0
-					.L533:
+					.L545:
 					mem64[stack + frame.l27] = t0
-					// @loc tree.hydro:2628
+					// @loc tree.hydro:2694
 					if t0 == 0 then
-						// @loc tree.hydro:2629
+						// @loc tree.hydro:2695
 						t0 = mem64[r_s0]
 						mem64[stack + frame.e0] = t0
 						t0 := r_s1
@@ -15231,15 +15533,15 @@ _clone_option_children:
 						a1 := r_s3
 						a2 = mem64[stack + frame.e1]
 						invoke dom._doc_free
-						.L534:
-						// @loc tree.hydro:2630
+						.L546:
+						// @loc tree.hydro:2696
 						t0 = 1
-						mem8[r_s0 + 680] = t0
-						// @loc tree.hydro:2631
+						mem8[r_s0 + 704] = t0
+						// @loc tree.hydro:2697
 						r0 = 0
-						goto .L501
+						goto .L513
 					end
-					// @loc tree.hydro:2633
+					// @loc tree.hydro:2699
 					a0 = mem64[stack + frame.l27]
 					a1 := r_s3
 					t0 := r_s1
@@ -15247,7 +15549,7 @@ _clone_option_children:
 					a2 := t0
 					invoke mem.copy
 					t0 := r0
-					// @loc tree.hydro:2634
+					// @loc tree.hydro:2700
 					t0 = mem64[r_s0]
 					a0 := t0
 					a1 := r_s3
@@ -15255,15 +15557,15 @@ _clone_option_children:
 					t0 <<= 3
 					a2 := t0
 					invoke dom.free_raw
-					// @loc tree.hydro:2635
+					// @loc tree.hydro:2701
 					r_s3 = mem64[stack + frame.l27]
-					// @loc tree.hydro:2636
+					// @loc tree.hydro:2702
 					t0 := r_s3
 					mem64[stack + frame.l5] = t0
-					// @loc tree.hydro:2637
+					// @loc tree.hydro:2703
 					r_s1 = mem64[stack + frame.l26]
 				end
-				// @loc tree.hydro:2639
+				// @loc tree.hydro:2705
 				t0 := r_s2
 				t0 <<= 3
 				t1 = mem64[stack + frame.l5]
@@ -15271,7 +15573,7 @@ _clone_option_children:
 				t1 := t0
 				t0 := r_s4
 				mem32[t1] = t0
-				// @loc tree.hydro:2640
+				// @loc tree.hydro:2706
 				t0 := r_s2
 				t0 <<= 3
 				t1 = mem64[stack + frame.l5]
@@ -15280,40 +15582,40 @@ _clone_option_children:
 				t1 := t0
 				t0 = mem64[stack + frame.l19]
 				mem32[t1] = t0
-				// @loc tree.hydro:2641
+				// @loc tree.hydro:2707
 				r_s2 += 1
-				.L532:
-				// @loc tree.hydro:2643
+				.L544:
+				// @loc tree.hydro:2709
 				t0 = mem64[r_s0]
 				a0 := t0
 				a1 := r_s4
 				invoke dom.node
 				t0 := r0
 				mem64[stack + frame.l28] = t0
-				// @loc tree.hydro:2644
+				// @loc tree.hydro:2710
 				if t0 == 0 then
-					// @loc tree.hydro:2645
-					goto .L531
+					// @loc tree.hydro:2711
+					goto .L543
 				end
-				// @loc tree.hydro:2647
+				// @loc tree.hydro:2713
 				t0 = mem64[stack + frame.l28]
 				t0 = mem32[t0 + 12]
 				mem64[stack + frame.l29] = t0
-				// @loc tree.hydro:2648
+				// @loc tree.hydro:2714
 				t1 = mem64[stack + frame.l24]
 				if t0 == t1 then
-					// @loc tree.hydro:2649
-					goto .L531
+					// @loc tree.hydro:2715
+					goto .L543
 				end
-				// @loc tree.hydro:2651
+				// @loc tree.hydro:2717
 				r_s4 = mem64[stack + frame.l29]
-				goto .L530
-				.L531:
+				goto .L542
+				.L543:
 			end
-			.L524:
-			goto .L516
-			.L517:
-			// @loc tree.hydro:2656
+			.L536:
+			goto .L528
+			.L529:
+			// @loc tree.hydro:2722
 			t0 = mem64[r_s0]
 			a0 := t0
 			a1 := r_s3
@@ -15321,23 +15623,23 @@ _clone_option_children:
 			t0 <<= 3
 			a2 := t0
 			invoke dom.free_raw
-			// @loc tree.hydro:2657
+			// @loc tree.hydro:2723
 			r0 = 1
-			.L501:
+			.L513:
 		end
 		ret
 	end
 
-// @hydro-local _select_display_size_gt1 doc const*dom.Doc tree.hydro 2660 1 0 0 8 7
-// @hydro-local _select_display_size_gt1 sel u32 tree.hydro 2660 1 1 0 4 7
-// @hydro-local _select_display_size_gt1 vp const*u8 tree.hydro 2661 1 4 0 8 6
-// @hydro-local _select_display_size_gt1 vl u32 tree.hydro 2661 1 3 0 4 6
-// @hydro-local _select_display_size_gt1 i u32 tree.hydro 2665 1 0 0 4 6
-// @hydro-local _select_display_size_gt1 b u8 tree.hydro 2667 1 1 0 1 6
-// @hydro-local _select_display_size_gt1 val u64 tree.hydro 2677 1 2 0 8 6
-// @hydro-local _select_display_size_gt1 has_digit bool tree.hydro 2678 0 0 0 1 2
-// @hydro-local _select_display_size_gt1 b u8 tree.hydro 2680 1 1 0 1 6
-// @loc tree.hydro:2660
+// @hydro-local _select_display_size_gt1 doc const*dom.Doc tree.hydro 2726 1 0 0 8 7
+// @hydro-local _select_display_size_gt1 sel u32 tree.hydro 2726 1 1 0 4 7
+// @hydro-local _select_display_size_gt1 vp const*u8 tree.hydro 2727 1 4 0 8 6
+// @hydro-local _select_display_size_gt1 vl u32 tree.hydro 2727 1 3 0 4 6
+// @hydro-local _select_display_size_gt1 i u32 tree.hydro 2731 1 0 0 4 6
+// @hydro-local _select_display_size_gt1 b u8 tree.hydro 2733 1 1 0 1 6
+// @hydro-local _select_display_size_gt1 val u64 tree.hydro 2743 1 2 0 8 6
+// @hydro-local _select_display_size_gt1 has_digit bool tree.hydro 2744 0 0 0 1 2
+// @hydro-local _select_display_size_gt1 b u8 tree.hydro 2746 1 1 0 1 6
+// @loc tree.hydro:2726
 align 4
 _select_display_size_gt1:
 	do
@@ -15349,7 +15651,7 @@ _select_display_size_gt1:
 			r_s0 := a0
 			r_s1 := a1
 			r_s1:32 := r_s1:32
-			// @loc tree.hydro:2661
+			// @loc tree.hydro:2727
 			a0 := r_s0
 			a1 := r_s1
 			a2 = 373
@@ -15359,99 +15661,99 @@ _select_display_size_gt1:
 			t0 := r1
 			t0:32 := t0:32
 			r_s3 := t0
-			// @loc tree.hydro:2662
+			// @loc tree.hydro:2728
 			movi @t0, 4294967295
 			if r_s3 == t0 then
-				goto .L537
+				goto .L549
 			end
 			if r_s3 == 0 then
-				goto .L537
+				goto .L549
 			end
 			t0 := r_s4
 			if t0 ~= 0 then
-				goto .L536
+				goto .L548
 			end
-			.L537:
-			// @loc tree.hydro:2663
+			.L549:
+			// @loc tree.hydro:2729
 			r0 = 0
-			goto .L535
-			.L536:
-			// @loc tree.hydro:2665
+			goto .L547
+			.L548:
+			// @loc tree.hydro:2731
 			r_s0 = 0
-			// @loc tree.hydro:2666
-			.L538:
+			// @loc tree.hydro:2732
+			.L550:
 			if r_s0 >=u r_s3 then
-				goto .L539
+				goto .L551
 			end
-			// @loc tree.hydro:2667
+			// @loc tree.hydro:2733
 			t0 := r_s0
 			t0 = mem8[r_s4 + t0]
 			r_s1 := t0
-			// @loc tree.hydro:2668
+			// @loc tree.hydro:2734
 			if r_s1 == 9 then
-				goto .L541
+				goto .L553
 			end
 			if r_s1 == 10 then
-				goto .L541
+				goto .L553
 			end
 			if r_s1 == 12 then
-				goto .L541
+				goto .L553
 			end
 			if r_s1 == 13 then
-				goto .L541
+				goto .L553
 			end
 			if r_s1 ~= 32 then
-				goto .L540
+				goto .L552
 			end
-			.L541:
-			// @loc tree.hydro:2669
+			.L553:
+			// @loc tree.hydro:2735
 			r_s0 += 1
 			r_s0:32 := r_s0:32
-			goto .L542
-			.L540:
-			// @loc tree.hydro:2671
-			goto .L539
-			.L542:
-			goto .L538
-			.L539:
-			// @loc tree.hydro:2674
+			goto .L554
+			.L552:
+			// @loc tree.hydro:2737
+			goto .L551
+			.L554:
+			goto .L550
+			.L551:
+			// @loc tree.hydro:2740
 			if r_s0 >=u r_s3 then
-				goto .L543
+				goto .L555
 			end
 			t0 := r_s0
 			t0 = mem8[r_s4 + t0]
 			if t0 ~= 43 then
-				goto .L543
+				goto .L555
 			end
-			// @loc tree.hydro:2675
+			// @loc tree.hydro:2741
 			r_s0 += 1
 			r_s0:32 := r_s0:32
-			.L543:
-			// @loc tree.hydro:2677
+			.L555:
+			// @loc tree.hydro:2743
 			r_s2 = 0
-			// @loc tree.hydro:2678
+			// @loc tree.hydro:2744
 			t0 = 0
 			mem64[stack + frame.l7] = t0
-			// @loc tree.hydro:2679
-			.L544:
+			// @loc tree.hydro:2745
+			.L556:
 			if r_s0 >=u r_s3 then
-				goto .L545
+				goto .L557
 			end
-			// @loc tree.hydro:2680
+			// @loc tree.hydro:2746
 			t0 := r_s0
 			t0 = mem8[r_s4 + t0]
 			r_s1 := t0
-			// @loc tree.hydro:2681
+			// @loc tree.hydro:2747
 			if r_s1 <u 48 then
-				goto .L546
+				goto .L558
 			end
 			if r_s1 >u 57 then
-				goto .L546
+				goto .L558
 			end
-			// @loc tree.hydro:2682
+			// @loc tree.hydro:2748
 			t0 = 1
 			mem64[stack + frame.l7] = t0
-			// @loc tree.hydro:2683
+			// @loc tree.hydro:2749
 			t0 := r_s2
 			t1 = 10
 			t0 *= t1
@@ -15463,32 +15765,32 @@ _select_display_size_gt1:
 			t0 = mem64[stack + frame.e0]
 			t0 += t1
 			r_s2 := t0
-			// @loc tree.hydro:2684
+			// @loc tree.hydro:2750
 			if r_s2 >u 1 then
-				// @loc tree.hydro:2685
+				// @loc tree.hydro:2751
 				r0 = 1
-				goto .L535
+				goto .L547
 			end
-			// @loc tree.hydro:2687
+			// @loc tree.hydro:2753
 			r_s0 += 1
 			r_s0:32 := r_s0:32
-			goto .L547
-			.L546:
-			// @loc tree.hydro:2689
-			goto .L545
-			.L547:
-			goto .L544
-			.L545:
-			// @loc tree.hydro:2692
+			goto .L559
+			.L558:
+			// @loc tree.hydro:2755
+			goto .L557
+			.L559:
+			goto .L556
+			.L557:
+			// @loc tree.hydro:2758
 			t0 = mem64[stack + frame.l7]
 			if t0 ~= 0 then
-				goto .L548
+				goto .L560
 			end
-			// @loc tree.hydro:2693
+			// @loc tree.hydro:2759
 			r0 = 0
-			goto .L535
-			.L548:
-			// @loc tree.hydro:2695
+			goto .L547
+			.L560:
+			// @loc tree.hydro:2761
 			t0 := r_s2
 			t1 = 1
 			if_arch aarch64
@@ -15500,26 +15802,26 @@ _select_display_size_gt1:
 				movzx @t0:32, r10b
 			end
 			r0 := t0
-			.L535:
+			.L547:
 		end
 		ret
 	end
 
-// @hydro-local _select_selected_option p *Parser tree.hydro 2698 1 2 0 8 7
-// @hydro-local _select_selected_option sel u32 tree.hydro 2698 1 3 0 4 7
-// @hydro-local _select_selected_option last_selected u32 tree.hydro 2699 0 0 0 4 2
-// @hydro-local _select_selected_option first_enabled u32 tree.hydro 2700 0 0 8 4 2
-// @hydro-local _select_selected_option cur u32 tree.hydro 2701 1 0 0 4 6
-// @hydro-local _select_selected_option n *dom.DomNode tree.hydro 2703 1 1 0 8 6
-// @hydro-local _select_selected_option descend bool tree.hydro 2704 1 4 0 1 6
-// @hydro-local _select_selected_option ns u32 tree.hydro 2706 0 0 16 4 2
-// @hydro-local _select_selected_option a u32 tree.hydro 2707 1 1 0 4 6
-// @hydro-local _select_selected_option disabled bool tree.hydro 2715 0 0 24 1 2
-// @hydro-local _select_selected_option par u32 tree.hydro 2717 0 0 32 4 2
-// @hydro-local _select_selected_option c u32 tree.hydro 2732 1 1 0 4 6
-// @hydro-local _select_selected_option sib u32 tree.hydro 2739 1 1 0 4 6
-// @hydro-local _select_selected_option par u32 tree.hydro 2744 1 1 0 4 6
-// @loc tree.hydro:2698
+// @hydro-local _select_selected_option p *Parser tree.hydro 2764 1 2 0 8 7
+// @hydro-local _select_selected_option sel u32 tree.hydro 2764 1 3 0 4 7
+// @hydro-local _select_selected_option last_selected u32 tree.hydro 2765 0 0 0 4 2
+// @hydro-local _select_selected_option first_enabled u32 tree.hydro 2766 0 0 8 4 2
+// @hydro-local _select_selected_option cur u32 tree.hydro 2767 1 0 0 4 6
+// @hydro-local _select_selected_option n *dom.DomNode tree.hydro 2769 1 1 0 8 6
+// @hydro-local _select_selected_option descend bool tree.hydro 2770 1 4 0 1 6
+// @hydro-local _select_selected_option ns u32 tree.hydro 2772 0 0 16 4 2
+// @hydro-local _select_selected_option a u32 tree.hydro 2773 1 1 0 4 6
+// @hydro-local _select_selected_option disabled bool tree.hydro 2781 0 0 24 1 2
+// @hydro-local _select_selected_option par u32 tree.hydro 2783 0 0 32 4 2
+// @hydro-local _select_selected_option c u32 tree.hydro 2798 1 1 0 4 6
+// @hydro-local _select_selected_option sib u32 tree.hydro 2805 1 1 0 4 6
+// @hydro-local _select_selected_option par u32 tree.hydro 2810 1 1 0 4 6
+// @loc tree.hydro:2764
 align 4
 _select_selected_option:
 	do
@@ -15531,13 +15833,13 @@ _select_selected_option:
 			r_s2 := a0
 			r_s3 := a1
 			r_s3:32 := r_s3:32
-			// @loc tree.hydro:2699
+			// @loc tree.hydro:2765
 			t0 = 0
 			mem64[stack + frame.l2] = t0
-			// @loc tree.hydro:2700
+			// @loc tree.hydro:2766
 			t0 = 0
 			mem64[stack + frame.l3] = t0
-			// @loc tree.hydro:2701
+			// @loc tree.hydro:2767
 			t0 = mem64[r_s2]
 			mem64[stack + frame.e0] = t0
 			a0 := t0
@@ -15547,68 +15849,68 @@ _select_selected_option:
 			mem64[stack + frame.e1] = t0
 			if t0 == 0 then
 				t0 = 0
-				goto .L550
+				goto .L562
 			end
 			t0 = mem64[stack + frame.e1]
 			t0 = mem32[t0 + 8]
-			.L550:
+			.L562:
 			r_s0 := t0
-			// @loc tree.hydro:2702
-			.L551:
+			// @loc tree.hydro:2768
+			.L563:
 			if r_s0 == 0 then
-				goto .L552
+				goto .L564
 			end
-			// @loc tree.hydro:2703
+			// @loc tree.hydro:2769
 			t0 = mem64[r_s2]
 			mem64[stack + frame.e0] = t0
 			if r_s0 == 0 then
-				goto .L555
+				goto .L567
 			end
 			t0 = mem64[stack + frame.e0]
 			t0 = mem32[t0 + 32]
 			if r_s0 <u t0 then
-				goto .L554
+				goto .L566
 			end
-			.L555:
+			.L567:
 			t0 = 0
-			goto .L553
-			.L554:
+			goto .L565
+			.L566:
 			a0 = mem64[stack + frame.e0]
 			a1 := r_s0
 			invoke dom._node_at
 			t0 := r0
-			.L553:
+			.L565:
 			r_s1 := t0
-			// @loc tree.hydro:2704
+			// @loc tree.hydro:2770
 			r_s4 = 1
-			// @loc tree.hydro:2705
+			// @loc tree.hydro:2771
 			t0 := r_s1
 			if t0 == 0 then
-				goto .L556
+				goto .L568
 			end
 			t0 = mem16[r_s1]
 			t0 &= 7
 			t0 = zext16(t0)
 			if t0 ~= 2 then
-				goto .L556
+				goto .L568
 			end
-			// @loc tree.hydro:2706
+			// @loc tree.hydro:2772
 			t0 = mem16[r_s1]
 			t0 >>= 3
 			t0 &= 7
 			t0 = zext16(t0)
 			mem64[stack + frame.l7] = t0
-			// @loc tree.hydro:2707
+			// @loc tree.hydro:2773
 			t0 = mem16[r_s1 + 2]
 			r_s1 := t0
-			// @loc tree.hydro:2708
+			// @loc tree.hydro:2774
 			t0 = mem64[stack + frame.l7]
 			if t0 == 0 then
-				// @loc tree.hydro:2709
+				// @loc tree.hydro:2775
 				if r_s1 == 95 then
-					// @loc tree.hydro:2710
+					// @loc tree.hydro:2776
 					r_s4 = 0
-					// @loc tree.hydro:2711
+					// @loc tree.hydro:2777
 					t0 = mem64[r_s2]
 					a0 := t0
 					a1 := r_s0
@@ -15616,14 +15918,14 @@ _select_selected_option:
 					invoke _has_html_attr
 					t0 := r0
 					if t0 ~= 0 then
-						// @loc tree.hydro:2712
+						// @loc tree.hydro:2778
 						t0 := r_s0
 						mem64[stack + frame.l2] = t0
 					end
-					// @loc tree.hydro:2714
+					// @loc tree.hydro:2780
 					t0 = mem64[stack + frame.l3]
 					if t0 == 0 then
-						// @loc tree.hydro:2715
+						// @loc tree.hydro:2781
 						t0 = mem64[r_s2]
 						a0 := t0
 						a1 := r_s0
@@ -15631,11 +15933,11 @@ _select_selected_option:
 						invoke _has_html_attr
 						t0 := r0
 						mem64[stack + frame.l9] = t0
-						// @loc tree.hydro:2716
+						// @loc tree.hydro:2782
 						if t0 ~= 0 then
-							goto .L557
+							goto .L569
 						end
-						// @loc tree.hydro:2717
+						// @loc tree.hydro:2783
 						t0 = mem64[r_s2]
 						mem64[stack + frame.e0] = t0
 						a0 := t0
@@ -15645,15 +15947,15 @@ _select_selected_option:
 						mem64[stack + frame.e1] = t0
 						if t0 == 0 then
 							t0 = 0
-							goto .L558
+							goto .L570
 						end
 						t0 = mem64[stack + frame.e1]
 						t0 = mem32[t0 + 4]
-						.L558:
+						.L570:
 						mem64[stack + frame.l10] = t0
-						// @loc tree.hydro:2718
+						// @loc tree.hydro:2784
 						if t0 == 0 then
-							goto .L559
+							goto .L571
 						end
 						t0 = mem64[r_s2]
 						mem64[stack + frame.e0] = t0
@@ -15664,7 +15966,7 @@ _select_selected_option:
 						mem64[stack + frame.e1] = t0
 						if t0 == 0 then
 							t0 = 0
-							goto .L560
+							goto .L572
 						end
 						t0 = mem64[stack + frame.e1]
 						t0 = mem16[t0]
@@ -15680,7 +15982,7 @@ _select_selected_option:
 							movzx @t0:32, r10b
 						end
 						if t0 == 0 then
-							goto .L562
+							goto .L574
 						end
 						t0 = mem64[stack + frame.e1]
 						t0 = mem16[t0]
@@ -15696,9 +15998,9 @@ _select_selected_option:
 							sete r10b
 							movzx @t0:32, r10b
 						end
-						.L562:
+						.L574:
 						if t0 == 0 then
-							goto .L561
+							goto .L573
 						end
 						t0 = mem64[stack + frame.e1]
 						t0 = mem16[t0 + 2]
@@ -15711,10 +16013,10 @@ _select_selected_option:
 							sete r10b
 							movzx @t0:32, r10b
 						end
-						.L561:
-						.L560:
+						.L573:
+						.L572:
 						if t0 == 0 then
-							goto .L559
+							goto .L571
 						end
 						t0 = mem64[r_s2]
 						a0 := t0
@@ -15723,44 +16025,44 @@ _select_selected_option:
 						invoke _has_html_attr
 						t0 := r0
 						if t0 == 0 then
-							goto .L559
+							goto .L571
 						end
-						// @loc tree.hydro:2719
+						// @loc tree.hydro:2785
 						t0 = 1
 						mem64[stack + frame.l9] = t0
-						.L559:
-						.L557:
-						// @loc tree.hydro:2722
+						.L571:
+						.L569:
+						// @loc tree.hydro:2788
 						t0 = mem64[stack + frame.l9]
 						if t0 ~= 0 then
-							goto .L563
+							goto .L575
 						end
-						// @loc tree.hydro:2723
+						// @loc tree.hydro:2789
 						t0 := r_s0
 						mem64[stack + frame.l3] = t0
-						.L563:
+						.L575:
 					end
 				else
-					// @loc tree.hydro:2726
+					// @loc tree.hydro:2792
 					if r_s1 == 114 then
-						goto .L565
+						goto .L577
 					end
 					if r_s1 == 31 then
-						goto .L565
+						goto .L577
 					end
 					if r_s1 ~= 467 then
-						goto .L564
+						goto .L576
 					end
-					.L565:
-					// @loc tree.hydro:2727
+					.L577:
+					// @loc tree.hydro:2793
 					r_s4 = 0
-					.L564:
+					.L576:
 				end
 			end
-			.L556:
-			// @loc tree.hydro:2731
+			.L568:
+			// @loc tree.hydro:2797
 			if r_s4 ~= 0 then
-				// @loc tree.hydro:2732
+				// @loc tree.hydro:2798
 				t0 = mem64[r_s2]
 				mem64[stack + frame.e0] = t0
 				a0 := t0
@@ -15770,23 +16072,23 @@ _select_selected_option:
 				mem64[stack + frame.e1] = t0
 				if t0 == 0 then
 					t0 = 0
-					goto .L566
+					goto .L578
 				end
 				t0 = mem64[stack + frame.e1]
 				t0 = mem32[t0 + 8]
-				.L566:
+				.L578:
 				r_s1 := t0
-				// @loc tree.hydro:2733
+				// @loc tree.hydro:2799
 				if r_s1 ~= 0 then
-					// @loc tree.hydro:2734
+					// @loc tree.hydro:2800
 					r_s0 := r_s1
-					// @loc tree.hydro:2735
-					goto .L551
+					// @loc tree.hydro:2801
+					goto .L563
 				end
 			end
-			// @loc tree.hydro:2738
-			.L567:
-			// @loc tree.hydro:2739
+			// @loc tree.hydro:2804
+			.L579:
+			// @loc tree.hydro:2805
 			t0 = mem64[r_s2]
 			mem64[stack + frame.e0] = t0
 			a0 := t0
@@ -15796,20 +16098,20 @@ _select_selected_option:
 			mem64[stack + frame.e1] = t0
 			if t0 == 0 then
 				t0 = 0
-				goto .L569
+				goto .L581
 			end
 			t0 = mem64[stack + frame.e1]
 			t0 = mem32[t0 + 16]
-			.L569:
+			.L581:
 			r_s1 := t0
-			// @loc tree.hydro:2740
+			// @loc tree.hydro:2806
 			if r_s1 ~= 0 then
-				// @loc tree.hydro:2741
+				// @loc tree.hydro:2807
 				r_s0 := r_s1
-				// @loc tree.hydro:2742
-				goto .L568
+				// @loc tree.hydro:2808
+				goto .L580
 			end
-			// @loc tree.hydro:2744
+			// @loc tree.hydro:2810
 			t0 = mem64[r_s2]
 			mem64[stack + frame.e0] = t0
 			a0 := t0
@@ -15819,63 +16121,63 @@ _select_selected_option:
 			mem64[stack + frame.e1] = t0
 			if t0 == 0 then
 				t0 = 0
-				goto .L570
+				goto .L582
 			end
 			t0 = mem64[stack + frame.e1]
 			t0 = mem32[t0 + 4]
-			.L570:
+			.L582:
 			r_s1 := t0
-			// @loc tree.hydro:2745
+			// @loc tree.hydro:2811
 			if r_s1 == r_s3 then
-				goto .L572
+				goto .L584
 			end
 			if r_s1 ~= 0 then
-				goto .L571
+				goto .L583
 			end
-			.L572:
-			// @loc tree.hydro:2746
+			.L584:
+			// @loc tree.hydro:2812
 			r_s0 = 0
-			// @loc tree.hydro:2747
-			goto .L568
-			.L571:
-			// @loc tree.hydro:2749
+			// @loc tree.hydro:2813
+			goto .L580
+			.L583:
+			// @loc tree.hydro:2815
 			r_s0 := r_s1
-			goto .L567
-			.L568:
-			goto .L551
-			.L552:
-			// @loc tree.hydro:2752
+			goto .L579
+			.L580:
+			goto .L563
+			.L564:
+			// @loc tree.hydro:2818
 			t0 = mem64[stack + frame.l2]
 			if t0 ~= 0 then
-				// @loc tree.hydro:2753
+				// @loc tree.hydro:2819
 				t0 = mem64[stack + frame.l2]
 				r0 := t0
-				goto .L549
+				goto .L561
 			end
-			// @loc tree.hydro:2755
+			// @loc tree.hydro:2821
 			t0 = mem64[r_s2]
 			a0 := t0
 			a1 := r_s3
 			invoke _select_display_size_gt1
 			t0 := r0
 			if t0 ~= 0 then
-				// @loc tree.hydro:2756
+				// @loc tree.hydro:2822
 				r0 = 0
-				goto .L549
+				goto .L561
 			end
-			// @loc tree.hydro:2758
+			// @loc tree.hydro:2824
 			t0 = mem64[stack + frame.l3]
 			r0 := t0
-			.L549:
+			.L561:
 		end
 		ret
 	end
 
-// @hydro-local _clear_node_children p *Parser tree.hydro 2761 1 1 0 8 7
-// @hydro-local _clear_node_children parent u32 tree.hydro 2761 1 2 0 4 7
-// @hydro-local _clear_node_children c u32 tree.hydro 2763 1 0 0 4 6
-// @hydro-local _clear_node_children _ u32 tree.hydro 2767 1 0 0 4 6
-// @loc tree.hydro:2761
+// @hydro-local _clear_node_children p *Parser tree.hydro 2827 1 1 0 8 7
+// @hydro-local _clear_node_children parent u32 tree.hydro 2827 1 2 0 4 7
+// @hydro-local _clear_node_children c u32 tree.hydro 2829 1 0 0 4 6
+// @hydro-local _clear_node_children _ u32 tree.hydro 2833 1 0 0 4 6
+// @loc tree.hydro:2827
 align 4
 _clear_node_children:
 	do
@@ -15887,9 +16189,9 @@ _clear_node_children:
 			r_s1 := a0
 			r_s2 := a1
 			r_s2:32 := r_s2:32
-			// @loc tree.hydro:2762
-			.L574:
-			// @loc tree.hydro:2763
+			// @loc tree.hydro:2828
+			.L586:
+			// @loc tree.hydro:2829
 			t0 = mem64[r_s1]
 			a0 := t0
 			a1 := r_s2
@@ -15898,18 +16200,18 @@ _clear_node_children:
 			mem64[stack + frame.e1] = t0
 			if t0 == 0 then
 				t0 = 0
-				goto .L576
+				goto .L588
 			end
 			t0 = mem64[stack + frame.e1]
 			t0 = mem32[t0 + 8]
-			.L576:
+			.L588:
 			r_s0 := t0
-			// @loc tree.hydro:2764
+			// @loc tree.hydro:2830
 			if r_s0 == 0 then
-				// @loc tree.hydro:2765
-				goto .L575
+				// @loc tree.hydro:2831
+				goto .L587
 			end
-			// @loc tree.hydro:2767
+			// @loc tree.hydro:2833
 			t0 = mem64[r_s1]
 			a0 := t0
 			a1 := r_s0
@@ -15917,27 +16219,27 @@ _clear_node_children:
 			t0 := r0
 			t0:32 := t0:32
 			r_s0 := t0
-			goto .L574
-			.L575:
-			.L573:
+			goto .L586
+			.L587:
+			.L585:
 		end
 		ret
 	end
 
-// @hydro-local _clone_multiple_options p *Parser tree.hydro 2771 1 2 0 8 7
-// @hydro-local _clone_multiple_options sel u32 tree.hydro 2771 1 3 0 4 7
-// @hydro-local _clone_multiple_options target u32 tree.hydro 2771 0 0 0 4 3
-// @hydro-local _clone_multiple_options cur u32 tree.hydro 2772 1 0 0 4 6
-// @hydro-local _clone_multiple_options n *dom.DomNode tree.hydro 2774 1 1 0 8 6
-// @hydro-local _clone_multiple_options descend bool tree.hydro 2775 1 4 0 1 6
-// @hydro-local _clone_multiple_options ns u32 tree.hydro 2777 0 0 8 4 2
-// @hydro-local _clone_multiple_options a u32 tree.hydro 2778 1 1 0 4 6
-// @hydro-local _clone_multiple_options oc u32 tree.hydro 2782 0 0 16 4 2
-// @hydro-local _clone_multiple_options _ok bool tree.hydro 2785 0 0 24 1 2
-// @hydro-local _clone_multiple_options c u32 tree.hydro 2794 1 1 0 4 6
-// @hydro-local _clone_multiple_options sib u32 tree.hydro 2801 1 1 0 4 6
-// @hydro-local _clone_multiple_options par u32 tree.hydro 2806 1 1 0 4 6
-// @loc tree.hydro:2771
+// @hydro-local _clone_multiple_options p *Parser tree.hydro 2837 1 2 0 8 7
+// @hydro-local _clone_multiple_options sel u32 tree.hydro 2837 1 3 0 4 7
+// @hydro-local _clone_multiple_options target u32 tree.hydro 2837 0 0 0 4 3
+// @hydro-local _clone_multiple_options cur u32 tree.hydro 2838 1 0 0 4 6
+// @hydro-local _clone_multiple_options n *dom.DomNode tree.hydro 2840 1 1 0 8 6
+// @hydro-local _clone_multiple_options descend bool tree.hydro 2841 1 4 0 1 6
+// @hydro-local _clone_multiple_options ns u32 tree.hydro 2843 0 0 8 4 2
+// @hydro-local _clone_multiple_options a u32 tree.hydro 2844 1 1 0 4 6
+// @hydro-local _clone_multiple_options oc u32 tree.hydro 2848 0 0 16 4 2
+// @hydro-local _clone_multiple_options _ok bool tree.hydro 2851 0 0 24 1 2
+// @hydro-local _clone_multiple_options c u32 tree.hydro 2860 1 1 0 4 6
+// @hydro-local _clone_multiple_options sib u32 tree.hydro 2867 1 1 0 4 6
+// @hydro-local _clone_multiple_options par u32 tree.hydro 2872 1 1 0 4 6
+// @loc tree.hydro:2837
 align 4
 _clone_multiple_options:
 	do
@@ -15952,7 +16254,7 @@ _clone_multiple_options:
 			t0 := a2
 			t0:32 := t0:32
 			mem64[stack + frame.l2] = t0
-			// @loc tree.hydro:2772
+			// @loc tree.hydro:2838
 			t0 = mem64[r_s2]
 			mem64[stack + frame.e0] = t0
 			a0 := t0
@@ -15962,77 +16264,77 @@ _clone_multiple_options:
 			mem64[stack + frame.e1] = t0
 			if t0 == 0 then
 				t0 = 0
-				goto .L578
+				goto .L590
 			end
 			t0 = mem64[stack + frame.e1]
 			t0 = mem32[t0 + 8]
-			.L578:
+			.L590:
 			r_s0 := t0
-			// @loc tree.hydro:2773
-			.L579:
+			// @loc tree.hydro:2839
+			.L591:
 			if r_s0 == 0 then
-				goto .L580
+				goto .L592
 			end
-			// @loc tree.hydro:2774
+			// @loc tree.hydro:2840
 			t0 = mem64[r_s2]
 			mem64[stack + frame.e0] = t0
 			if r_s0 == 0 then
-				goto .L583
+				goto .L595
 			end
 			t0 = mem64[stack + frame.e0]
 			t0 = mem32[t0 + 32]
 			if r_s0 <u t0 then
-				goto .L582
+				goto .L594
 			end
-			.L583:
+			.L595:
 			t0 = 0
-			goto .L581
-			.L582:
+			goto .L593
+			.L594:
 			a0 = mem64[stack + frame.e0]
 			a1 := r_s0
 			invoke dom._node_at
 			t0 := r0
-			.L581:
+			.L593:
 			r_s1 := t0
-			// @loc tree.hydro:2775
+			// @loc tree.hydro:2841
 			r_s4 = 1
-			// @loc tree.hydro:2776
+			// @loc tree.hydro:2842
 			t0 := r_s1
 			if t0 == 0 then
-				goto .L584
+				goto .L596
 			end
 			t0 = mem16[r_s1]
 			t0 &= 7
 			t0 = zext16(t0)
 			if t0 ~= 2 then
-				goto .L584
+				goto .L596
 			end
-			// @loc tree.hydro:2777
+			// @loc tree.hydro:2843
 			t0 = mem16[r_s1]
 			t0 >>= 3
 			t0 &= 7
 			t0 = zext16(t0)
 			mem64[stack + frame.l6] = t0
-			// @loc tree.hydro:2778
+			// @loc tree.hydro:2844
 			t0 = mem16[r_s1 + 2]
 			r_s1 := t0
-			// @loc tree.hydro:2779
+			// @loc tree.hydro:2845
 			t0 = mem64[stack + frame.l6]
 			if t0 == 0 then
-				// @loc tree.hydro:2780
+				// @loc tree.hydro:2846
 				if r_s1 == 95 then
-					// @loc tree.hydro:2781
+					// @loc tree.hydro:2847
 					r_s4 = 0
-					// @loc tree.hydro:2782
+					// @loc tree.hydro:2848
 					a0 := r_s2
 					a1 := r_s0
 					invoke _clone_node_shallow
 					t0 := r0
 					t0:32 := t0:32
 					mem64[stack + frame.l8] = t0
-					// @loc tree.hydro:2783
+					// @loc tree.hydro:2849
 					if t0 ~= 0 then
-						// @loc tree.hydro:2784
+						// @loc tree.hydro:2850
 						t0 = mem64[r_s2]
 						a0 := t0
 						a1 = mem64[stack + frame.l2]
@@ -16041,7 +16343,7 @@ _clone_multiple_options:
 						invoke dom.tb_insert_node
 						t0 := r0
 						if t0 ~= 0 then
-							// @loc tree.hydro:2785
+							// @loc tree.hydro:2851
 							a0 := r_s2
 							a1 := r_s0
 							a2 = mem64[stack + frame.l8]
@@ -16051,26 +16353,26 @@ _clone_multiple_options:
 						end
 					end
 				else
-					// @loc tree.hydro:2788
+					// @loc tree.hydro:2854
 					if r_s1 == 114 then
-						goto .L586
+						goto .L598
 					end
 					if r_s1 == 31 then
-						goto .L586
+						goto .L598
 					end
 					if r_s1 ~= 467 then
-						goto .L585
+						goto .L597
 					end
-					.L586:
-					// @loc tree.hydro:2789
+					.L598:
+					// @loc tree.hydro:2855
 					r_s4 = 0
-					.L585:
+					.L597:
 				end
 			end
-			.L584:
-			// @loc tree.hydro:2793
+			.L596:
+			// @loc tree.hydro:2859
 			if r_s4 ~= 0 then
-				// @loc tree.hydro:2794
+				// @loc tree.hydro:2860
 				t0 = mem64[r_s2]
 				mem64[stack + frame.e0] = t0
 				a0 := t0
@@ -16080,23 +16382,23 @@ _clone_multiple_options:
 				mem64[stack + frame.e1] = t0
 				if t0 == 0 then
 					t0 = 0
-					goto .L587
+					goto .L599
 				end
 				t0 = mem64[stack + frame.e1]
 				t0 = mem32[t0 + 8]
-				.L587:
+				.L599:
 				r_s1 := t0
-				// @loc tree.hydro:2795
+				// @loc tree.hydro:2861
 				if r_s1 ~= 0 then
-					// @loc tree.hydro:2796
+					// @loc tree.hydro:2862
 					r_s0 := r_s1
-					// @loc tree.hydro:2797
-					goto .L579
+					// @loc tree.hydro:2863
+					goto .L591
 				end
 			end
-			// @loc tree.hydro:2800
-			.L588:
-			// @loc tree.hydro:2801
+			// @loc tree.hydro:2866
+			.L600:
+			// @loc tree.hydro:2867
 			t0 = mem64[r_s2]
 			mem64[stack + frame.e0] = t0
 			a0 := t0
@@ -16106,20 +16408,20 @@ _clone_multiple_options:
 			mem64[stack + frame.e1] = t0
 			if t0 == 0 then
 				t0 = 0
-				goto .L590
+				goto .L602
 			end
 			t0 = mem64[stack + frame.e1]
 			t0 = mem32[t0 + 16]
-			.L590:
+			.L602:
 			r_s1 := t0
-			// @loc tree.hydro:2802
+			// @loc tree.hydro:2868
 			if r_s1 ~= 0 then
-				// @loc tree.hydro:2803
+				// @loc tree.hydro:2869
 				r_s0 := r_s1
-				// @loc tree.hydro:2804
-				goto .L589
+				// @loc tree.hydro:2870
+				goto .L601
 			end
-			// @loc tree.hydro:2806
+			// @loc tree.hydro:2872
 			t0 = mem64[r_s2]
 			mem64[stack + frame.e0] = t0
 			a0 := t0
@@ -16129,50 +16431,50 @@ _clone_multiple_options:
 			mem64[stack + frame.e1] = t0
 			if t0 == 0 then
 				t0 = 0
-				goto .L591
+				goto .L603
 			end
 			t0 = mem64[stack + frame.e1]
 			t0 = mem32[t0 + 4]
-			.L591:
+			.L603:
 			r_s1 := t0
-			// @loc tree.hydro:2807
+			// @loc tree.hydro:2873
 			if r_s1 == r_s3 then
-				goto .L593
+				goto .L605
 			end
 			if r_s1 ~= 0 then
-				goto .L592
+				goto .L604
 			end
-			.L593:
-			// @loc tree.hydro:2808
+			.L605:
+			// @loc tree.hydro:2874
 			r_s0 = 0
-			// @loc tree.hydro:2809
-			goto .L589
-			.L592:
-			// @loc tree.hydro:2811
+			// @loc tree.hydro:2875
+			goto .L601
+			.L604:
+			// @loc tree.hydro:2877
 			r_s0 := r_s1
-			goto .L588
+			goto .L600
+			.L601:
+			goto .L591
+			.L592:
 			.L589:
-			goto .L579
-			.L580:
-			.L577:
 		end
 		ret
 	end
 
-// @hydro-local _sync_one_select_contents p *Parser tree.hydro 2816 1 2 0 8 7
-// @hydro-local _sync_one_select_contents sel u32 tree.hydro 2816 1 3 0 4 7
-// @hydro-local _sync_one_select_contents multiple bool tree.hydro 2817 0 0 0 1 2
-// @hydro-local _sync_one_select_contents selected u32 tree.hydro 2818 0 0 8 4 2
-// @hydro-local _sync_one_select_contents cur u32 tree.hydro 2822 1 0 0 4 6
-// @hydro-local _sync_one_select_contents n *dom.DomNode tree.hydro 2824 1 1 0 8 6
-// @hydro-local _sync_one_select_contents descend bool tree.hydro 2825 1 4 0 1 6
-// @hydro-local _sync_one_select_contents ns u32 tree.hydro 2827 0 0 16 4 2
-// @hydro-local _sync_one_select_contents a u32 tree.hydro 2828 1 1 0 4 6
-// @hydro-local _sync_one_select_contents _ok bool tree.hydro 2837 0 0 24 1 2
-// @hydro-local _sync_one_select_contents c u32 tree.hydro 2846 1 1 0 4 6
-// @hydro-local _sync_one_select_contents sib u32 tree.hydro 2853 1 1 0 4 6
-// @hydro-local _sync_one_select_contents par u32 tree.hydro 2858 1 1 0 4 6
-// @loc tree.hydro:2816
+// @hydro-local _sync_one_select_contents p *Parser tree.hydro 2882 1 2 0 8 7
+// @hydro-local _sync_one_select_contents sel u32 tree.hydro 2882 1 3 0 4 7
+// @hydro-local _sync_one_select_contents multiple bool tree.hydro 2883 0 0 0 1 2
+// @hydro-local _sync_one_select_contents selected u32 tree.hydro 2884 0 0 8 4 2
+// @hydro-local _sync_one_select_contents cur u32 tree.hydro 2888 1 0 0 4 6
+// @hydro-local _sync_one_select_contents n *dom.DomNode tree.hydro 2890 1 1 0 8 6
+// @hydro-local _sync_one_select_contents descend bool tree.hydro 2891 1 4 0 1 6
+// @hydro-local _sync_one_select_contents ns u32 tree.hydro 2893 0 0 16 4 2
+// @hydro-local _sync_one_select_contents a u32 tree.hydro 2894 1 1 0 4 6
+// @hydro-local _sync_one_select_contents _ok bool tree.hydro 2903 0 0 24 1 2
+// @hydro-local _sync_one_select_contents c u32 tree.hydro 2912 1 1 0 4 6
+// @hydro-local _sync_one_select_contents sib u32 tree.hydro 2919 1 1 0 4 6
+// @hydro-local _sync_one_select_contents par u32 tree.hydro 2924 1 1 0 4 6
+// @loc tree.hydro:2882
 align 4
 _sync_one_select_contents:
 	do
@@ -16184,7 +16486,7 @@ _sync_one_select_contents:
 			r_s2 := a0
 			r_s3 := a1
 			r_s3:32 := r_s3:32
-			// @loc tree.hydro:2817
+			// @loc tree.hydro:2883
 			t0 = mem64[r_s2]
 			a0 := t0
 			a1 := r_s3
@@ -16192,23 +16494,23 @@ _sync_one_select_contents:
 			invoke _has_html_attr
 			t0 := r0
 			mem64[stack + frame.l2] = t0
-			// @loc tree.hydro:2818
+			// @loc tree.hydro:2884
 			t0 = 0
 			mem64[stack + frame.l3] = t0
-			// @loc tree.hydro:2819
+			// @loc tree.hydro:2885
 			t0 = mem64[stack + frame.l2]
 			if t0 ~= 0 then
-				goto .L595
+				goto .L607
 			end
-			// @loc tree.hydro:2820
+			// @loc tree.hydro:2886
 			a0 := r_s2
 			a1 := r_s3
 			invoke _select_selected_option
 			t0 := r0
 			t0:32 := t0:32
 			mem64[stack + frame.l3] = t0
-			.L595:
-			// @loc tree.hydro:2822
+			.L607:
+			// @loc tree.hydro:2888
 			t0 = mem64[r_s2]
 			mem64[stack + frame.e0] = t0
 			a0 := t0
@@ -16218,68 +16520,68 @@ _sync_one_select_contents:
 			mem64[stack + frame.e1] = t0
 			if t0 == 0 then
 				t0 = 0
-				goto .L596
+				goto .L608
 			end
 			t0 = mem64[stack + frame.e1]
 			t0 = mem32[t0 + 8]
-			.L596:
+			.L608:
 			r_s0 := t0
-			// @loc tree.hydro:2823
-			.L597:
+			// @loc tree.hydro:2889
+			.L609:
 			if r_s0 == 0 then
-				goto .L598
+				goto .L610
 			end
-			// @loc tree.hydro:2824
+			// @loc tree.hydro:2890
 			t0 = mem64[r_s2]
 			mem64[stack + frame.e0] = t0
 			if r_s0 == 0 then
-				goto .L601
+				goto .L613
 			end
 			t0 = mem64[stack + frame.e0]
 			t0 = mem32[t0 + 32]
 			if r_s0 <u t0 then
-				goto .L600
+				goto .L612
 			end
-			.L601:
+			.L613:
 			t0 = 0
-			goto .L599
-			.L600:
+			goto .L611
+			.L612:
 			a0 = mem64[stack + frame.e0]
 			a1 := r_s0
 			invoke dom._node_at
 			t0 := r0
-			.L599:
+			.L611:
 			r_s1 := t0
-			// @loc tree.hydro:2825
+			// @loc tree.hydro:2891
 			r_s4 = 1
-			// @loc tree.hydro:2826
+			// @loc tree.hydro:2892
 			t0 := r_s1
 			if t0 == 0 then
-				goto .L602
+				goto .L614
 			end
 			t0 = mem16[r_s1]
 			t0 &= 7
 			t0 = zext16(t0)
 			if t0 ~= 2 then
-				goto .L602
+				goto .L614
 			end
-			// @loc tree.hydro:2827
+			// @loc tree.hydro:2893
 			t0 = mem16[r_s1]
 			t0 >>= 3
 			t0 &= 7
 			t0 = zext16(t0)
 			mem64[stack + frame.l7] = t0
-			// @loc tree.hydro:2828
+			// @loc tree.hydro:2894
 			t0 = mem16[r_s1 + 2]
 			r_s1 := t0
-			// @loc tree.hydro:2829
+			// @loc tree.hydro:2895
 			t0 = mem64[stack + frame.l7]
 			if t0 == 0 then
-				// @loc tree.hydro:2830
+				// @loc tree.hydro:2896
 				if r_s1 == 467 then
-					// @loc tree.hydro:2831
+					// @loc tree.hydro:2897
 					r_s4 = 0
-					// @loc tree.hydro:2832
+					// @loc tree.hydro:2898
 					t0 = mem64[r_s2]
 					a0 := t0
 					a1 := r_s0
@@ -16287,25 +16589,25 @@ _sync_one_select_contents:
 					invoke _has_html_attr
 					t0 := r0
 					if t0 ~= 0 then
-						goto .L603
+						goto .L615
 					end
-					// @loc tree.hydro:2833
+					// @loc tree.hydro:2899
 					a0 := r_s2
 					a1 := r_s0
 					invoke _clear_node_children
-					// @loc tree.hydro:2834
+					// @loc tree.hydro:2900
 					t0 = mem64[stack + frame.l2]
 					if t0 ~= 0 then
-						// @loc tree.hydro:2835
+						// @loc tree.hydro:2901
 						a0 := r_s2
 						a1 := r_s3
 						a2 := r_s0
 						invoke _clone_multiple_options
 					else
-						// @loc tree.hydro:2836
+						// @loc tree.hydro:2902
 						t0 = mem64[stack + frame.l3]
 						if t0 ~= 0 then
-							// @loc tree.hydro:2837
+							// @loc tree.hydro:2903
 							a0 := r_s2
 							a1 = mem64[stack + frame.l3]
 							a2 := r_s0
@@ -16314,28 +16616,28 @@ _sync_one_select_contents:
 							mem64[stack + frame.l9] = t0
 						end
 					end
-					.L603:
+					.L615:
 				else
-					// @loc tree.hydro:2840
+					// @loc tree.hydro:2906
 					if r_s1 == 114 then
-						goto .L605
+						goto .L617
 					end
 					if r_s1 == 95 then
-						goto .L605
+						goto .L617
 					end
 					if r_s1 ~= 31 then
-						goto .L604
+						goto .L616
 					end
-					.L605:
-					// @loc tree.hydro:2841
+					.L617:
+					// @loc tree.hydro:2907
 					r_s4 = 0
-					.L604:
+					.L616:
 				end
 			end
-			.L602:
-			// @loc tree.hydro:2845
+			.L614:
+			// @loc tree.hydro:2911
 			if r_s4 ~= 0 then
-				// @loc tree.hydro:2846
+				// @loc tree.hydro:2912
 				t0 = mem64[r_s2]
 				mem64[stack + frame.e0] = t0
 				a0 := t0
@@ -16345,23 +16647,23 @@ _sync_one_select_contents:
 				mem64[stack + frame.e1] = t0
 				if t0 == 0 then
 					t0 = 0
-					goto .L606
+					goto .L618
 				end
 				t0 = mem64[stack + frame.e1]
 				t0 = mem32[t0 + 8]
-				.L606:
+				.L618:
 				r_s1 := t0
-				// @loc tree.hydro:2847
+				// @loc tree.hydro:2913
 				if r_s1 ~= 0 then
-					// @loc tree.hydro:2848
+					// @loc tree.hydro:2914
 					r_s0 := r_s1
-					// @loc tree.hydro:2849
-					goto .L597
+					// @loc tree.hydro:2915
+					goto .L609
 				end
 			end
-			// @loc tree.hydro:2852
-			.L607:
-			// @loc tree.hydro:2853
+			// @loc tree.hydro:2918
+			.L619:
+			// @loc tree.hydro:2919
 			t0 = mem64[r_s2]
 			mem64[stack + frame.e0] = t0
 			a0 := t0
@@ -16371,20 +16673,20 @@ _sync_one_select_contents:
 			mem64[stack + frame.e1] = t0
 			if t0 == 0 then
 				t0 = 0
-				goto .L609
+				goto .L621
 			end
 			t0 = mem64[stack + frame.e1]
 			t0 = mem32[t0 + 16]
-			.L609:
+			.L621:
 			r_s1 := t0
-			// @loc tree.hydro:2854
+			// @loc tree.hydro:2920
 			if r_s1 ~= 0 then
-				// @loc tree.hydro:2855
+				// @loc tree.hydro:2921
 				r_s0 := r_s1
-				// @loc tree.hydro:2856
-				goto .L608
+				// @loc tree.hydro:2922
+				goto .L620
 			end
-			// @loc tree.hydro:2858
+			// @loc tree.hydro:2924
 			t0 = mem64[r_s2]
 			mem64[stack + frame.e0] = t0
 			a0 := t0
@@ -16394,57 +16696,57 @@ _sync_one_select_contents:
 			mem64[stack + frame.e1] = t0
 			if t0 == 0 then
 				t0 = 0
-				goto .L610
+				goto .L622
 			end
 			t0 = mem64[stack + frame.e1]
 			t0 = mem32[t0 + 4]
-			.L610:
+			.L622:
 			r_s1 := t0
-			// @loc tree.hydro:2859
+			// @loc tree.hydro:2925
 			if r_s1 == r_s3 then
-				goto .L612
+				goto .L624
 			end
 			if r_s1 ~= 0 then
-				goto .L611
+				goto .L623
 			end
-			.L612:
-			// @loc tree.hydro:2860
+			.L624:
+			// @loc tree.hydro:2926
 			r_s0 = 0
-			// @loc tree.hydro:2861
-			goto .L608
-			.L611:
-			// @loc tree.hydro:2863
+			// @loc tree.hydro:2927
+			goto .L620
+			.L623:
+			// @loc tree.hydro:2929
 			r_s0 := r_s1
-			goto .L607
-			.L608:
-			goto .L597
-			.L598:
-			.L594:
+			goto .L619
+			.L620:
+			goto .L609
+			.L610:
+			.L606:
 		end
 		ret
 	end
 
-// @hydro-local _sync_selected_contents p *Parser tree.hydro 2868 1 1 0 8 7
-// @hydro-local _sync_selected_contents root u32 tree.hydro 2869 0 0 0 4 2
-// @hydro-local _sync_selected_contents owners *u32 tree.hydro 2876 0 0 8 8 2
-// @hydro-local _sync_selected_contents owner_len u64 tree.hydro 2877 1 2 0 8 6
-// @hydro-local _sync_selected_contents owner_cap u64 tree.hydro 2878 0 0 16 8 2
-// @hydro-local _sync_selected_contents cur u32 tree.hydro 2879 1 0 0 4 6
-// @hydro-local _sync_selected_contents n *dom.DomNode tree.hydro 2881 1 3 0 8 6
-// @hydro-local _sync_selected_contents is_sh bool tree.hydro 2886 0 0 24 1 2
-// @hydro-local _sync_selected_contents sub_frag u32 tree.hydro 2887 1 3 0 4 6
-// @hydro-local _sync_selected_contents tfirst u32 tree.hydro 2893 1 4 0 4 6
-// @hydro-local _sync_selected_contents pushed bool tree.hydro 2898 0 0 32 1 2
-// @hydro-local _sync_selected_contents ncap u64 tree.hydro 2900 1 3 0 8 6
-// @hydro-local _sync_selected_contents np *u8 tree.hydro 2904 0 0 40 8 2
-// @hydro-local _sync_selected_contents c u32 tree.hydro 2932 1 3 0 4 6
-// @hydro-local _sync_selected_contents sib u32 tree.hydro 2938 1 3 0 4 6
-// @hydro-local _sync_selected_contents par u32 tree.hydro 2943 1 3 0 4 6
-// @hydro-local _sync_selected_contents pn *dom.DomNode tree.hydro 2948 1 4 0 8 6
-// @hydro-local _sync_selected_contents raw_o u32 tree.hydro 2952 1 4 0 4 6
-// @hydro-local _sync_selected_contents host u32 tree.hydro 2954 0 0 48 4 2
-// @hydro-local _sync_selected_contents lfirst u32 tree.hydro 2955 0 0 56 4 2
-// @loc tree.hydro:2868
+// @hydro-local _sync_selected_contents p *Parser tree.hydro 2934 1 1 0 8 7
+// @hydro-local _sync_selected_contents root u32 tree.hydro 2935 0 0 0 4 2
+// @hydro-local _sync_selected_contents owners *u32 tree.hydro 2942 0 0 8 8 2
+// @hydro-local _sync_selected_contents owner_len u64 tree.hydro 2943 1 2 0 8 6
+// @hydro-local _sync_selected_contents owner_cap u64 tree.hydro 2944 0 0 16 8 2
+// @hydro-local _sync_selected_contents cur u32 tree.hydro 2945 1 0 0 4 6
+// @hydro-local _sync_selected_contents n *dom.DomNode tree.hydro 2947 1 3 0 8 6
+// @hydro-local _sync_selected_contents is_sh bool tree.hydro 2952 0 0 24 1 2
+// @hydro-local _sync_selected_contents sub_frag u32 tree.hydro 2953 1 3 0 4 6
+// @hydro-local _sync_selected_contents tfirst u32 tree.hydro 2959 1 4 0 4 6
+// @hydro-local _sync_selected_contents pushed bool tree.hydro 2964 0 0 32 1 2
+// @hydro-local _sync_selected_contents ncap u64 tree.hydro 2966 1 3 0 8 6
+// @hydro-local _sync_selected_contents np *u8 tree.hydro 2970 0 0 40 8 2
+// @hydro-local _sync_selected_contents c u32 tree.hydro 2998 1 3 0 4 6
+// @hydro-local _sync_selected_contents sib u32 tree.hydro 3004 1 3 0 4 6
+// @hydro-local _sync_selected_contents par u32 tree.hydro 3009 1 3 0 4 6
+// @hydro-local _sync_selected_contents pn *dom.DomNode tree.hydro 3014 1 4 0 8 6
+// @hydro-local _sync_selected_contents raw_o u32 tree.hydro 3018 1 4 0 4 6
+// @hydro-local _sync_selected_contents host u32 tree.hydro 3020 0 0 48 4 2
+// @hydro-local _sync_selected_contents lfirst u32 tree.hydro 3021 0 0 56 4 2
+// @loc tree.hydro:2934
 align 4
 _sync_selected_contents:
 	do
@@ -16454,31 +16756,31 @@ _sync_selected_contents:
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
 		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, l2: u64, l4: u64, l7: u64, l10: u64, l12: u64, l18: u64, l19: u64, e0: u64, e1: u64, e2: u64), align 16
 			r_s1 := a0
-			// @loc tree.hydro:2869
-			t0 = mem32[r_s1 + 668]
+			// @loc tree.hydro:2935
+			t0 = mem32[r_s1 + 692]
 			mem64[stack + frame.l1] = t0
-			// @loc tree.hydro:2870
+			// @loc tree.hydro:2936
 			if t0 == 0 then
-				// @loc tree.hydro:2871
+				// @loc tree.hydro:2937
 				t0 = mem64[r_s1]
 				t0 = mem32[t0 + 64]
 				mem64[stack + frame.l1] = t0
 			end
-			// @loc tree.hydro:2873
+			// @loc tree.hydro:2939
 			t0 = mem64[stack + frame.l1]
 			if t0 == 0 then
-				// @loc tree.hydro:2874
-				goto .L613
+				// @loc tree.hydro:2940
+				goto .L625
 			end
-			// @loc tree.hydro:2876
+			// @loc tree.hydro:2942
 			t0 = 0
 			mem64[stack + frame.l2] = t0
-			// @loc tree.hydro:2877
+			// @loc tree.hydro:2943
 			r_s2 = 0
-			// @loc tree.hydro:2878
+			// @loc tree.hydro:2944
 			t0 = 0
 			mem64[stack + frame.l4] = t0
-			// @loc tree.hydro:2879
+			// @loc tree.hydro:2945
 			t0 = mem64[r_s1]
 			mem64[stack + frame.e0] = t0
 			a0 := t0
@@ -16488,82 +16790,82 @@ _sync_selected_contents:
 			mem64[stack + frame.e1] = t0
 			if t0 == 0 then
 				t0 = 0
-				goto .L614
+				goto .L626
 			end
 			t0 = mem64[stack + frame.e1]
 			t0 = mem32[t0 + 8]
-			.L614:
+			.L626:
 			r_s0 := t0
-			// @loc tree.hydro:2880
-			.L615:
+			// @loc tree.hydro:2946
+			.L627:
 			if r_s0 == 0 then
-				goto .L616
+				goto .L628
 			end
-			// @loc tree.hydro:2881
+			// @loc tree.hydro:2947
 			t0 = mem64[r_s1]
 			mem64[stack + frame.e0] = t0
 			if r_s0 == 0 then
-				goto .L619
+				goto .L631
 			end
 			t0 = mem64[stack + frame.e0]
 			t0 = mem32[t0 + 32]
 			if r_s0 <u t0 then
-				goto .L618
+				goto .L630
 			end
-			.L619:
+			.L631:
 			t0 = 0
-			goto .L617
-			.L618:
+			goto .L629
+			.L630:
 			a0 = mem64[stack + frame.e0]
 			a1 := r_s0
 			invoke dom._node_at
 			t0 := r0
-			.L617:
+			.L629:
 			r_s3 := t0
-			// @loc tree.hydro:2882
+			// @loc tree.hydro:2948
 			t0 := r_s3
 			if t0 == 0 then
-				goto .L620
+				goto .L632
 			end
 			t0 = mem16[r_s3]
 			t0 &= 7
 			t0 = zext16(t0)
 			if t0 ~= 2 then
-				goto .L620
+				goto .L632
 			end
-			// @loc tree.hydro:2883
+			// @loc tree.hydro:2949
 			t0 = mem16[r_s3]
 			t0 >>= 3
 			t0 &= 7
 			t0 = zext16(t0)
 			if t0 ~= 0 then
-				goto .L621
+				goto .L633
 			end
 			t0 = mem16[r_s3 + 2]
 			if t0 ~= 114 then
-				goto .L621
+				goto .L633
 			end
-			// @loc tree.hydro:2884
+			// @loc tree.hydro:2950
 			a0 := r_s1
 			a1 := r_s0
 			invoke _sync_one_select_contents
-			goto .L622
-			.L621:
-			// @loc tree.hydro:2885
+			goto .L634
+			.L633:
+			// @loc tree.hydro:2951
 			t0 = mem16[r_s3]
 			t1 = 256
 			t0 &= t1
 			if t0 ~= 0 then
-				goto .L624
+				goto .L636
 			end
 			t0 = mem16[r_s3]
 			t1 = 16384
 			t0 &= t1
 			if t0 == 0 then
-				goto .L623
+				goto .L635
 			end
-			.L624:
-			// @loc tree.hydro:2886
+			.L636:
+			// @loc tree.hydro:2952
 			t0 = mem16[r_s3]
 			t1 = 16384
 			t0 &= t1
@@ -16577,12 +16879,12 @@ _sync_selected_contents:
 				movzx @t0:32, r10b
 			end
 			mem64[stack + frame.l7] = t0
-			// @loc tree.hydro:2887
+			// @loc tree.hydro:2953
 			r_s3 = 0
-			// @loc tree.hydro:2888
+			// @loc tree.hydro:2954
 			t0 = mem64[stack + frame.l7]
 			if t0 ~= 0 then
-				// @loc tree.hydro:2889
+				// @loc tree.hydro:2955
 				t0 = mem64[r_s1]
 				mem64[stack + frame.e0] = t0
 				a0 := t0
@@ -16592,7 +16894,7 @@ _sync_selected_contents:
 				mem64[stack + frame.e1] = t0
 				if t0 == 0 then
 					t0 = 0
-					goto .L625
+					goto .L637
 				end
 				t0 = mem64[stack + frame.e1]
 				t0 = mem16[t0]
@@ -16600,14 +16902,14 @@ _sync_selected_contents:
 				t0 &= t1
 				if t0 == 0 then
 					t0 = 0
-					goto .L625
+					goto .L637
 				end
 				t0 = mem64[stack + frame.e1]
 				t0 = mem32[t0 + 28]
-				.L625:
+				.L637:
 				r_s3 := t0
 			else
-				// @loc tree.hydro:2891
+				// @loc tree.hydro:2957
 				t0 = mem64[r_s1]
 				mem64[stack + frame.e0] = t0
 				a0 := t0
@@ -16617,7 +16919,7 @@ _sync_selected_contents:
 				mem64[stack + frame.e1] = t0
 				if t0 == 0 then
 					t0 = 0
-					goto .L626
+					goto .L638
 				end
 				t0 = mem64[stack + frame.e1]
 				t0 = mem16[t0]
@@ -16625,18 +16927,18 @@ _sync_selected_contents:
 				t0 &= t1
 				if t0 == 0 then
 					t0 = 0
-					goto .L626
+					goto .L638
 				end
 				t0 = mem64[stack + frame.e1]
 				t0 = mem32[t0 + 28]
-				.L626:
+				.L638:
 				r_s3 := t0
 			end
-			// @loc tree.hydro:2893
+			// @loc tree.hydro:2959
 			r_s4 = 0
-			// @loc tree.hydro:2894
+			// @loc tree.hydro:2960
 			if r_s3 ~= 0 then
-				// @loc tree.hydro:2895
+				// @loc tree.hydro:2961
 				t0 = mem64[r_s1]
 				mem64[stack + frame.e0] = t0
 				a0 := t0
@@ -16646,32 +16948,32 @@ _sync_selected_contents:
 				mem64[stack + frame.e1] = t0
 				if t0 == 0 then
 					t0 = 0
-					goto .L627
+					goto .L639
 				end
 				t0 = mem64[stack + frame.e1]
 				t0 = mem32[t0 + 8]
-				.L627:
+				.L639:
 				r_s4 := t0
 			end
-			// @loc tree.hydro:2897
+			// @loc tree.hydro:2963
 			if r_s4 ~= 0 then
-				// @loc tree.hydro:2898
+				// @loc tree.hydro:2964
 				t0 = 1
 				mem64[stack + frame.l10] = t0
-				// @loc tree.hydro:2899
+				// @loc tree.hydro:2965
 				t0 = mem64[stack + frame.l4]
 				if r_s2 >=u t0 then
-					// @loc tree.hydro:2900
+					// @loc tree.hydro:2966
 					r_s3 = 8
-					// @loc tree.hydro:2901
+					// @loc tree.hydro:2967
 					t0 = mem64[stack + frame.l4]
 					if t0 >u 0 then
-						// @loc tree.hydro:2902
+						// @loc tree.hydro:2968
 						t0 = mem64[stack + frame.l4]
 						t0 <<= 1
 						r_s3 := t0
 					end
-					// @loc tree.hydro:2904
+					// @loc tree.hydro:2970
 					t0 = mem64[r_s1]
 					mem64[stack + frame.e0] = t0
 					t0 := r_s3
@@ -16681,20 +16983,20 @@ _sync_selected_contents:
 					a1 = mem64[stack + frame.e1]
 					invoke dom._doc_alloc
 					t0 := r0
-					.L628:
+					.L640:
 					mem64[stack + frame.l12] = t0
-					// @loc tree.hydro:2905
+					// @loc tree.hydro:2971
 					if t0 == 0 then
-						// @loc tree.hydro:2906
+						// @loc tree.hydro:2972
 						t0 = 1
-						mem8[r_s1 + 680] = t0
-						// @loc tree.hydro:2907
+						mem8[r_s1 + 704] = t0
+						// @loc tree.hydro:2973
 						t0 = 0
 						mem64[stack + frame.l10] = t0
 					else
-						// @loc tree.hydro:2909
+						// @loc tree.hydro:2975
 						if r_s2 >u 0 then
-							// @loc tree.hydro:2910
+							// @loc tree.hydro:2976
 							a0 = mem64[stack + frame.l12]
 							t0 = mem64[stack + frame.l2]
 							a1 := t0
@@ -16704,10 +17006,10 @@ _sync_selected_contents:
 							invoke mem.copy
 							t0 := r0
 						end
-						// @loc tree.hydro:2912
+						// @loc tree.hydro:2978
 						t0 = mem64[stack + frame.l4]
 						if t0 >u 0 then
-							// @loc tree.hydro:2913
+							// @loc tree.hydro:2979
 							t0 = mem64[r_s1]
 							mem64[stack + frame.e0] = t0
 							t0 = mem64[stack + frame.l2]
@@ -16719,46 +17021,46 @@ _sync_selected_contents:
 							a1 = mem64[stack + frame.e1]
 							a2 = mem64[stack + frame.e2]
 							invoke dom._doc_free
-							.L629:
+							.L641:
 						end
-						// @loc tree.hydro:2915
+						// @loc tree.hydro:2981
 						t0 = mem64[stack + frame.l12]
 						mem64[stack + frame.l2] = t0
-						// @loc tree.hydro:2916
+						// @loc tree.hydro:2982
 						t0 := r_s3
 						mem64[stack + frame.l4] = t0
 					end
 				end
-				// @loc tree.hydro:2919
+				// @loc tree.hydro:2985
 				t0 = mem64[stack + frame.l10]
 				if t0 ~= 0 then
-					// @loc tree.hydro:2920
+					// @loc tree.hydro:2986
 					t0 = mem64[stack + frame.l7]
 					if t0 ~= 0 then
-						// @loc tree.hydro:2921
+						// @loc tree.hydro:2987
 						t0 := r_s0
 						movi @t1, 2147483648
 						t0 |= t1
 						t1 = mem64[stack + frame.l2]
 						mem32[t1 + r_s2 * 4] = t0
 					else
-						// @loc tree.hydro:2923
+						// @loc tree.hydro:2989
 						t0 := r_s0
 						t1 = mem64[stack + frame.l2]
 						mem32[t1 + r_s2 * 4] = t0
 					end
-					// @loc tree.hydro:2925
+					// @loc tree.hydro:2991
 					r_s2 += 1
-					// @loc tree.hydro:2926
+					// @loc tree.hydro:2992
 					r_s0 := r_s4
-					// @loc tree.hydro:2927
-					goto .L615
+					// @loc tree.hydro:2993
+					goto .L627
 				end
 			end
-			.L623:
-			.L622:
-			.L620:
-			// @loc tree.hydro:2932
+			.L635:
+			.L634:
+			.L632:
+			// @loc tree.hydro:2998
 			t0 = mem64[r_s1]
 			mem64[stack + frame.e0] = t0
 			a0 := t0
@@ -16768,22 +17070,22 @@ _sync_selected_contents:
 			mem64[stack + frame.e1] = t0
 			if t0 == 0 then
 				t0 = 0
-				goto .L630
+				goto .L642
 			end
 			t0 = mem64[stack + frame.e1]
 			t0 = mem32[t0 + 8]
-			.L630:
+			.L642:
 			r_s3 := t0
-			// @loc tree.hydro:2933
+			// @loc tree.hydro:2999
 			if r_s3 ~= 0 then
-				// @loc tree.hydro:2934
+				// @loc tree.hydro:3000
 				r_s0 := r_s3
-				// @loc tree.hydro:2935
-				goto .L615
+				// @loc tree.hydro:3001
+				goto .L627
 			end
-			// @loc tree.hydro:2937
-			.L631:
-			// @loc tree.hydro:2938
+			// @loc tree.hydro:3003
+			.L643:
+			// @loc tree.hydro:3004
 			t0 = mem64[r_s1]
 			mem64[stack + frame.e0] = t0
 			a0 := t0
@@ -16793,20 +17095,20 @@ _sync_selected_contents:
 			mem64[stack + frame.e1] = t0
 			if t0 == 0 then
 				t0 = 0
-				goto .L633
+				goto .L645
 			end
 			t0 = mem64[stack + frame.e1]
 			t0 = mem32[t0 + 16]
-			.L633:
+			.L645:
 			r_s3 := t0
-			// @loc tree.hydro:2939
+			// @loc tree.hydro:3005
 			if r_s3 ~= 0 then
-				// @loc tree.hydro:2940
+				// @loc tree.hydro:3006
 				r_s0 := r_s3
-				// @loc tree.hydro:2941
-				goto .L632
+				// @loc tree.hydro:3007
+				goto .L644
 			end
-			// @loc tree.hydro:2943
+			// @loc tree.hydro:3009
 			t0 = mem64[r_s1]
 			a0 := t0
 			a1 := r_s0
@@ -16814,57 +17116,57 @@ _sync_selected_contents:
 			t0 := r0
 			t0:32 := t0:32
 			r_s3 := t0
-			// @loc tree.hydro:2944
+			// @loc tree.hydro:3010
 			t0 = mem64[stack + frame.l1]
 			if r_s3 == t0 then
-				goto .L635
+				goto .L647
 			end
 			if r_s3 ~= 0 then
-				goto .L634
+				goto .L646
 			end
-			.L635:
-			// @loc tree.hydro:2945
+			.L647:
+			// @loc tree.hydro:3011
 			r_s0 = 0
-			// @loc tree.hydro:2946
-			goto .L632
-			.L634:
-			// @loc tree.hydro:2948
+			// @loc tree.hydro:3012
+			goto .L644
+			.L646:
+			// @loc tree.hydro:3014
 			t0 = mem64[r_s1]
 			a0 := t0
 			a1 := r_s3
 			invoke dom.node
 			t0 := r0
 			r_s4 := t0
-			// @loc tree.hydro:2949
+			// @loc tree.hydro:3015
 			t0 := r_s4
 			if t0 == 0 then
-				goto .L636
+				goto .L648
 			end
 			t0 = mem16[r_s4]
 			t0 &= 7
 			t0 = zext16(t0)
 			if t0 ~= 6 then
-				goto .L636
+				goto .L648
 			end
-			// @loc tree.hydro:2950
+			// @loc tree.hydro:3016
 			if r_s2 >u 0 then
-				// @loc tree.hydro:2951
+				// @loc tree.hydro:3017
 				r_s2 -= 1
-				// @loc tree.hydro:2952
+				// @loc tree.hydro:3018
 				t1 = mem64[stack + frame.l2]
 				t0 = mem32[t1 + r_s2 * 4]
 				r_s4 := t0
-				// @loc tree.hydro:2953
+				// @loc tree.hydro:3019
 				t0 := r_s4
 				movi @t1, 2147483648
 				t0 &= t1
 				if t0 ~= 0 then
-					// @loc tree.hydro:2954
+					// @loc tree.hydro:3020
 					t0 := r_s4
 					movi @t1, 2147483647
 					t0 &= t1
 					mem64[stack + frame.l18] = t0
-					// @loc tree.hydro:2955
+					// @loc tree.hydro:3021
 					t0 = mem64[r_s1]
 					a0 := t0
 					a1 = mem64[stack + frame.l18]
@@ -16872,38 +17174,38 @@ _sync_selected_contents:
 					t0 := r0
 					t0:32 := t0:32
 					mem64[stack + frame.l19] = t0
-					// @loc tree.hydro:2956
+					// @loc tree.hydro:3022
 					if t0 ~= 0 then
-						// @loc tree.hydro:2957
+						// @loc tree.hydro:3023
 						r_s0 = mem64[stack + frame.l19]
-						// @loc tree.hydro:2958
-						goto .L632
+						// @loc tree.hydro:3024
+						goto .L644
 					end
-					// @loc tree.hydro:2960
+					// @loc tree.hydro:3026
 					r_s0 = mem64[stack + frame.l18]
-					// @loc tree.hydro:2961
-					goto .L631
+					// @loc tree.hydro:3027
+					goto .L643
 				end
-				// @loc tree.hydro:2963
+				// @loc tree.hydro:3029
 				r_s0 := r_s4
-				// @loc tree.hydro:2964
-				goto .L631
+				// @loc tree.hydro:3030
+				goto .L643
 			end
-			// @loc tree.hydro:2966
+			// @loc tree.hydro:3032
 			r_s0 = 0
-			// @loc tree.hydro:2967
-			goto .L632
-			.L636:
-			// @loc tree.hydro:2969
+			// @loc tree.hydro:3033
+			goto .L644
+			.L648:
+			// @loc tree.hydro:3035
 			r_s0 := r_s3
-			goto .L631
-			.L632:
-			goto .L615
-			.L616:
-			// @loc tree.hydro:2972
+			goto .L643
+			.L644:
+			goto .L627
+			.L628:
+			// @loc tree.hydro:3038
 			t0 = mem64[stack + frame.l4]
 			if t0 >u 0 then
-				// @loc tree.hydro:2973
+				// @loc tree.hydro:3039
 				t0 = mem64[r_s1]
 				mem64[stack + frame.e0] = t0
 				t0 = mem64[stack + frame.l2]
@@ -16915,16 +17217,16 @@ _sync_selected_contents:
 				a1 = mem64[stack + frame.e1]
 				a2 = mem64[stack + frame.e2]
 				invoke dom._doc_free
-				.L637:
+				.L649:
 			end
-			.L613:
+			.L625:
 		end
 		ret
 	end
 
-// @hydro-local _stop_parsing p *Parser tree.hydro 2977 1 0 0 8 7
-// @hydro-local _stop_parsing _ u32 tree.hydro 2979 1 1 0 4 6
-// @loc tree.hydro:2977
+// @hydro-local _stop_parsing p *Parser tree.hydro 3043 1 0 0 8 7
+// @hydro-local _stop_parsing _ u32 tree.hydro 3045 1 1 0 4 6
+// @loc tree.hydro:3043
 align 4
 _stop_parsing:
 	do
@@ -16934,33 +17236,33 @@ _stop_parsing:
 		let r_s0 @ abi.s0, r_s1 @ abi.s1
 		frame save abi.lr, abi.s0, abi.s1, locals(e0: u64, e1: u64, e2: u64), align 16
 			r_s0 := a0
-			// @loc tree.hydro:2978
-			.L639:
-			t0 = mem32[r_s0 + 576]
+			// @loc tree.hydro:3044
+			.L651:
+			t0 = mem32[r_s0 + 600]
 			if t0 <=u 0 then
-				goto .L640
+				goto .L652
 			end
-			// @loc tree.hydro:2979
-			t0 = mem32[r_s0 + 576]
+			// @loc tree.hydro:3045
+			t0 = mem32[r_s0 + 600]
 			if t0 == 0 then
 				t0 = 0
-				goto .L641
+				goto .L653
 			end
-			t0 = mem32[r_s0 + 576]
+			t0 = mem32[r_s0 + 600]
 			t0 -= 1
 			t0:32 := t0:32
-			mem32[r_s0 + 576] = t0
-			t0 = mem64[r_s0 + 568]
+			mem32[r_s0 + 600] = t0
+			t0 = mem64[r_s0 + 592]
 			mem64[stack + frame.e2] = t0
-			t0 = mem32[r_s0 + 576]
+			t0 = mem32[r_s0 + 600]
 			t0 <<= 3
 			t1 = mem64[stack + frame.e2]
 			t0 += t1
 			t0 = mem32[t0]
 			mem64[stack + frame.e0] = t0
-			t0 = mem64[r_s0 + 568]
+			t0 = mem64[r_s0 + 592]
 			mem64[stack + frame.e2] = t0
-			t0 = mem32[r_s0 + 576]
+			t0 = mem32[r_s0 + 600]
 			t0 <<= 3
 			t1 = mem64[stack + frame.e2]
 			t0 += t1
@@ -16970,43 +17272,43 @@ _stop_parsing:
 			a1 = mem64[stack + frame.e1]
 			invoke _oe_track_sub
 			t0 = mem64[stack + frame.e0]
-			.L641:
+			.L653:
 			r_s1 := t0
-			goto .L639
-			.L640:
-			// @loc tree.hydro:2981
-			t0 = mem8[r_s0 + 681]
+			goto .L651
+			.L652:
+			// @loc tree.hydro:3047
+			t0 = mem8[r_s0 + 705]
 			if t0 ~= 0 then
-				// @loc tree.hydro:2982
+				// @loc tree.hydro:3048
 				a0 := r_s0
 				invoke _sync_selected_contents
 			end
-			// @loc tree.hydro:2984
+			// @loc tree.hydro:3050
 			t0 = 1
-			mem8[r_s0 + 679] = t0
-			.L638:
+			mem8[r_s0 + 703] = t0
+			.L650:
 		end
 		ret
 	end
 
-// @hydro-local _mode_in_table p *Parser tree.hydro 2991 1 0 0 8 7
-// @hydro-local _mode_in_table k u32 tree.hydro 2992 1 2 0 4 6
-// @hydro-local _mode_in_table a u32 tree.hydro 2994 1 1 0 4 6
-// @hydro-local _mode_in_table ns u32 tree.hydro 2995 1 3 0 4 6
-// @hydro-local _mode_in_table a u32 tree.hydro 3022 1 1 0 4 6
-// @hydro-local _mode_in_table _el u32 tree.hydro 3026 0 0 0 4 2
-// @hydro-local _mode_in_table _el u32 tree.hydro 3032 0 0 8 4 2
-// @hydro-local _mode_in_table _cg u32 tree.hydro 3038 1 3 0 4 6
-// @hydro-local _mode_in_table _ u32 tree.hydro 3039 0 0 16 4 2
-// @hydro-local _mode_in_table _el u32 tree.hydro 3046 0 0 24 4 2
-// @hydro-local _mode_in_table _tb u32 tree.hydro 3052 1 3 0 4 6
-// @hydro-local _mode_in_table _ u32 tree.hydro 3053 0 0 32 4 2
-// @hydro-local _mode_in_table _el u32 tree.hydro 3078 0 0 40 4 2
-// @hydro-local _mode_in_table _ u32 tree.hydro 3079 0 0 48 4 2
-// @hydro-local _mode_in_table el u32 tree.hydro 3086 1 1 0 4 6
-// @hydro-local _mode_in_table _ u32 tree.hydro 3090 0 0 56 4 2
-// @hydro-local _mode_in_table a u32 tree.hydro 3100 1 1 0 4 6
-// @loc tree.hydro:2991
+// @hydro-local _mode_in_table p *Parser tree.hydro 3057 1 0 0 8 7
+// @hydro-local _mode_in_table k u32 tree.hydro 3058 1 2 0 4 6
+// @hydro-local _mode_in_table a u32 tree.hydro 3060 1 1 0 4 6
+// @hydro-local _mode_in_table ns u32 tree.hydro 3061 1 3 0 4 6
+// @hydro-local _mode_in_table a u32 tree.hydro 3089 1 1 0 4 6
+// @hydro-local _mode_in_table _el u32 tree.hydro 3093 0 0 0 4 2
+// @hydro-local _mode_in_table _el u32 tree.hydro 3099 0 0 8 4 2
+// @hydro-local _mode_in_table _cg u32 tree.hydro 3105 1 3 0 4 6
+// @hydro-local _mode_in_table _ u32 tree.hydro 3106 0 0 16 4 2
+// @hydro-local _mode_in_table _el u32 tree.hydro 3113 0 0 24 4 2
+// @hydro-local _mode_in_table _tb u32 tree.hydro 3119 1 3 0 4 6
+// @hydro-local _mode_in_table _ u32 tree.hydro 3120 0 0 32 4 2
+// @hydro-local _mode_in_table _el u32 tree.hydro 3145 0 0 40 4 2
+// @hydro-local _mode_in_table _ u32 tree.hydro 3146 0 0 48 4 2
+// @hydro-local _mode_in_table el u32 tree.hydro 3153 1 1 0 4 6
+// @hydro-local _mode_in_table _ u32 tree.hydro 3157 0 0 56 4 2
+// @hydro-local _mode_in_table a u32 tree.hydro 3167 1 1 0 4 6
+// @loc tree.hydro:3057
 align 4
 _mode_in_table:
 	do
@@ -17016,22 +17318,22 @@ _mode_in_table:
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
 		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(l5: u64, l6: u64, l8: u64, l9: u64, l11: u64, l12: u64, l13: u64, l15: u64, e0: u64), outargs 48, align 16
 			r_s0 := a0
-			// @loc tree.hydro:2992
+			// @loc tree.hydro:3058
 			t0 := r_s0
-			t0 += 480
+			t0 += 504
 			t0 = mem32[t0]
 			r_s2 := t0
-			// @loc tree.hydro:2993
+			// @loc tree.hydro:3059
 			if r_s2 == 5 then
-				// @loc tree.hydro:2994
-				t0 = mem32[r_s0 + 576]
+				// @loc tree.hydro:3060
+				t0 = mem32[r_s0 + 600]
 				if t0 == 0 then
 					t0 = 0
-					goto .L643
+					goto .L655
 				end
-				t0 = mem64[r_s0 + 568]
+				t0 = mem64[r_s0 + 592]
 				mem64[stack + frame.e0] = t0
-				t0 = mem32[r_s0 + 576]
+				t0 = mem32[r_s0 + 600]
 				t0 -= 1
 				t0:32 := t0:32
 				t0 <<= 3
@@ -17040,17 +17342,17 @@ _mode_in_table:
 				t0 = mem32[t0 + 4]
 				t0 &= 65535
 				t0:32 := t0:32
-				.L643:
+				.L655:
 				r_s1 := t0
-				// @loc tree.hydro:2995
-				t0 = mem32[r_s0 + 576]
+				// @loc tree.hydro:3061
+				t0 = mem32[r_s0 + 600]
 				if t0 == 0 then
 					t0 = 0
-					goto .L644
+					goto .L656
 				end
-				t0 = mem64[r_s0 + 568]
+				t0 = mem64[r_s0 + 592]
 				mem64[stack + frame.e0] = t0
-				t0 = mem32[r_s0 + 576]
+				t0 = mem32[r_s0 + 600]
 				t0 -= 1
 				t0:32 := t0:32
 				t0 <<= 3
@@ -17058,98 +17360,102 @@ _mode_in_table:
 				t0 += t1
 				t0 = mem32[t0 + 4]
 				t0 >>= 16
-				.L644:
+				.L656:
 				r_s3 := t0
-				// @loc tree.hydro:2996
+				// @loc tree.hydro:3062
 				if r_s3 ~= 0 then
-					goto .L645
+					goto .L657
 				end
 				if r_s1 == 127 then
-					goto .L646
+					goto .L658
 				end
 				if r_s1 == 128 then
-					goto .L646
+					goto .L658
 				end
 				if r_s1 == 130 then
-					goto .L646
+					goto .L658
 				end
 				if r_s1 == 132 then
-					goto .L646
+					goto .L658
 				end
 				if r_s1 == 134 then
-					goto .L646
+					goto .L658
 				end
 				if r_s1 ~= 137 then
-					goto .L645
+					goto .L657
 				end
-				.L646:
-				// @loc tree.hydro:2998
+				.L658:
+				// @loc tree.hydro:3064
 				t0 := r_s0
-				t0 += 632
+				t0 += 656
 				mem64[stack + frame.e0] = t0
 				t0 += 8
 				t1 := t0
 				t0 = 0
 				mem64[t1] = t0
-				.L647:
-				// @loc tree.hydro:2999
-				t0 = mem16[r_s0 + 472]
-				mem16[r_s0 + 474] = t0
-				// @loc tree.hydro:3000
+				.L659:
+				// @loc tree.hydro:3065
+				t0 = mem16[r_s0 + 496]
+				mem16[r_s0 + 498] = t0
+				// @loc tree.hydro:3066
 				t0 = 9
-				mem16[r_s0 + 472] = t0
-				// @loc tree.hydro:3001
+				mem16[r_s0 + 496] = t0
+				// @loc tree.hydro:3067
 				t0 = 1
-				mem8[r_s0 + 676] = t0
-				// @loc tree.hydro:3002
-				goto .L642
-				.L645:
-				// @loc tree.hydro:3005
+				mem8[r_s0 + 700] = t0
+				// @loc tree.hydro:3068
+				goto .L654
+				.L657:
+				// @loc tree.hydro:3071
 				t0 = 1
-				mem8[r_s0 + 673] = t0
-				// @loc tree.hydro:3006
+				mem8[r_s0 + 697] = t0
+				// @loc tree.hydro:3072
 				a0 := r_s0
 				invoke _mode_in_body
-				// @loc tree.hydro:3007
+				// @loc tree.hydro:3073
 				t0 = 0
-				mem8[r_s0 + 673] = t0
-				// @loc tree.hydro:3008
-				goto .L642
+				mem8[r_s0 + 697] = t0
+				// @loc tree.hydro:3074
+				goto .L654
 			end
-			// @loc tree.hydro:3010
+			// @loc tree.hydro:3076
 			if r_s2 == 3 then
-				// @loc tree.hydro:3011
+				// @loc tree.hydro:3077
 				a0 := r_s0
 				invoke _insert_comment
-				// @loc tree.hydro:3012
-				goto .L642
+				// @loc tree.hydro:3078
+				goto .L654
 			end
-			// @loc tree.hydro:3014
+			// @loc tree.hydro:3080
 			if r_s2 == 6 then
-				// @loc tree.hydro:3015
+				// @loc tree.hydro:3081
 				a0 := r_s0
 				invoke _insert_pi
-				// @loc tree.hydro:3016
-				goto .L642
+				// @loc tree.hydro:3082
+				goto .L654
 			end
-			// @loc tree.hydro:3018
+			// @loc tree.hydro:3084
 			if r_s2 == 4 then
-				// @loc tree.hydro:3019
-				goto .L642
+				// @loc tree.hydro:3085
+				a0 := r_s0
+				a1 = 22
+				invoke _tree_err
+				// @loc tree.hydro:3086
+				goto .L654
 			end
-			// @loc tree.hydro:3021
+			// @loc tree.hydro:3088
 			if r_s2 == 1 then
-				// @loc tree.hydro:3022
+				// @loc tree.hydro:3089
 				t0 := r_s0
-				t0 += 480
+				t0 += 504
 				t0 = mem32[t0 + 8]
 				r_s1 := t0
-				// @loc tree.hydro:3023
+				// @loc tree.hydro:3090
 				if r_s1 == 23 then
-					// @loc tree.hydro:3024
+					// @loc tree.hydro:3091
 					a0 := r_s0
 					invoke _clear_to_table_context
-					// @loc tree.hydro:3025
+					// @loc tree.hydro:3092
 					a0 := r_s0
 					movi @a1, 4294967295
 					a2 = 0
@@ -17165,319 +17471,125 @@ _mode_in_table:
 					invoke _afe_push_raw
 					t0 := r0
 					mem64[stack + frame.e0] = t0
-					.L648:
-					// @loc tree.hydro:3026
+					.L660:
+					// @loc tree.hydro:3093
 					a0 := r_s0
 					a1 = 0
 					invoke _insert_el_for_token
 					t0 := r0
 					t0:32 := t0:32
 					mem64[stack + frame.l5] = t0
-					// @loc tree.hydro:3027
+					// @loc tree.hydro:3094
 					t0 = 10
-					mem16[r_s0 + 472] = t0
-					// @loc tree.hydro:3028
-					goto .L642
+					mem16[r_s0 + 496] = t0
+					// @loc tree.hydro:3095
+					goto .L654
 				end
-				// @loc tree.hydro:3030
+				// @loc tree.hydro:3097
 				if r_s1 == 28 then
-					// @loc tree.hydro:3031
+					// @loc tree.hydro:3098
 					a0 := r_s0
 					invoke _clear_to_table_context
-					// @loc tree.hydro:3032
+					// @loc tree.hydro:3099
 					a0 := r_s0
 					a1 = 0
 					invoke _insert_el_for_token
 					t0 := r0
 					t0:32 := t0:32
 					mem64[stack + frame.l6] = t0
-					// @loc tree.hydro:3033
+					// @loc tree.hydro:3100
 					t0 = 11
-					mem16[r_s0 + 472] = t0
-					// @loc tree.hydro:3034
-					goto .L642
+					mem16[r_s0 + 496] = t0
+					// @loc tree.hydro:3101
+					goto .L654
 				end
-				// @loc tree.hydro:3036
+				// @loc tree.hydro:3103
 				if r_s1 == 27 then
-					// @loc tree.hydro:3037
+					// @loc tree.hydro:3104
 					a0 := r_s0
 					invoke _clear_to_table_context
-					// @loc tree.hydro:3038
+					// @loc tree.hydro:3105
 					a0 := r_s0
 					a1 = 28
 					invoke _insert_html_synthetic
 					t0 := r0
 					t0:32 := t0:32
 					r_s3 := t0
-					// @loc tree.hydro:3039
+					// @loc tree.hydro:3106
 					t0 := r_s3
 					mem64[stack + frame.l8] = t0
-					// @loc tree.hydro:3040
+					// @loc tree.hydro:3107
 					t0 = 11
-					mem16[r_s0 + 472] = t0
-					// @loc tree.hydro:3041
+					mem16[r_s0 + 496] = t0
+					// @loc tree.hydro:3108
 					t0 = 1
-					mem8[r_s0 + 676] = t0
-					// @loc tree.hydro:3042
-					goto .L642
+					mem8[r_s0 + 700] = t0
+					// @loc tree.hydro:3109
+					goto .L654
 				end
-				// @loc tree.hydro:3044
+				// @loc tree.hydro:3111
 				if r_s1 == 128 then
-					goto .L650
+					goto .L662
 				end
 				if r_s1 == 132 then
-					goto .L650
+					goto .L662
 				end
 				if r_s1 ~= 134 then
-					goto .L649
+					goto .L661
 				end
-				.L650:
-				// @loc tree.hydro:3045
+				.L662:
+				// @loc tree.hydro:3112
 				a0 := r_s0
 				invoke _clear_to_table_context
-				// @loc tree.hydro:3046
+				// @loc tree.hydro:3113
 				a0 := r_s0
 				a1 = 0
 				invoke _insert_el_for_token
 				t0 := r0
 				t0:32 := t0:32
 				mem64[stack + frame.l9] = t0
-				// @loc tree.hydro:3047
+				// @loc tree.hydro:3114
 				t0 = 12
-				mem16[r_s0 + 472] = t0
-				// @loc tree.hydro:3048
-				goto .L642
-				.L649:
-				// @loc tree.hydro:3050
+				mem16[r_s0 + 496] = t0
+				// @loc tree.hydro:3115
+				goto .L654
+				.L661:
+				// @loc tree.hydro:3117
 				if r_s1 == 129 then
-					goto .L652
+					goto .L664
 				end
 				if r_s1 == 133 then
-					goto .L652
+					goto .L664
 				end
 				if r_s1 ~= 137 then
-					goto .L651
+					goto .L663
 				end
-				.L652:
-				// @loc tree.hydro:3051
+				.L664:
+				// @loc tree.hydro:3118
 				a0 := r_s0
 				invoke _clear_to_table_context
-				// @loc tree.hydro:3052
+				// @loc tree.hydro:3119
 				a0 := r_s0
 				a1 = 128
 				invoke _insert_html_synthetic
 				t0 := r0
 				t0:32 := t0:32
 				r_s3 := t0
-				// @loc tree.hydro:3053
+				// @loc tree.hydro:3120
 				t0 := r_s3
 				mem64[stack + frame.l11] = t0
-				// @loc tree.hydro:3054
+				// @loc tree.hydro:3121
 				t0 = 12
-				mem16[r_s0 + 472] = t0
-				// @loc tree.hydro:3055
+				mem16[r_s0 + 496] = t0
+				// @loc tree.hydro:3122
 				t0 = 1
-				mem8[r_s0 + 676] = t0
-				// @loc tree.hydro:3056
-				goto .L642
-				.L651:
-				// @loc tree.hydro:3058
+				mem8[r_s0 + 700] = t0
+				// @loc tree.hydro:3123
+				goto .L654
+				.L663:
+				// @loc tree.hydro:3125
 				if r_s1 == 127 then
-					// @loc tree.hydro:3059
-					a0 := r_s0
-					a1 = 127
-					a2 = 0
-					a3 = 3
-					invoke _in_scope
-					t0 := r0
-					if t0 ~= 0 then
-						goto .L653
-					end
-					// @loc tree.hydro:3060
-					goto .L642
-					.L653:
-					// @loc tree.hydro:3062
-					a0 := r_s0
-					a1 = 127
-					a2 = 0
-					invoke _pop_until_atom
-					// @loc tree.hydro:3063
-					a0 := r_s0
-					invoke _reset_insertion_mode
-					// @loc tree.hydro:3064
-					t0 = 1
-					mem8[r_s0 + 676] = t0
-					// @loc tree.hydro:3065
-					goto .L642
-				end
-				// @loc tree.hydro:3067
-				if r_s1 == 122 then
-					goto .L655
-				end
-				if r_s1 == 111 then
-					goto .L655
-				end
-				if r_s1 ~= 130 then
-					goto .L654
-				end
-				.L655:
-				// @loc tree.hydro:3068
-				a0 := r_s0
-				invoke _mode_in_head
-				// @loc tree.hydro:3069
-				goto .L642
-				.L654:
-				// @loc tree.hydro:3071
-				if r_s1 == 66 then
-					// @loc tree.hydro:3072
-					a0 := r_s0
-					a1 = 386
-					addr.near @t0, _hstr_11928
-					a2 := t0
-					a3 = 6
-					invoke _tok_attr_ci_eq
-					t0 := r0
-					if t0 ~= 0 then
-						goto .L656
-					end
-					// @loc tree.hydro:3073
-					t0 = 1
-					mem8[r_s0 + 673] = t0
-					// @loc tree.hydro:3074
-					a0 := r_s0
-					invoke _mode_in_body
-					// @loc tree.hydro:3075
-					t0 = 0
-					mem8[r_s0 + 673] = t0
-					// @loc tree.hydro:3076
-					goto .L642
-					.L656:
-					// @loc tree.hydro:3078
-					a0 := r_s0
-					a1 = 0
-					invoke _insert_el_for_token
-					t0 := r0
-					t0:32 := t0:32
-					mem64[stack + frame.l12] = t0
-					// @loc tree.hydro:3079
-					a0 := r_s0
-					invoke _oe_pop
-					t0 := r0
-					t0:32 := t0:32
-					mem64[stack + frame.l13] = t0
-					// @loc tree.hydro:3080
-					goto .L642
-				end
-				// @loc tree.hydro:3082
-				if r_s1 == 48 then
-					// @loc tree.hydro:3083
-					t0 = mem32[r_s0 + 660]
-					if t0 == 0 then
-						goto .L657
-					end
-					t0 = mem16[r_s0 + 630]
-					if t0 <=u 0 then
-						goto .L659
-					end
-					t0 = 1
-					goto .L658
-					.L659:
-					t0 = mem8[r_s0 + 675]
-					if t0 == 0 then
-						goto .L660
-					end
-					t0 = mem32[r_s0 + 664]
-					if t0 == 0 then
-						goto .L660
-					end
-					a0 := r_s0
-					t0 = mem32[r_s0 + 664]
-					a1 := t0
-					invoke _is_template_node
-					t0 := r0
-					goto .L658
-					.L660:
-					t0 = 0
-					.L658:
-					if t0 ~= 0 then
-						goto .L657
-					end
-					// @loc tree.hydro:3084
-					goto .L642
-					.L657:
-					// @loc tree.hydro:3086
-					a0 := r_s0
-					a1 = 0
-					invoke _insert_el_for_token
-					t0 := r0
-					t0:32 := t0:32
-					r_s1 := t0
-					// @loc tree.hydro:3087
-					if r_s1 == 0 then
-						goto .L661
-					end
-					t0 = mem16[r_s0 + 630]
-					if t0 <=u 0 then
-						goto .L663
-					end
-					t0 = 1
-					goto .L662
-					.L663:
-					t0 = mem8[r_s0 + 675]
-					if t0 == 0 then
-						goto .L664
-					end
-					t0 = mem32[r_s0 + 664]
-					if t0 == 0 then
-						goto .L664
-					end
-					a0 := r_s0
-					t0 = mem32[r_s0 + 664]
-					a1 := t0
-					invoke _is_template_node
-					t0 := r0
-					goto .L662
-					.L664:
-					t0 = 0
-					.L662:
-					if t0 ~= 0 then
-						goto .L661
-					end
-					// @loc tree.hydro:3088
-					t0 := r_s1
-					mem32[r_s0 + 660] = t0
-					.L661:
-					// @loc tree.hydro:3090
-					a0 := r_s0
-					invoke _oe_pop
-					t0 := r0
-					t0:32 := t0:32
-					mem64[stack + frame.l15] = t0
-					// @loc tree.hydro:3091
-					goto .L642
-				end
-				// @loc tree.hydro:3094
-				t0 = 1
-				mem8[r_s0 + 673] = t0
-				// @loc tree.hydro:3095
-				a0 := r_s0
-				invoke _mode_in_body
-				// @loc tree.hydro:3096
-				t0 = 0
-				mem8[r_s0 + 673] = t0
-				// @loc tree.hydro:3097
-				goto .L642
-			end
-			// @loc tree.hydro:3099
-			if r_s2 == 2 then
-				// @loc tree.hydro:3100
-				t0 := r_s0
-				t0 += 480
-				t0 = mem32[t0 + 8]
-				r_s1 := t0
-				// @loc tree.hydro:3101
-				if r_s1 == 127 then
-					// @loc tree.hydro:3102
+					// @loc tree.hydro:3126
 					a0 := r_s0
 					a1 = 127
 					a2 = 0
@@ -17487,93 +17599,287 @@ _mode_in_table:
 					if t0 ~= 0 then
 						goto .L665
 					end
-					// @loc tree.hydro:3103
-					goto .L642
+					// @loc tree.hydro:3127
+					goto .L654
 					.L665:
-					// @loc tree.hydro:3105
+					// @loc tree.hydro:3129
 					a0 := r_s0
 					a1 = 127
 					a2 = 0
 					invoke _pop_until_atom
-					// @loc tree.hydro:3106
+					// @loc tree.hydro:3130
 					a0 := r_s0
 					invoke _reset_insertion_mode
-					// @loc tree.hydro:3107
-					goto .L642
+					// @loc tree.hydro:3131
+					t0 = 1
+					mem8[r_s0 + 700] = t0
+					// @loc tree.hydro:3132
+					goto .L654
 				end
-				// @loc tree.hydro:3109
-				if r_s1 == 19 then
+				// @loc tree.hydro:3134
+				if r_s1 == 122 then
 					goto .L667
 				end
-				if r_s1 == 23 then
+				if r_s1 == 111 then
 					goto .L667
 				end
-				if r_s1 == 27 then
-					goto .L667
-				end
-				if r_s1 == 28 then
-					goto .L667
-				end
-				if r_s1 == 61 then
-					goto .L667
-				end
-				if r_s1 == 128 then
-					goto .L667
-				end
-				if r_s1 == 129 then
-					goto .L667
-				end
-				if r_s1 == 132 then
-					goto .L667
-				end
-				if r_s1 == 133 then
-					goto .L667
-				end
-				if r_s1 == 134 then
-					goto .L667
-				end
-				if r_s1 ~= 137 then
+				if r_s1 ~= 130 then
 					goto .L666
 				end
 				.L667:
-				// @loc tree.hydro:3113
-				goto .L642
+				// @loc tree.hydro:3135
+				a0 := r_s0
+				invoke _mode_in_head
+				// @loc tree.hydro:3136
+				goto .L654
 				.L666:
-				// @loc tree.hydro:3115
+				// @loc tree.hydro:3138
+				if r_s1 == 66 then
+					// @loc tree.hydro:3139
+					a0 := r_s0
+					a1 = 386
+					addr @t0, _hstr_12224
+					a2 := t0
+					a3 = 6
+					invoke _tok_attr_ci_eq
+					t0 := r0
+					if t0 ~= 0 then
+						goto .L668
+					end
+					// @loc tree.hydro:3140
+					t0 = 1
+					mem8[r_s0 + 697] = t0
+					// @loc tree.hydro:3141
+					a0 := r_s0
+					invoke _mode_in_body
+					// @loc tree.hydro:3142
+					t0 = 0
+					mem8[r_s0 + 697] = t0
+					// @loc tree.hydro:3143
+					goto .L654
+					.L668:
+					// @loc tree.hydro:3145
+					a0 := r_s0
+					a1 = 0
+					invoke _insert_el_for_token
+					t0 := r0
+					t0:32 := t0:32
+					mem64[stack + frame.l12] = t0
+					// @loc tree.hydro:3146
+					a0 := r_s0
+					invoke _oe_pop
+					t0 := r0
+					t0:32 := t0:32
+					mem64[stack + frame.l13] = t0
+					// @loc tree.hydro:3147
+					goto .L654
+				end
+				// @loc tree.hydro:3149
+				if r_s1 == 48 then
+					// @loc tree.hydro:3150
+					t0 = mem32[r_s0 + 684]
+					if t0 == 0 then
+						goto .L669
+					end
+					t0 = mem16[r_s0 + 654]
+					if t0 <=u 0 then
+						goto .L671
+					end
+					t0 = 1
+					goto .L670
+					.L671:
+					t0 = mem8[r_s0 + 699]
+					if t0 == 0 then
+						goto .L672
+					end
+					t0 = mem32[r_s0 + 688]
+					if t0 == 0 then
+						goto .L672
+					end
+					a0 := r_s0
+					t0 = mem32[r_s0 + 688]
+					a1 := t0
+					invoke _is_template_node
+					t0 := r0
+					goto .L670
+					.L672:
+					t0 = 0
+					.L670:
+					if t0 ~= 0 then
+						goto .L669
+					end
+					// @loc tree.hydro:3151
+					goto .L654
+					.L669:
+					// @loc tree.hydro:3153
+					a0 := r_s0
+					a1 = 0
+					invoke _insert_el_for_token
+					t0 := r0
+					t0:32 := t0:32
+					r_s1 := t0
+					// @loc tree.hydro:3154
+					if r_s1 == 0 then
+						goto .L673
+					end
+					t0 = mem16[r_s0 + 654]
+					if t0 <=u 0 then
+						goto .L675
+					end
+					t0 = 1
+					goto .L674
+					.L675:
+					t0 = mem8[r_s0 + 699]
+					if t0 == 0 then
+						goto .L676
+					end
+					t0 = mem32[r_s0 + 688]
+					if t0 == 0 then
+						goto .L676
+					end
+					a0 := r_s0
+					t0 = mem32[r_s0 + 688]
+					a1 := t0
+					invoke _is_template_node
+					t0 := r0
+					goto .L674
+					.L676:
+					t0 = 0
+					.L674:
+					if t0 ~= 0 then
+						goto .L673
+					end
+					// @loc tree.hydro:3155
+					t0 := r_s1
+					mem32[r_s0 + 684] = t0
+					.L673:
+					// @loc tree.hydro:3157
+					a0 := r_s0
+					invoke _oe_pop
+					t0 := r0
+					t0:32 := t0:32
+					mem64[stack + frame.l15] = t0
+					// @loc tree.hydro:3158
+					goto .L654
+				end
+				// @loc tree.hydro:3161
+				t0 = 1
+				mem8[r_s0 + 697] = t0
+				// @loc tree.hydro:3162
+				a0 := r_s0
+				invoke _mode_in_body
+				// @loc tree.hydro:3163
+				t0 = 0
+				mem8[r_s0 + 697] = t0
+				// @loc tree.hydro:3164
+				goto .L654
+			end
+			// @loc tree.hydro:3166
+			if r_s2 == 2 then
+				// @loc tree.hydro:3167
+				t0 := r_s0
+				t0 += 504
+				t0 = mem32[t0 + 8]
+				r_s1 := t0
+				// @loc tree.hydro:3168
+				if r_s1 == 127 then
+					// @loc tree.hydro:3169
+					a0 := r_s0
+					a1 = 127
+					a2 = 0
+					a3 = 3
+					invoke _in_scope
+					t0 := r0
+					if t0 ~= 0 then
+						goto .L677
+					end
+					// @loc tree.hydro:3170
+					goto .L654
+					.L677:
+					// @loc tree.hydro:3172
+					a0 := r_s0
+					a1 = 127
+					a2 = 0
+					invoke _pop_until_atom
+					// @loc tree.hydro:3173
+					a0 := r_s0
+					invoke _reset_insertion_mode
+					// @loc tree.hydro:3174
+					goto .L654
+				end
+				// @loc tree.hydro:3176
+				if r_s1 == 19 then
+					goto .L679
+				end
+				if r_s1 == 23 then
+					goto .L679
+				end
+				if r_s1 == 27 then
+					goto .L679
+				end
+				if r_s1 == 28 then
+					goto .L679
+				end
+				if r_s1 == 61 then
+					goto .L679
+				end
+				if r_s1 == 128 then
+					goto .L679
+				end
+				if r_s1 == 129 then
+					goto .L679
+				end
+				if r_s1 == 132 then
+					goto .L679
+				end
+				if r_s1 == 133 then
+					goto .L679
+				end
+				if r_s1 == 134 then
+					goto .L679
+				end
+				if r_s1 ~= 137 then
+					goto .L678
+				end
+				.L679:
+				// @loc tree.hydro:3180
+				goto .L654
+				.L678:
+				// @loc tree.hydro:3182
 				if r_s1 == 130 then
-					// @loc tree.hydro:3116
+					// @loc tree.hydro:3183
 					a0 := r_s0
 					invoke _mode_in_head
-					// @loc tree.hydro:3117
-					goto .L642
+					// @loc tree.hydro:3184
+					goto .L654
 				end
-				// @loc tree.hydro:3120
+				// @loc tree.hydro:3187
 				t0 = 1
-				mem8[r_s0 + 673] = t0
-				// @loc tree.hydro:3121
+				mem8[r_s0 + 697] = t0
+				// @loc tree.hydro:3188
 				a0 := r_s0
 				invoke _mode_in_body
-				// @loc tree.hydro:3122
+				// @loc tree.hydro:3189
 				t0 = 0
-				mem8[r_s0 + 673] = t0
-				// @loc tree.hydro:3123
-				goto .L642
+				mem8[r_s0 + 697] = t0
+				// @loc tree.hydro:3190
+				goto .L654
 			end
-			// @loc tree.hydro:3125
+			// @loc tree.hydro:3192
 			if r_s2 == 0 then
-				// @loc tree.hydro:3126
+				// @loc tree.hydro:3193
 				a0 := r_s0
 				invoke _mode_in_body
-				// @loc tree.hydro:3127
+				// @loc tree.hydro:3194
 			end
-			.L642:
+			.L654:
 		end
 		ret
 	end
 
-// @hydro-local _pending_has_non_ws p const*Parser tree.hydro 3131 1 1 0 8 7
-// @hydro-local _pending_has_non_ws i u64 tree.hydro 3132 1 0 0 8 6
-// @loc tree.hydro:3131
+// @hydro-local _pending_has_non_ws p const*Parser tree.hydro 3198 1 1 0 8 7
+// @hydro-local _pending_has_non_ws i u64 tree.hydro 3199 1 0 0 8 6
+// @loc tree.hydro:3198
 align 4
 _pending_has_non_ws:
 	do
@@ -17583,59 +17889,59 @@ _pending_has_non_ws:
 		let r_s0 @ abi.s0, r_s1 @ abi.s1
 		frame save abi.lr, abi.s0, abi.s1, locals(e0: u64), align 16
 			r_s1 := a0
-			// @loc tree.hydro:3132
+			// @loc tree.hydro:3199
 			r_s0 = 0
-			// @loc tree.hydro:3133
-			.L669:
+			// @loc tree.hydro:3200
+			.L681:
 			t0 := r_s1
-			t0 += 632
+			t0 += 656
 			t0 = mem64[t0 + 8]
 			if r_s0 >=u t0 then
-				goto .L670
+				goto .L682
 			end
-			// @loc tree.hydro:3134
+			// @loc tree.hydro:3201
 			t0 := r_s1
-			t0 += 632
+			t0 += 656
 			t0 = mem64[t0]
 			t0 = mem8[t0 + r_s0]
 			mem64[stack + frame.e0] = t0
 			if t0 == 9 then
-				goto .L671
+				goto .L683
 			end
 			t0 = mem64[stack + frame.e0]
 			if t0 == 10 then
-				goto .L671
+				goto .L683
 			end
 			t0 = mem64[stack + frame.e0]
 			if t0 == 12 then
-				goto .L671
+				goto .L683
 			end
 			t0 = mem64[stack + frame.e0]
 			if t0 == 13 then
-				goto .L671
+				goto .L683
 			end
 			t0 = mem64[stack + frame.e0]
 			if t0 == 32 then
-				goto .L671
+				goto .L683
 			end
-			// @loc tree.hydro:3135
+			// @loc tree.hydro:3202
 			r0 = 1
-			goto .L668
-			.L671:
-			// @loc tree.hydro:3137
+			goto .L680
+			.L683:
+			// @loc tree.hydro:3204
 			r_s0 += 1
-			goto .L669
-			.L670:
-			// @loc tree.hydro:3139
+			goto .L681
+			.L682:
+			// @loc tree.hydro:3206
 			r0 = 0
-			.L668:
+			.L680:
 		end
 		ret
 	end
 
-// @hydro-local _flush_pending_table_chars p *Parser tree.hydro 3142 1 0 0 8 7
-// @hydro-local _flush_pending_table_chars len u64 tree.hydro 3143 1 1 0 8 6
-// @loc tree.hydro:3142
+// @hydro-local _flush_pending_table_chars p *Parser tree.hydro 3209 1 0 0 8 7
+// @hydro-local _flush_pending_table_chars len u64 tree.hydro 3210 1 1 0 8 6
+// @loc tree.hydro:3209
 align 4
 _flush_pending_table_chars:
 	do
@@ -17645,48 +17951,48 @@ _flush_pending_table_chars:
 		let r_s0 @ abi.s0, r_s1 @ abi.s1
 		frame save abi.lr, abi.s0, abi.s1, locals(e0: u64), align 16
 			r_s0 := a0
-			// @loc tree.hydro:3143
+			// @loc tree.hydro:3210
 			t0 := r_s0
-			t0 += 632
+			t0 += 656
 			t0 = mem64[t0 + 8]
 			r_s1 := t0
-			// @loc tree.hydro:3144
+			// @loc tree.hydro:3211
 			if r_s1 == 0 then
-				// @loc tree.hydro:3145
-				goto .L672
+				// @loc tree.hydro:3212
+				goto .L684
 			end
-			// @loc tree.hydro:3147
+			// @loc tree.hydro:3214
 			a0 := r_s0
 			invoke _pending_has_non_ws
 			t0 := r0
 			if t0 ~= 0 then
-				// @loc tree.hydro:3148
+				// @loc tree.hydro:3215
 				t0 = 1
-				mem8[r_s0 + 673] = t0
-				// @loc tree.hydro:3149
+				mem8[r_s0 + 697] = t0
+				// @loc tree.hydro:3216
 				a0 := r_s0
 				invoke _reconstruct_afe
-				// @loc tree.hydro:3150
+				// @loc tree.hydro:3217
 				a0 := r_s0
 				t0 := r_s0
-				t0 += 632
+				t0 += 656
 				t0 = mem64[t0]
 				a1 := t0
 				t0 := r_s1
 				t0:32 := t0:32
 				a2 := t0
 				invoke _insert_chars_ptr
-				// @loc tree.hydro:3151
+				// @loc tree.hydro:3218
 				t0 = 0
-				mem8[r_s0 + 672] = t0
-				// @loc tree.hydro:3152
+				mem8[r_s0 + 696] = t0
+				// @loc tree.hydro:3219
 				t0 = 0
-				mem8[r_s0 + 673] = t0
+				mem8[r_s0 + 697] = t0
 			else
-				// @loc tree.hydro:3154
+				// @loc tree.hydro:3221
 				a0 := r_s0
 				t0 := r_s0
-				t0 += 632
+				t0 += 656
 				t0 = mem64[t0]
 				a1 := t0
 				t0 := r_s1
@@ -17694,22 +18000,22 @@ _flush_pending_table_chars:
 				a2 := t0
 				invoke _insert_chars_ptr
 			end
-			// @loc tree.hydro:3156
+			// @loc tree.hydro:3223
 			t0 := r_s0
-			t0 += 632
+			t0 += 656
 			t0 += 8
 			t1 := t0
 			t0 = 0
 			mem64[t1] = t0
-			.L673:
-			.L672:
+			.L685:
+			.L684:
 		end
 		ret
 	end
 
-// @hydro-local _mode_in_table_text p *Parser tree.hydro 3159 1 0 0 8 7
-// @hydro-local _mode_in_table_text k u32 tree.hydro 3160 1 1 0 4 6
-// @loc tree.hydro:3159
+// @hydro-local _mode_in_table_text p *Parser tree.hydro 3226 1 0 0 8 7
+// @hydro-local _mode_in_table_text k u32 tree.hydro 3227 1 1 0 4 6
+// @loc tree.hydro:3226
 align 4
 _mode_in_table_text:
 	do
@@ -17719,67 +18025,67 @@ _mode_in_table_text:
 		let r_s0 @ abi.s0, r_s1 @ abi.s1
 		frame save abi.lr, abi.s0, abi.s1, locals(e0: u64), align 16
 			r_s0 := a0
-			// @loc tree.hydro:3160
+			// @loc tree.hydro:3227
 			t0 := r_s0
-			t0 += 480
+			t0 += 504
 			t0 = mem32[t0]
 			r_s1 := t0
-			// @loc tree.hydro:3161
+			// @loc tree.hydro:3228
 			if r_s1 == 5 then
-				// @loc tree.hydro:3162
-				t0 = mem32[r_s0 + 696]
+				// @loc tree.hydro:3229
+				t0 = mem32[r_s0 + 720]
 				if t0 ~= 1 then
-					goto .L675
+					goto .L687
 				end
-				t0 = mem64[r_s0 + 688]
+				t0 = mem64[r_s0 + 712]
 				t0 = mem8[t0]
 				if t0 ~= 0 then
-					goto .L675
+					goto .L687
 				end
-				// @loc tree.hydro:3163
-				goto .L674
-				.L675:
-				// @loc tree.hydro:3165
+				// @loc tree.hydro:3230
+				goto .L686
+				.L687:
+				// @loc tree.hydro:3232
 				t0 := r_s0
-				t0 += 632
+				t0 += 656
 				a0 := t0
 				t0 = mem64[r_s0]
 				a1 := t0
-				t0 = mem64[r_s0 + 688]
+				t0 = mem64[r_s0 + 712]
 				a2 := t0
-				t0 = mem32[r_s0 + 696]
+				t0 = mem32[r_s0 + 720]
 				a3 := t0
 				invoke _pbuf_append
 				t0 := r0
 				if t0 ~= 0 then
-					goto .L676
+					goto .L688
 				end
-				// @loc tree.hydro:3166
+				// @loc tree.hydro:3233
 				t0 = 1
-				mem8[r_s0 + 680] = t0
-				.L676:
-				// @loc tree.hydro:3168
-				goto .L674
+				mem8[r_s0 + 704] = t0
+				.L688:
+				// @loc tree.hydro:3235
+				goto .L686
 			end
-			// @loc tree.hydro:3170
+			// @loc tree.hydro:3237
 			a0 := r_s0
 			invoke _flush_pending_table_chars
-			// @loc tree.hydro:3171
-			t0 = mem16[r_s0 + 474]
-			mem16[r_s0 + 472] = t0
-			// @loc tree.hydro:3172
+			// @loc tree.hydro:3238
+			t0 = mem16[r_s0 + 498]
+			mem16[r_s0 + 496] = t0
+			// @loc tree.hydro:3239
 			t0 = 1
-			mem8[r_s0 + 676] = t0
-			.L674:
+			mem8[r_s0 + 700] = t0
+			.L686:
 		end
 		ret
 	end
 
-// @hydro-local _mode_in_caption p *Parser tree.hydro 3175 1 0 0 8 7
-// @hydro-local _mode_in_caption k u32 tree.hydro 3176 1 2 0 4 6
-// @hydro-local _mode_in_caption a u32 tree.hydro 3178 1 1 0 4 6
-// @hydro-local _mode_in_caption a u32 tree.hydro 3210 1 1 0 4 6
-// @loc tree.hydro:3175
+// @hydro-local _mode_in_caption p *Parser tree.hydro 3242 1 0 0 8 7
+// @hydro-local _mode_in_caption k u32 tree.hydro 3243 1 2 0 4 6
+// @hydro-local _mode_in_caption a u32 tree.hydro 3245 1 1 0 4 6
+// @hydro-local _mode_in_caption a u32 tree.hydro 3277 1 1 0 4 6
+// @loc tree.hydro:3242
 align 4
 _mode_in_caption:
 	do
@@ -17789,21 +18095,21 @@ _mode_in_caption:
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
 		frame save abi.lr, abi.s0, abi.s1, abi.s2, align 16
 			r_s0 := a0
-			// @loc tree.hydro:3176
+			// @loc tree.hydro:3243
 			t0 := r_s0
-			t0 += 480
+			t0 += 504
 			t0 = mem32[t0]
 			r_s2 := t0
-			// @loc tree.hydro:3177
+			// @loc tree.hydro:3244
 			if r_s2 == 2 then
-				// @loc tree.hydro:3178
+				// @loc tree.hydro:3245
 				t0 := r_s0
-				t0 += 480
+				t0 += 504
 				t0 = mem32[t0 + 8]
 				r_s1 := t0
-				// @loc tree.hydro:3179
+				// @loc tree.hydro:3246
 				if r_s1 == 23 then
-					// @loc tree.hydro:3180
+					// @loc tree.hydro:3247
 					a0 := r_s0
 					a1 = 23
 					a2 = 0
@@ -17811,67 +18117,67 @@ _mode_in_caption:
 					invoke _in_scope
 					t0 := r0
 					if t0 ~= 0 then
-						goto .L678
+						goto .L690
 					end
-					// @loc tree.hydro:3181
-					goto .L677
-					.L678:
-					// @loc tree.hydro:3183
+					// @loc tree.hydro:3248
+					goto .L689
+					.L690:
+					// @loc tree.hydro:3250
 					a0 := r_s0
 					a1 = 0
 					invoke _gen_implied_end_tags
-					// @loc tree.hydro:3184
+					// @loc tree.hydro:3251
 					a0 := r_s0
 					a1 = 23
 					a2 = 0
 					invoke _pop_until_atom
-					// @loc tree.hydro:3185
+					// @loc tree.hydro:3252
 					a0 := r_s0
 					invoke _clear_afe_to_marker
-					// @loc tree.hydro:3186
+					// @loc tree.hydro:3253
 					t0 = 8
-					mem16[r_s0 + 472] = t0
-					// @loc tree.hydro:3187
-					goto .L677
+					mem16[r_s0 + 496] = t0
+					// @loc tree.hydro:3254
+					goto .L689
 				end
-				// @loc tree.hydro:3189
+				// @loc tree.hydro:3256
 				if r_s1 == 19 then
-					goto .L680
+					goto .L692
 				end
 				if r_s1 == 27 then
-					goto .L680
+					goto .L692
 				end
 				if r_s1 == 28 then
-					goto .L680
+					goto .L692
 				end
 				if r_s1 == 61 then
-					goto .L680
+					goto .L692
 				end
 				if r_s1 == 128 then
-					goto .L680
+					goto .L692
 				end
 				if r_s1 == 129 then
-					goto .L680
+					goto .L692
 				end
 				if r_s1 == 132 then
-					goto .L680
+					goto .L692
 				end
 				if r_s1 == 133 then
-					goto .L680
+					goto .L692
 				end
 				if r_s1 == 134 then
-					goto .L680
+					goto .L692
 				end
 				if r_s1 ~= 137 then
-					goto .L679
+					goto .L691
 				end
-				.L680:
-				// @loc tree.hydro:3192
-				goto .L677
-				.L679:
-				// @loc tree.hydro:3194
+				.L692:
+				// @loc tree.hydro:3259
+				goto .L689
+				.L691:
+				// @loc tree.hydro:3261
 				if r_s1 == 127 then
-					// @loc tree.hydro:3195
+					// @loc tree.hydro:3262
 					a0 := r_s0
 					a1 = 23
 					a2 = 0
@@ -17879,75 +18185,75 @@ _mode_in_caption:
 					invoke _in_scope
 					t0 := r0
 					if t0 ~= 0 then
-						goto .L681
+						goto .L693
 					end
-					// @loc tree.hydro:3196
-					goto .L677
-					.L681:
-					// @loc tree.hydro:3198
+					// @loc tree.hydro:3263
+					goto .L689
+					.L693:
+					// @loc tree.hydro:3265
 					a0 := r_s0
 					a1 = 0
 					invoke _gen_implied_end_tags
-					// @loc tree.hydro:3199
+					// @loc tree.hydro:3266
 					a0 := r_s0
 					a1 = 23
 					a2 = 0
 					invoke _pop_until_atom
-					// @loc tree.hydro:3200
+					// @loc tree.hydro:3267
 					a0 := r_s0
 					invoke _clear_afe_to_marker
-					// @loc tree.hydro:3201
+					// @loc tree.hydro:3268
 					t0 = 8
-					mem16[r_s0 + 472] = t0
-					// @loc tree.hydro:3202
+					mem16[r_s0 + 496] = t0
+					// @loc tree.hydro:3269
 					t0 = 1
-					mem8[r_s0 + 676] = t0
-					// @loc tree.hydro:3203
-					goto .L677
+					mem8[r_s0 + 700] = t0
+					// @loc tree.hydro:3270
+					goto .L689
 				end
-				// @loc tree.hydro:3206
+				// @loc tree.hydro:3273
 				a0 := r_s0
 				invoke _mode_in_body
-				// @loc tree.hydro:3207
-				goto .L677
+				// @loc tree.hydro:3274
+				goto .L689
 			end
-			// @loc tree.hydro:3209
+			// @loc tree.hydro:3276
 			if r_s2 == 1 then
-				// @loc tree.hydro:3210
+				// @loc tree.hydro:3277
 				t0 := r_s0
-				t0 += 480
+				t0 += 504
 				t0 = mem32[t0 + 8]
 				r_s1 := t0
-				// @loc tree.hydro:3211
+				// @loc tree.hydro:3278
 				if r_s1 == 23 then
-					goto .L683
+					goto .L695
 				end
 				if r_s1 == 27 then
-					goto .L683
+					goto .L695
 				end
 				if r_s1 == 28 then
-					goto .L683
+					goto .L695
 				end
 				if r_s1 == 128 then
-					goto .L683
+					goto .L695
 				end
 				if r_s1 == 129 then
-					goto .L683
+					goto .L695
 				end
 				if r_s1 == 132 then
-					goto .L683
+					goto .L695
 				end
 				if r_s1 == 133 then
-					goto .L683
+					goto .L695
 				end
 				if r_s1 == 134 then
-					goto .L683
+					goto .L695
 				end
 				if r_s1 ~= 137 then
-					goto .L682
+					goto .L694
 				end
-				.L683:
-				// @loc tree.hydro:3214
+				.L695:
+				// @loc tree.hydro:3281
 				a0 := r_s0
 				a1 = 23
 				a2 = 0
@@ -17955,52 +18261,52 @@ _mode_in_caption:
 				invoke _in_scope
 				t0 := r0
 				if t0 ~= 0 then
-					goto .L684
+					goto .L696
 				end
-				// @loc tree.hydro:3215
-				goto .L677
-				.L684:
-				// @loc tree.hydro:3217
+				// @loc tree.hydro:3282
+				goto .L689
+				.L696:
+				// @loc tree.hydro:3284
 				a0 := r_s0
 				a1 = 0
 				invoke _gen_implied_end_tags
-				// @loc tree.hydro:3218
+				// @loc tree.hydro:3285
 				a0 := r_s0
 				a1 = 23
 				a2 = 0
 				invoke _pop_until_atom
-				// @loc tree.hydro:3219
+				// @loc tree.hydro:3286
 				a0 := r_s0
 				invoke _clear_afe_to_marker
-				// @loc tree.hydro:3220
+				// @loc tree.hydro:3287
 				t0 = 8
-				mem16[r_s0 + 472] = t0
-				// @loc tree.hydro:3221
+				mem16[r_s0 + 496] = t0
+				// @loc tree.hydro:3288
 				t0 = 1
-				mem8[r_s0 + 676] = t0
-				// @loc tree.hydro:3222
-				goto .L677
-				.L682:
+				mem8[r_s0 + 700] = t0
+				// @loc tree.hydro:3289
+				goto .L689
+				.L694:
 			end
-			// @loc tree.hydro:3225
+			// @loc tree.hydro:3292
 			a0 := r_s0
 			invoke _mode_in_body
-			.L677:
+			.L689:
 		end
 		ret
 	end
 
-// @hydro-local _mode_in_column_group p *Parser tree.hydro 3228 1 0 0 8 7
-// @hydro-local _mode_in_column_group k u32 tree.hydro 3229 1 1 0 4 6
-// @hydro-local _mode_in_column_group _ u32 tree.hydro 3239 0 0 0 4 2
-// @hydro-local _mode_in_column_group a u32 tree.hydro 3256 1 2 0 4 6
-// @hydro-local _mode_in_column_group _el u32 tree.hydro 3262 0 0 8 4 2
-// @hydro-local _mode_in_column_group _ u32 tree.hydro 3263 0 0 16 4 2
-// @hydro-local _mode_in_column_group _ u32 tree.hydro 3274 0 0 24 4 2
-// @hydro-local _mode_in_column_group a u32 tree.hydro 3280 1 1 0 4 6
-// @hydro-local _mode_in_column_group _ u32 tree.hydro 3285 0 0 32 4 2
-// @hydro-local _mode_in_column_group _ u32 tree.hydro 3300 0 0 40 4 2
-// @loc tree.hydro:3228
+// @hydro-local _mode_in_column_group p *Parser tree.hydro 3295 1 0 0 8 7
+// @hydro-local _mode_in_column_group k u32 tree.hydro 3296 1 1 0 4 6
+// @hydro-local _mode_in_column_group _ u32 tree.hydro 3306 0 0 0 4 2
+// @hydro-local _mode_in_column_group a u32 tree.hydro 3324 1 2 0 4 6
+// @hydro-local _mode_in_column_group _el u32 tree.hydro 3330 0 0 8 4 2
+// @hydro-local _mode_in_column_group _ u32 tree.hydro 3331 0 0 16 4 2
+// @hydro-local _mode_in_column_group _ u32 tree.hydro 3342 0 0 24 4 2
+// @hydro-local _mode_in_column_group a u32 tree.hydro 3348 1 1 0 4 6
+// @hydro-local _mode_in_column_group _ u32 tree.hydro 3353 0 0 32 4 2
+// @hydro-local _mode_in_column_group _ u32 tree.hydro 3368 0 0 40 4 2
+// @loc tree.hydro:3295
 align 4
 _mode_in_column_group:
 	do
@@ -18010,42 +18316,42 @@ _mode_in_column_group:
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
 		frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(l2: u64, l4: u64, l5: u64, l6: u64, l8: u64, l9: u64, e0: u64), align 16
 			r_s0 := a0
-			// @loc tree.hydro:3229
+			// @loc tree.hydro:3296
 			t0 := r_s0
-			t0 += 480
+			t0 += 504
 			t0 = mem32[t0]
 			r_s1 := t0
-			// @loc tree.hydro:3230
+			// @loc tree.hydro:3297
 			if r_s1 == 5 then
-				// @loc tree.hydro:3231
+				// @loc tree.hydro:3298
 				a0 := r_s0
 				invoke _chunk_is_ws
 				t0 := r0
 				if t0 ~= 0 then
-					// @loc tree.hydro:3232
-					t0 = mem32[r_s0 + 696]
+					// @loc tree.hydro:3299
+					t0 = mem32[r_s0 + 720]
 					if t0 == 0 then
-						goto .L686
+						goto .L698
 					end
 					a0 := r_s0
-					t0 = mem64[r_s0 + 688]
+					t0 = mem64[r_s0 + 712]
 					a1 := t0
-					t0 = mem32[r_s0 + 696]
+					t0 = mem32[r_s0 + 720]
 					a2 := t0
 					invoke _insert_chars_ptr
-					.L686:
-					// @loc tree.hydro:3233
-					goto .L685
+					.L698:
+					// @loc tree.hydro:3300
+					goto .L697
 				end
-				// @loc tree.hydro:3236
-				t0 = mem32[r_s0 + 576]
+				// @loc tree.hydro:3303
+				t0 = mem32[r_s0 + 600]
 				if t0 == 0 then
 					t0 = 0
-					goto .L689
+					goto .L701
 				end
-				t0 = mem64[r_s0 + 568]
+				t0 = mem64[r_s0 + 592]
 				mem64[stack + frame.e0] = t0
-				t0 = mem32[r_s0 + 576]
+				t0 = mem32[r_s0 + 600]
 				t0 -= 1
 				t0:32 := t0:32
 				t0 <<= 3
@@ -18053,18 +18359,18 @@ _mode_in_column_group:
 				t0 += t1
 				t0 = mem32[t0 + 4]
 				t0 >>= 16
-				.L689:
+				.L701:
 				if t0 ~= 0 then
-					goto .L688
+					goto .L700
 				end
-				t0 = mem32[r_s0 + 576]
+				t0 = mem32[r_s0 + 600]
 				if t0 == 0 then
 					t0 = 0
-					goto .L690
+					goto .L702
 				end
-				t0 = mem64[r_s0 + 568]
+				t0 = mem64[r_s0 + 592]
 				mem64[stack + frame.e0] = t0
-				t0 = mem32[r_s0 + 576]
+				t0 = mem32[r_s0 + 600]
 				t0 -= 1
 				t0:32 := t0:32
 				t0 <<= 3
@@ -18073,100 +18379,104 @@ _mode_in_column_group:
 				t0 = mem32[t0 + 4]
 				t0 &= 65535
 				t0:32 := t0:32
-				.L690:
+				.L702:
 				if t0 == 28 then
-					goto .L687
+					goto .L699
 				end
-				.L688:
-				// @loc tree.hydro:3237
-				goto .L685
-				.L687:
-				// @loc tree.hydro:3239
+				.L700:
+				// @loc tree.hydro:3304
+				goto .L697
+				.L699:
+				// @loc tree.hydro:3306
 				a0 := r_s0
 				invoke _oe_pop
 				t0 := r0
 				t0:32 := t0:32
 				mem64[stack + frame.l2] = t0
-				// @loc tree.hydro:3240
+				// @loc tree.hydro:3307
 				t0 = 8
-				mem16[r_s0 + 472] = t0
-				// @loc tree.hydro:3241
+				mem16[r_s0 + 496] = t0
+				// @loc tree.hydro:3308
 				t0 = 1
-				mem8[r_s0 + 676] = t0
-				// @loc tree.hydro:3242
-				goto .L685
+				mem8[r_s0 + 700] = t0
+				// @loc tree.hydro:3309
+				goto .L697
 			end
-			// @loc tree.hydro:3244
+			// @loc tree.hydro:3311
 			if r_s1 == 3 then
-				// @loc tree.hydro:3245
+				// @loc tree.hydro:3312
 				a0 := r_s0
 				invoke _insert_comment
-				// @loc tree.hydro:3246
-				goto .L685
+				// @loc tree.hydro:3313
+				goto .L697
 			end
-			// @loc tree.hydro:3248
+			// @loc tree.hydro:3315
 			if r_s1 == 6 then
-				// @loc tree.hydro:3249
+				// @loc tree.hydro:3316
 				a0 := r_s0
 				invoke _insert_pi
-				// @loc tree.hydro:3250
-				goto .L685
+				// @loc tree.hydro:3317
+				goto .L697
 			end
-			// @loc tree.hydro:3252
+			// @loc tree.hydro:3319
 			if r_s1 == 4 then
-				// @loc tree.hydro:3253
-				goto .L685
+				// @loc tree.hydro:3320
+				a0 := r_s0
+				a1 = 22
+				invoke _tree_err
+				// @loc tree.hydro:3321
+				goto .L697
 			end
-			// @loc tree.hydro:3255
+			// @loc tree.hydro:3323
 			if r_s1 == 1 then
-				// @loc tree.hydro:3256
+				// @loc tree.hydro:3324
 				t0 := r_s0
-				t0 += 480
+				t0 += 504
 				t0 = mem32[t0 + 8]
 				r_s2 := t0
-				// @loc tree.hydro:3257
+				// @loc tree.hydro:3325
 				if r_s2 == 61 then
-					// @loc tree.hydro:3258
+					// @loc tree.hydro:3326
 					a0 := r_s0
 					invoke _mode_in_body
-					// @loc tree.hydro:3259
-					goto .L685
+					// @loc tree.hydro:3327
+					goto .L697
 				end
-				// @loc tree.hydro:3261
+				// @loc tree.hydro:3329
 				if r_s2 == 27 then
-					// @loc tree.hydro:3262
+					// @loc tree.hydro:3330
 					a0 := r_s0
 					a1 = 0
 					invoke _insert_el_for_token
 					t0 := r0
 					t0:32 := t0:32
 					mem64[stack + frame.l4] = t0
-					// @loc tree.hydro:3263
+					// @loc tree.hydro:3331
 					a0 := r_s0
 					invoke _oe_pop
 					t0 := r0
 					t0:32 := t0:32
 					mem64[stack + frame.l5] = t0
-					// @loc tree.hydro:3264
-					goto .L685
+					// @loc tree.hydro:3332
+					goto .L697
 				end
-				// @loc tree.hydro:3266
+				// @loc tree.hydro:3334
 				if r_s2 == 130 then
-					// @loc tree.hydro:3267
+					// @loc tree.hydro:3335
 					a0 := r_s0
 					invoke _mode_in_head
-					// @loc tree.hydro:3268
-					goto .L685
+					// @loc tree.hydro:3336
+					goto .L697
 				end
-				// @loc tree.hydro:3271
-				t0 = mem32[r_s0 + 576]
+				// @loc tree.hydro:3339
+				t0 = mem32[r_s0 + 600]
 				if t0 == 0 then
 					t0 = 0
-					goto .L693
+					goto .L705
 				end
-				t0 = mem64[r_s0 + 568]
+				t0 = mem64[r_s0 + 592]
 				mem64[stack + frame.e0] = t0
-				t0 = mem32[r_s0 + 576]
+				t0 = mem32[r_s0 + 600]
 				t0 -= 1
 				t0:32 := t0:32
 				t0 <<= 3
@@ -18174,18 +18484,18 @@ _mode_in_column_group:
 				t0 += t1
 				t0 = mem32[t0 + 4]
 				t0 >>= 16
-				.L693:
+				.L705:
 				if t0 ~= 0 then
-					goto .L692
+					goto .L704
 				end
-				t0 = mem32[r_s0 + 576]
+				t0 = mem32[r_s0 + 600]
 				if t0 == 0 then
 					t0 = 0
-					goto .L694
+					goto .L706
 				end
-				t0 = mem64[r_s0 + 568]
+				t0 = mem64[r_s0 + 592]
 				mem64[stack + frame.e0] = t0
-				t0 = mem32[r_s0 + 576]
+				t0 = mem32[r_s0 + 600]
 				t0 -= 1
 				t0:32 := t0:32
 				t0 <<= 3
@@ -18194,47 +18504,47 @@ _mode_in_column_group:
 				t0 = mem32[t0 + 4]
 				t0 &= 65535
 				t0:32 := t0:32
-				.L694:
+				.L706:
 				if t0 == 28 then
-					goto .L691
+					goto .L703
 				end
-				.L692:
-				// @loc tree.hydro:3272
-				goto .L685
-				.L691:
-				// @loc tree.hydro:3274
+				.L704:
+				// @loc tree.hydro:3340
+				goto .L697
+				.L703:
+				// @loc tree.hydro:3342
 				a0 := r_s0
 				invoke _oe_pop
 				t0 := r0
 				t0:32 := t0:32
 				mem64[stack + frame.l6] = t0
-				// @loc tree.hydro:3275
+				// @loc tree.hydro:3343
 				t0 = 8
-				mem16[r_s0 + 472] = t0
-				// @loc tree.hydro:3276
+				mem16[r_s0 + 496] = t0
+				// @loc tree.hydro:3344
 				t0 = 1
-				mem8[r_s0 + 676] = t0
-				// @loc tree.hydro:3277
-				goto .L685
+				mem8[r_s0 + 700] = t0
+				// @loc tree.hydro:3345
+				goto .L697
 			end
-			// @loc tree.hydro:3279
+			// @loc tree.hydro:3347
 			if r_s1 == 2 then
-				// @loc tree.hydro:3280
+				// @loc tree.hydro:3348
 				t0 := r_s0
-				t0 += 480
+				t0 += 504
 				t0 = mem32[t0 + 8]
 				r_s1 := t0
-				// @loc tree.hydro:3281
+				// @loc tree.hydro:3349
 				if r_s1 == 28 then
-					// @loc tree.hydro:3282
-					t0 = mem32[r_s0 + 576]
+					// @loc tree.hydro:3350
+					t0 = mem32[r_s0 + 600]
 					if t0 == 0 then
 						t0 = 0
-						goto .L697
+						goto .L709
 					end
-					t0 = mem64[r_s0 + 568]
+					t0 = mem64[r_s0 + 592]
 					mem64[stack + frame.e0] = t0
-					t0 = mem32[r_s0 + 576]
+					t0 = mem32[r_s0 + 600]
 					t0 -= 1
 					t0:32 := t0:32
 					t0 <<= 3
@@ -18242,18 +18552,18 @@ _mode_in_column_group:
 					t0 += t1
 					t0 = mem32[t0 + 4]
 					t0 >>= 16
-					.L697:
+					.L709:
 					if t0 ~= 0 then
-						goto .L696
+						goto .L708
 					end
-					t0 = mem32[r_s0 + 576]
+					t0 = mem32[r_s0 + 600]
 					if t0 == 0 then
 						t0 = 0
-						goto .L698
+						goto .L710
 					end
-					t0 = mem64[r_s0 + 568]
+					t0 = mem64[r_s0 + 592]
 					mem64[stack + frame.e0] = t0
-					t0 = mem32[r_s0 + 576]
+					t0 = mem32[r_s0 + 600]
 					t0 -= 1
 					t0:32 := t0:32
 					t0 <<= 3
@@ -18262,92 +18572,92 @@ _mode_in_column_group:
 					t0 = mem32[t0 + 4]
 					t0 &= 65535
 					t0:32 := t0:32
-					.L698:
+					.L710:
 					if t0 == 28 then
-						goto .L695
+						goto .L707
 					end
-					.L696:
-					// @loc tree.hydro:3283
-					goto .L685
-					.L695:
-					// @loc tree.hydro:3285
+					.L708:
+					// @loc tree.hydro:3351
+					goto .L697
+					.L707:
+					// @loc tree.hydro:3353
 					a0 := r_s0
 					invoke _oe_pop
 					t0 := r0
 					t0:32 := t0:32
 					mem64[stack + frame.l8] = t0
-					// @loc tree.hydro:3286
+					// @loc tree.hydro:3354
 					t0 = 8
-					mem16[r_s0 + 472] = t0
-					// @loc tree.hydro:3287
-					goto .L685
+					mem16[r_s0 + 496] = t0
+					// @loc tree.hydro:3355
+					goto .L697
 				end
-				// @loc tree.hydro:3289
+				// @loc tree.hydro:3357
 				if r_s1 == 27 then
-					// @loc tree.hydro:3290
-					goto .L685
+					// @loc tree.hydro:3358
+					goto .L697
 				end
-				// @loc tree.hydro:3292
+				// @loc tree.hydro:3360
 				if r_s1 == 130 then
-					// @loc tree.hydro:3293
+					// @loc tree.hydro:3361
 					a0 := r_s0
 					invoke _mode_in_head
-					// @loc tree.hydro:3294
-					goto .L685
+					// @loc tree.hydro:3362
+					goto .L697
 				end
-				// @loc tree.hydro:3297
+				// @loc tree.hydro:3365
 				a0 := r_s0
 				invoke _current_ns
 				t0 := r0
 				t0:32 := t0:32
 				if t0 ~= 0 then
-					goto .L700
+					goto .L712
 				end
 				a0 := r_s0
 				invoke _current_atom
 				t0 := r0
 				t0:32 := t0:32
 				if t0 == 28 then
-					goto .L699
+					goto .L711
 				end
-				.L700:
-				// @loc tree.hydro:3298
-				goto .L685
-				.L699:
-				// @loc tree.hydro:3300
+				.L712:
+				// @loc tree.hydro:3366
+				goto .L697
+				.L711:
+				// @loc tree.hydro:3368
 				a0 := r_s0
 				invoke _oe_pop
 				t0 := r0
 				t0:32 := t0:32
 				mem64[stack + frame.l9] = t0
-				// @loc tree.hydro:3301
+				// @loc tree.hydro:3369
 				t0 = 8
-				mem16[r_s0 + 472] = t0
-				// @loc tree.hydro:3302
+				mem16[r_s0 + 496] = t0
+				// @loc tree.hydro:3370
 				t0 = 1
-				mem8[r_s0 + 676] = t0
-				// @loc tree.hydro:3303
-				goto .L685
+				mem8[r_s0 + 700] = t0
+				// @loc tree.hydro:3371
+				goto .L697
 			end
-			// @loc tree.hydro:3306
+			// @loc tree.hydro:3374
 			a0 := r_s0
 			invoke _mode_in_body
-			.L685:
+			.L697:
 		end
 		ret
 	end
 
-// @hydro-local _mode_in_table_body p *Parser tree.hydro 3309 1 0 0 8 7
-// @hydro-local _mode_in_table_body k u32 tree.hydro 3310 1 2 0 4 6
-// @hydro-local _mode_in_table_body a u32 tree.hydro 3312 1 1 0 4 6
-// @hydro-local _mode_in_table_body _el u32 tree.hydro 3315 0 0 0 4 2
-// @hydro-local _mode_in_table_body _tr u32 tree.hydro 3321 1 3 0 4 6
-// @hydro-local _mode_in_table_body _ u32 tree.hydro 3322 0 0 8 4 2
-// @hydro-local _mode_in_table_body _ u32 tree.hydro 3335 0 0 16 4 2
-// @hydro-local _mode_in_table_body a u32 tree.hydro 3345 1 1 0 4 6
-// @hydro-local _mode_in_table_body _ u32 tree.hydro 3351 0 0 24 4 2
-// @hydro-local _mode_in_table_body _ u32 tree.hydro 3362 0 0 32 4 2
-// @loc tree.hydro:3309
+// @hydro-local _mode_in_table_body p *Parser tree.hydro 3377 1 0 0 8 7
+// @hydro-local _mode_in_table_body k u32 tree.hydro 3378 1 2 0 4 6
+// @hydro-local _mode_in_table_body a u32 tree.hydro 3380 1 1 0 4 6
+// @hydro-local _mode_in_table_body _el u32 tree.hydro 3383 0 0 0 4 2
+// @hydro-local _mode_in_table_body _tr u32 tree.hydro 3389 1 3 0 4 6
+// @hydro-local _mode_in_table_body _ u32 tree.hydro 3390 0 0 8 4 2
+// @hydro-local _mode_in_table_body _ u32 tree.hydro 3403 0 0 16 4 2
+// @hydro-local _mode_in_table_body a u32 tree.hydro 3413 1 1 0 4 6
+// @hydro-local _mode_in_table_body _ u32 tree.hydro 3419 0 0 24 4 2
+// @hydro-local _mode_in_table_body _ u32 tree.hydro 3430 0 0 32 4 2
+// @loc tree.hydro:3377
 align 4
 _mode_in_table_body:
 	do
@@ -18357,320 +18667,36 @@ _mode_in_table_body:
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
 		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(l3: u64, l5: u64, l6: u64, l8: u64, l9: u64), align 16
 			r_s0 := a0
-			// @loc tree.hydro:3310
+			// @loc tree.hydro:3378
 			t0 := r_s0
-			t0 += 480
+			t0 += 504
 			t0 = mem32[t0]
 			r_s2 := t0
-			// @loc tree.hydro:3311
+			// @loc tree.hydro:3379
 			if r_s2 == 1 then
-				// @loc tree.hydro:3312
+				// @loc tree.hydro:3380
 				t0 := r_s0
-				t0 += 480
+				t0 += 504
 				t0 = mem32[t0 + 8]
 				r_s1 := t0
-				// @loc tree.hydro:3313
+				// @loc tree.hydro:3381
 				if r_s1 == 137 then
-					// @loc tree.hydro:3314
+					// @loc tree.hydro:3382
 					a0 := r_s0
 					invoke _clear_to_table_body_context
-					// @loc tree.hydro:3315
+					// @loc tree.hydro:3383
 					a0 := r_s0
 					a1 = 0
 					invoke _insert_el_for_token
 					t0 := r0
 					t0:32 := t0:32
 					mem64[stack + frame.l3] = t0
-					// @loc tree.hydro:3316
+					// @loc tree.hydro:3384
 					t0 = 13
-					mem16[r_s0 + 472] = t0
-					// @loc tree.hydro:3317
-					goto .L701
+					mem16[r_s0 + 496] = t0
+					// @loc tree.hydro:3385
+					goto .L713
 				end
-				// @loc tree.hydro:3319
-				if r_s1 == 133 then
-					goto .L703
-				end
-				if r_s1 ~= 129 then
-					goto .L702
-				end
-				.L703:
-				// @loc tree.hydro:3320
-				a0 := r_s0
-				invoke _clear_to_table_body_context
-				// @loc tree.hydro:3321
-				a0 := r_s0
-				a1 = 137
-				invoke _insert_html_synthetic
-				t0 := r0
-				t0:32 := t0:32
-				r_s3 := t0
-				// @loc tree.hydro:3322
-				t0 := r_s3
-				mem64[stack + frame.l5] = t0
-				// @loc tree.hydro:3323
-				t0 = 13
-				mem16[r_s0 + 472] = t0
-				// @loc tree.hydro:3324
-				t0 = 1
-				mem8[r_s0 + 676] = t0
-				// @loc tree.hydro:3325
-				goto .L701
-				.L702:
-				// @loc tree.hydro:3327
-				if r_s1 == 23 then
-					goto .L705
-				end
-				if r_s1 == 27 then
-					goto .L705
-				end
-				if r_s1 == 28 then
-					goto .L705
-				end
-				if r_s1 == 128 then
-					goto .L705
-				end
-				if r_s1 == 132 then
-					goto .L705
-				end
-				if r_s1 ~= 134 then
-					goto .L704
-				end
-				.L705:
-				// @loc tree.hydro:3329
-				a0 := r_s0
-				a1 = 128
-				a2 = 0
-				a3 = 3
-				invoke _in_scope
-				t0 := r0
-				if t0 ~= 0 then
-					goto .L706
-				end
-				a0 := r_s0
-				a1 = 134
-				a2 = 0
-				a3 = 3
-				invoke _in_scope
-				t0 := r0
-				if t0 ~= 0 then
-					goto .L706
-				end
-				a0 := r_s0
-				a1 = 132
-				a2 = 0
-				a3 = 3
-				invoke _in_scope
-				t0 := r0
-				if t0 ~= 0 then
-					goto .L706
-				end
-				// @loc tree.hydro:3332
-				goto .L701
-				.L706:
-				// @loc tree.hydro:3334
-				a0 := r_s0
-				invoke _clear_to_table_body_context
-				// @loc tree.hydro:3335
-				a0 := r_s0
-				invoke _oe_pop
-				t0 := r0
-				t0:32 := t0:32
-				mem64[stack + frame.l6] = t0
-				// @loc tree.hydro:3336
-				t0 = 8
-				mem16[r_s0 + 472] = t0
-				// @loc tree.hydro:3337
-				t0 = 1
-				mem8[r_s0 + 676] = t0
-				// @loc tree.hydro:3338
-				goto .L701
-				.L704:
-				// @loc tree.hydro:3341
-				a0 := r_s0
-				invoke _mode_in_table
-				// @loc tree.hydro:3342
-				goto .L701
-			end
-			// @loc tree.hydro:3344
-			if r_s2 == 2 then
-				// @loc tree.hydro:3345
-				t0 := r_s0
-				t0 += 480
-				t0 = mem32[t0 + 8]
-				r_s1 := t0
-				// @loc tree.hydro:3346
-				if r_s1 == 128 then
-					goto .L708
-				end
-				if r_s1 == 132 then
-					goto .L708
-				end
-				if r_s1 ~= 134 then
-					goto .L707
-				end
-				.L708:
-				// @loc tree.hydro:3347
-				a0 := r_s0
-				a1 := r_s1
-				a2 = 0
-				a3 = 3
-				invoke _in_scope
-				t0 := r0
-				if t0 ~= 0 then
-					goto .L709
-				end
-				// @loc tree.hydro:3348
-				goto .L701
-				.L709:
-				// @loc tree.hydro:3350
-				a0 := r_s0
-				invoke _clear_to_table_body_context
-				// @loc tree.hydro:3351
-				a0 := r_s0
-				invoke _oe_pop
-				t0 := r0
-				t0:32 := t0:32
-				mem64[stack + frame.l8] = t0
-				// @loc tree.hydro:3352
-				t0 = 8
-				mem16[r_s0 + 472] = t0
-				// @loc tree.hydro:3353
-				goto .L701
-				.L707:
-				// @loc tree.hydro:3355
-				if r_s1 == 127 then
-					// @loc tree.hydro:3356
-					a0 := r_s0
-					a1 = 128
-					a2 = 0
-					a3 = 3
-					invoke _in_scope
-					t0 := r0
-					if t0 ~= 0 then
-						goto .L710
-					end
-					a0 := r_s0
-					a1 = 134
-					a2 = 0
-					a3 = 3
-					invoke _in_scope
-					t0 := r0
-					if t0 ~= 0 then
-						goto .L710
-					end
-					a0 := r_s0
-					a1 = 132
-					a2 = 0
-					a3 = 3
-					invoke _in_scope
-					t0 := r0
-					if t0 ~= 0 then
-						goto .L710
-					end
-					// @loc tree.hydro:3359
-					goto .L701
-					.L710:
-					// @loc tree.hydro:3361
-					a0 := r_s0
-					invoke _clear_to_table_body_context
-					// @loc tree.hydro:3362
-					a0 := r_s0
-					invoke _oe_pop
-					t0 := r0
-					t0:32 := t0:32
-					mem64[stack + frame.l9] = t0
-					// @loc tree.hydro:3363
-					t0 = 8
-					mem16[r_s0 + 472] = t0
-					// @loc tree.hydro:3364
-					t0 = 1
-					mem8[r_s0 + 676] = t0
-					// @loc tree.hydro:3365
-					goto .L701
-				end
-				// @loc tree.hydro:3367
-				if r_s1 == 19 then
-					goto .L712
-				end
-				if r_s1 == 23 then
-					goto .L712
-				end
-				if r_s1 == 27 then
-					goto .L712
-				end
-				if r_s1 == 28 then
-					goto .L712
-				end
-				if r_s1 == 61 then
-					goto .L712
-				end
-				if r_s1 == 129 then
-					goto .L712
-				end
-				if r_s1 == 133 then
-					goto .L712
-				end
-				if r_s1 ~= 137 then
-					goto .L711
-				end
-				.L712:
-				// @loc tree.hydro:3370
-				goto .L701
-				.L711:
-				// @loc tree.hydro:3373
-				a0 := r_s0
-				invoke _mode_in_table
-				// @loc tree.hydro:3374
-				goto .L701
-			end
-			// @loc tree.hydro:3376
-			if r_s2 == 0 then
-				// @loc tree.hydro:3377
-				a0 := r_s0
-				invoke _mode_in_table
-				// @loc tree.hydro:3378
-				goto .L701
-			end
-			// @loc tree.hydro:3380
-			a0 := r_s0
-			invoke _mode_in_table
-			.L701:
-		end
-		ret
-	end
-
-// @hydro-local _mode_in_row p *Parser tree.hydro 3383 1 0 0 8 7
-// @hydro-local _mode_in_row k u32 tree.hydro 3384 1 2 0 4 6
-// @hydro-local _mode_in_row a u32 tree.hydro 3386 1 1 0 4 6
-// @hydro-local _mode_in_row _el u32 tree.hydro 3389 0 0 0 4 2
-// @hydro-local _mode_in_row _ u32 tree.hydro 3400 0 0 8 4 2
-// @hydro-local _mode_in_row a u32 tree.hydro 3410 1 1 0 4 6
-// @hydro-local _mode_in_row _ u32 tree.hydro 3416 0 0 16 4 2
-// @hydro-local _mode_in_row _ u32 tree.hydro 3425 0 0 24 4 2
-// @hydro-local _mode_in_row _ u32 tree.hydro 3438 0 0 32 4 2
-// @loc tree.hydro:3383
-align 4
-_mode_in_row:
-	do
-		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-		let r0 @ abi.ret0, r1 @ abi.ret1
-		let t0 @ abi.t0, t1 @ abi.t1
-		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(l3: u64, l4: u64, l6: u64, l7: u64, l8: u64, e0: u64), outargs 48, align 16
-			r_s0 := a0
-			// @loc tree.hydro:3384
-			t0 := r_s0
-			t0 += 480
-			t0 = mem32[t0]
-			r_s2 := t0
-			// @loc tree.hydro:3385
-			if r_s2 == 1 then
-				// @loc tree.hydro:3386
-				t0 := r_s0
-				t0 += 480
-				t0 = mem32[t0 + 8]
-				r_s1 := t0
 				// @loc tree.hydro:3387
 				if r_s1 == 133 then
 					goto .L715
@@ -18681,18 +18707,302 @@ _mode_in_row:
 				.L715:
 				// @loc tree.hydro:3388
 				a0 := r_s0
-				invoke _clear_to_table_row_context
+				invoke _clear_to_table_body_context
 				// @loc tree.hydro:3389
+				a0 := r_s0
+				a1 = 137
+				invoke _insert_html_synthetic
+				t0 := r0
+				t0:32 := t0:32
+				r_s3 := t0
+				// @loc tree.hydro:3390
+				t0 := r_s3
+				mem64[stack + frame.l5] = t0
+				// @loc tree.hydro:3391
+				t0 = 13
+				mem16[r_s0 + 496] = t0
+				// @loc tree.hydro:3392
+				t0 = 1
+				mem8[r_s0 + 700] = t0
+				// @loc tree.hydro:3393
+				goto .L713
+				.L714:
+				// @loc tree.hydro:3395
+				if r_s1 == 23 then
+					goto .L717
+				end
+				if r_s1 == 27 then
+					goto .L717
+				end
+				if r_s1 == 28 then
+					goto .L717
+				end
+				if r_s1 == 128 then
+					goto .L717
+				end
+				if r_s1 == 132 then
+					goto .L717
+				end
+				if r_s1 ~= 134 then
+					goto .L716
+				end
+				.L717:
+				// @loc tree.hydro:3397
+				a0 := r_s0
+				a1 = 128
+				a2 = 0
+				a3 = 3
+				invoke _in_scope
+				t0 := r0
+				if t0 ~= 0 then
+					goto .L718
+				end
+				a0 := r_s0
+				a1 = 134
+				a2 = 0
+				a3 = 3
+				invoke _in_scope
+				t0 := r0
+				if t0 ~= 0 then
+					goto .L718
+				end
+				a0 := r_s0
+				a1 = 132
+				a2 = 0
+				a3 = 3
+				invoke _in_scope
+				t0 := r0
+				if t0 ~= 0 then
+					goto .L718
+				end
+				// @loc tree.hydro:3400
+				goto .L713
+				.L718:
+				// @loc tree.hydro:3402
+				a0 := r_s0
+				invoke _clear_to_table_body_context
+				// @loc tree.hydro:3403
+				a0 := r_s0
+				invoke _oe_pop
+				t0 := r0
+				t0:32 := t0:32
+				mem64[stack + frame.l6] = t0
+				// @loc tree.hydro:3404
+				t0 = 8
+				mem16[r_s0 + 496] = t0
+				// @loc tree.hydro:3405
+				t0 = 1
+				mem8[r_s0 + 700] = t0
+				// @loc tree.hydro:3406
+				goto .L713
+				.L716:
+				// @loc tree.hydro:3409
+				a0 := r_s0
+				invoke _mode_in_table
+				// @loc tree.hydro:3410
+				goto .L713
+			end
+			// @loc tree.hydro:3412
+			if r_s2 == 2 then
+				// @loc tree.hydro:3413
+				t0 := r_s0
+				t0 += 504
+				t0 = mem32[t0 + 8]
+				r_s1 := t0
+				// @loc tree.hydro:3414
+				if r_s1 == 128 then
+					goto .L720
+				end
+				if r_s1 == 132 then
+					goto .L720
+				end
+				if r_s1 ~= 134 then
+					goto .L719
+				end
+				.L720:
+				// @loc tree.hydro:3415
+				a0 := r_s0
+				a1 := r_s1
+				a2 = 0
+				a3 = 3
+				invoke _in_scope
+				t0 := r0
+				if t0 ~= 0 then
+					goto .L721
+				end
+				// @loc tree.hydro:3416
+				goto .L713
+				.L721:
+				// @loc tree.hydro:3418
+				a0 := r_s0
+				invoke _clear_to_table_body_context
+				// @loc tree.hydro:3419
+				a0 := r_s0
+				invoke _oe_pop
+				t0 := r0
+				t0:32 := t0:32
+				mem64[stack + frame.l8] = t0
+				// @loc tree.hydro:3420
+				t0 = 8
+				mem16[r_s0 + 496] = t0
+				// @loc tree.hydro:3421
+				goto .L713
+				.L719:
+				// @loc tree.hydro:3423
+				if r_s1 == 127 then
+					// @loc tree.hydro:3424
+					a0 := r_s0
+					a1 = 128
+					a2 = 0
+					a3 = 3
+					invoke _in_scope
+					t0 := r0
+					if t0 ~= 0 then
+						goto .L722
+					end
+					a0 := r_s0
+					a1 = 134
+					a2 = 0
+					a3 = 3
+					invoke _in_scope
+					t0 := r0
+					if t0 ~= 0 then
+						goto .L722
+					end
+					a0 := r_s0
+					a1 = 132
+					a2 = 0
+					a3 = 3
+					invoke _in_scope
+					t0 := r0
+					if t0 ~= 0 then
+						goto .L722
+					end
+					// @loc tree.hydro:3427
+					goto .L713
+					.L722:
+					// @loc tree.hydro:3429
+					a0 := r_s0
+					invoke _clear_to_table_body_context
+					// @loc tree.hydro:3430
+					a0 := r_s0
+					invoke _oe_pop
+					t0 := r0
+					t0:32 := t0:32
+					mem64[stack + frame.l9] = t0
+					// @loc tree.hydro:3431
+					t0 = 8
+					mem16[r_s0 + 496] = t0
+					// @loc tree.hydro:3432
+					t0 = 1
+					mem8[r_s0 + 700] = t0
+					// @loc tree.hydro:3433
+					goto .L713
+				end
+				// @loc tree.hydro:3435
+				if r_s1 == 19 then
+					goto .L724
+				end
+				if r_s1 == 23 then
+					goto .L724
+				end
+				if r_s1 == 27 then
+					goto .L724
+				end
+				if r_s1 == 28 then
+					goto .L724
+				end
+				if r_s1 == 61 then
+					goto .L724
+				end
+				if r_s1 == 129 then
+					goto .L724
+				end
+				if r_s1 == 133 then
+					goto .L724
+				end
+				if r_s1 ~= 137 then
+					goto .L723
+				end
+				.L724:
+				// @loc tree.hydro:3438
+				goto .L713
+				.L723:
+				// @loc tree.hydro:3441
+				a0 := r_s0
+				invoke _mode_in_table
+				// @loc tree.hydro:3442
+				goto .L713
+			end
+			// @loc tree.hydro:3444
+			if r_s2 == 0 then
+				// @loc tree.hydro:3445
+				a0 := r_s0
+				invoke _mode_in_table
+				// @loc tree.hydro:3446
+				goto .L713
+			end
+			// @loc tree.hydro:3448
+			a0 := r_s0
+			invoke _mode_in_table
+			.L713:
+		end
+		ret
+	end
+
+// @hydro-local _mode_in_row p *Parser tree.hydro 3451 1 0 0 8 7
+// @hydro-local _mode_in_row k u32 tree.hydro 3452 1 2 0 4 6
+// @hydro-local _mode_in_row a u32 tree.hydro 3454 1 1 0 4 6
+// @hydro-local _mode_in_row _el u32 tree.hydro 3457 0 0 0 4 2
+// @hydro-local _mode_in_row _ u32 tree.hydro 3468 0 0 8 4 2
+// @hydro-local _mode_in_row a u32 tree.hydro 3478 1 1 0 4 6
+// @hydro-local _mode_in_row _ u32 tree.hydro 3484 0 0 16 4 2
+// @hydro-local _mode_in_row _ u32 tree.hydro 3493 0 0 24 4 2
+// @hydro-local _mode_in_row _ u32 tree.hydro 3506 0 0 32 4 2
+// @loc tree.hydro:3451
+align 4
+_mode_in_row:
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(l3: u64, l4: u64, l6: u64, l7: u64, l8: u64, e0: u64), outargs 48, align 16
+			r_s0 := a0
+			// @loc tree.hydro:3452
+			t0 := r_s0
+			t0 += 504
+			t0 = mem32[t0]
+			r_s2 := t0
+			// @loc tree.hydro:3453
+			if r_s2 == 1 then
+				// @loc tree.hydro:3454
+				t0 := r_s0
+				t0 += 504
+				t0 = mem32[t0 + 8]
+				r_s1 := t0
+				// @loc tree.hydro:3455
+				if r_s1 == 133 then
+					goto .L727
+				end
+				if r_s1 ~= 129 then
+					goto .L726
+				end
+				.L727:
+				// @loc tree.hydro:3456
+				a0 := r_s0
+				invoke _clear_to_table_row_context
+				// @loc tree.hydro:3457
 				a0 := r_s0
 				a1 = 0
 				invoke _insert_el_for_token
 				t0 := r0
 				t0:32 := t0:32
 				mem64[stack + frame.l3] = t0
-				// @loc tree.hydro:3390
+				// @loc tree.hydro:3458
 				t0 = 14
-				mem16[r_s0 + 472] = t0
-				// @loc tree.hydro:3391
+				mem16[r_s0 + 496] = t0
+				// @loc tree.hydro:3459
 				a0 := r_s0
 				movi @a1, 4294967295
 				a2 = 0
@@ -18707,34 +19017,34 @@ _mode_in_row:
 				end
 				invoke _afe_push_raw
 				t0 := r0
-				.L716:
-				// @loc tree.hydro:3392
-				goto .L713
-				.L714:
-				// @loc tree.hydro:3394
+				.L728:
+				// @loc tree.hydro:3460
+				goto .L725
+				.L726:
+				// @loc tree.hydro:3462
 				if r_s1 == 23 then
-					goto .L718
+					goto .L730
 				end
 				if r_s1 == 27 then
-					goto .L718
+					goto .L730
 				end
 				if r_s1 == 28 then
-					goto .L718
+					goto .L730
 				end
 				if r_s1 == 128 then
-					goto .L718
+					goto .L730
 				end
 				if r_s1 == 132 then
-					goto .L718
+					goto .L730
 				end
 				if r_s1 == 134 then
-					goto .L718
+					goto .L730
 				end
 				if r_s1 ~= 137 then
-					goto .L717
+					goto .L729
 				end
-				.L718:
-				// @loc tree.hydro:3396
+				.L730:
+				// @loc tree.hydro:3464
 				a0 := r_s0
 				a1 = 137
 				a2 = 0
@@ -18742,45 +19052,45 @@ _mode_in_row:
 				invoke _in_scope
 				t0 := r0
 				if t0 ~= 0 then
-					goto .L719
+					goto .L731
 				end
-				// @loc tree.hydro:3397
-				goto .L713
-				.L719:
-				// @loc tree.hydro:3399
+				// @loc tree.hydro:3465
+				goto .L725
+				.L731:
+				// @loc tree.hydro:3467
 				a0 := r_s0
 				invoke _clear_to_table_row_context
-				// @loc tree.hydro:3400
+				// @loc tree.hydro:3468
 				a0 := r_s0
 				invoke _oe_pop
 				t0 := r0
 				t0:32 := t0:32
 				mem64[stack + frame.l4] = t0
-				// @loc tree.hydro:3401
+				// @loc tree.hydro:3469
 				t0 = 12
-				mem16[r_s0 + 472] = t0
-				// @loc tree.hydro:3402
+				mem16[r_s0 + 496] = t0
+				// @loc tree.hydro:3470
 				t0 = 1
-				mem8[r_s0 + 676] = t0
-				// @loc tree.hydro:3403
-				goto .L713
-				.L717:
-				// @loc tree.hydro:3406
+				mem8[r_s0 + 700] = t0
+				// @loc tree.hydro:3471
+				goto .L725
+				.L729:
+				// @loc tree.hydro:3474
 				a0 := r_s0
 				invoke _mode_in_table
-				// @loc tree.hydro:3407
-				goto .L713
+				// @loc tree.hydro:3475
+				goto .L725
 			end
-			// @loc tree.hydro:3409
+			// @loc tree.hydro:3477
 			if r_s2 == 2 then
-				// @loc tree.hydro:3410
+				// @loc tree.hydro:3478
 				t0 := r_s0
-				t0 += 480
+				t0 += 504
 				t0 = mem32[t0 + 8]
 				r_s1 := t0
-				// @loc tree.hydro:3411
+				// @loc tree.hydro:3479
 				if r_s1 == 137 then
-					// @loc tree.hydro:3412
+					// @loc tree.hydro:3480
 					a0 := r_s0
 					a1 = 137
 					a2 = 0
@@ -18788,29 +19098,29 @@ _mode_in_row:
 					invoke _in_scope
 					t0 := r0
 					if t0 ~= 0 then
-						goto .L720
+						goto .L732
 					end
-					// @loc tree.hydro:3413
-					goto .L713
-					.L720:
-					// @loc tree.hydro:3415
+					// @loc tree.hydro:3481
+					goto .L725
+					.L732:
+					// @loc tree.hydro:3483
 					a0 := r_s0
 					invoke _clear_to_table_row_context
-					// @loc tree.hydro:3416
+					// @loc tree.hydro:3484
 					a0 := r_s0
 					invoke _oe_pop
 					t0 := r0
 					t0:32 := t0:32
 					mem64[stack + frame.l6] = t0
-					// @loc tree.hydro:3417
+					// @loc tree.hydro:3485
 					t0 = 12
-					mem16[r_s0 + 472] = t0
-					// @loc tree.hydro:3418
-					goto .L713
+					mem16[r_s0 + 496] = t0
+					// @loc tree.hydro:3486
+					goto .L725
 				end
-				// @loc tree.hydro:3420
+				// @loc tree.hydro:3488
 				if r_s1 == 127 then
-					// @loc tree.hydro:3421
+					// @loc tree.hydro:3489
 					a0 := r_s0
 					a1 = 137
 					a2 = 0
@@ -18818,41 +19128,41 @@ _mode_in_row:
 					invoke _in_scope
 					t0 := r0
 					if t0 ~= 0 then
-						goto .L721
+						goto .L733
 					end
-					// @loc tree.hydro:3422
-					goto .L713
-					.L721:
-					// @loc tree.hydro:3424
+					// @loc tree.hydro:3490
+					goto .L725
+					.L733:
+					// @loc tree.hydro:3492
 					a0 := r_s0
 					invoke _clear_to_table_row_context
-					// @loc tree.hydro:3425
+					// @loc tree.hydro:3493
 					a0 := r_s0
 					invoke _oe_pop
 					t0 := r0
 					t0:32 := t0:32
 					mem64[stack + frame.l7] = t0
-					// @loc tree.hydro:3426
+					// @loc tree.hydro:3494
 					t0 = 12
-					mem16[r_s0 + 472] = t0
-					// @loc tree.hydro:3427
+					mem16[r_s0 + 496] = t0
+					// @loc tree.hydro:3495
 					t0 = 1
-					mem8[r_s0 + 676] = t0
-					// @loc tree.hydro:3428
-					goto .L713
+					mem8[r_s0 + 700] = t0
+					// @loc tree.hydro:3496
+					goto .L725
 				end
-				// @loc tree.hydro:3430
+				// @loc tree.hydro:3498
 				if r_s1 == 128 then
-					goto .L723
+					goto .L735
 				end
 				if r_s1 == 132 then
-					goto .L723
+					goto .L735
 				end
 				if r_s1 ~= 134 then
-					goto .L722
+					goto .L734
 				end
-				.L723:
-				// @loc tree.hydro:3431
+				.L735:
+				// @loc tree.hydro:3499
 				a0 := r_s0
 				a1 := r_s1
 				a2 = 0
@@ -18860,12 +19170,12 @@ _mode_in_row:
 				invoke _in_scope
 				t0 := r0
 				if t0 ~= 0 then
-					goto .L724
+					goto .L736
 				end
-				// @loc tree.hydro:3432
-				goto .L713
-				.L724:
-				// @loc tree.hydro:3434
+				// @loc tree.hydro:3500
+				goto .L725
+				.L736:
+				// @loc tree.hydro:3502
 				a0 := r_s0
 				a1 = 137
 				a2 = 0
@@ -18873,80 +19183,80 @@ _mode_in_row:
 				invoke _in_scope
 				t0 := r0
 				if t0 ~= 0 then
-					goto .L725
+					goto .L737
 				end
-				// @loc tree.hydro:3435
-				goto .L713
-				.L725:
-				// @loc tree.hydro:3437
+				// @loc tree.hydro:3503
+				goto .L725
+				.L737:
+				// @loc tree.hydro:3505
 				a0 := r_s0
 				invoke _clear_to_table_row_context
-				// @loc tree.hydro:3438
+				// @loc tree.hydro:3506
 				a0 := r_s0
 				invoke _oe_pop
 				t0 := r0
 				t0:32 := t0:32
 				mem64[stack + frame.l8] = t0
-				// @loc tree.hydro:3439
+				// @loc tree.hydro:3507
 				t0 = 12
-				mem16[r_s0 + 472] = t0
-				// @loc tree.hydro:3440
+				mem16[r_s0 + 496] = t0
+				// @loc tree.hydro:3508
 				t0 = 1
-				mem8[r_s0 + 676] = t0
-				// @loc tree.hydro:3441
-				goto .L713
-				.L722:
-				// @loc tree.hydro:3443
+				mem8[r_s0 + 700] = t0
+				// @loc tree.hydro:3509
+				goto .L725
+				.L734:
+				// @loc tree.hydro:3511
 				if r_s1 == 19 then
-					goto .L727
+					goto .L739
 				end
 				if r_s1 == 23 then
-					goto .L727
+					goto .L739
 				end
 				if r_s1 == 27 then
-					goto .L727
+					goto .L739
 				end
 				if r_s1 == 28 then
-					goto .L727
+					goto .L739
 				end
 				if r_s1 == 61 then
-					goto .L727
+					goto .L739
 				end
 				if r_s1 == 129 then
-					goto .L727
+					goto .L739
 				end
 				if r_s1 ~= 133 then
-					goto .L726
+					goto .L738
 				end
-				.L727:
-				// @loc tree.hydro:3445
-				goto .L713
-				.L726:
-				// @loc tree.hydro:3448
+				.L739:
+				// @loc tree.hydro:3513
+				goto .L725
+				.L738:
+				// @loc tree.hydro:3516
 				a0 := r_s0
 				invoke _mode_in_table
-				// @loc tree.hydro:3449
-				goto .L713
+				// @loc tree.hydro:3517
+				goto .L725
 			end
-			// @loc tree.hydro:3451
+			// @loc tree.hydro:3519
 			if r_s2 == 0 then
-				// @loc tree.hydro:3452
+				// @loc tree.hydro:3520
 				a0 := r_s0
 				invoke _mode_in_table
-				// @loc tree.hydro:3453
-				goto .L713
+				// @loc tree.hydro:3521
+				goto .L725
 			end
-			// @loc tree.hydro:3455
+			// @loc tree.hydro:3523
 			a0 := r_s0
 			invoke _mode_in_table
-			.L713:
+			.L725:
 		end
 		ret
 	end
 
-// @hydro-local _close_cell p *Parser tree.hydro 3458 1 0 0 8 7
-// @hydro-local _close_cell popped u32 tree.hydro 3461 1 1 0 4 6
-// @loc tree.hydro:3458
+// @hydro-local _close_cell p *Parser tree.hydro 3526 1 0 0 8 7
+// @hydro-local _close_cell popped u32 tree.hydro 3529 1 1 0 4 6
+// @loc tree.hydro:3526
 align 4
 _close_cell:
 	do
@@ -18956,37 +19266,37 @@ _close_cell:
 		let r_s0 @ abi.s0, r_s1 @ abi.s1
 		frame save abi.lr, abi.s0, abi.s1, locals(e0: u64, e1: u64, e2: u64), align 16
 			r_s0 := a0
-			// @loc tree.hydro:3459
+			// @loc tree.hydro:3527
 			a0 := r_s0
 			a1 = 0
 			invoke _gen_implied_end_tags
-			// @loc tree.hydro:3460
-			.L729:
-			t0 = mem32[r_s0 + 576]
+			// @loc tree.hydro:3528
+			.L741:
+			t0 = mem32[r_s0 + 600]
 			if t0 <=u 0 then
-				goto .L730
+				goto .L742
 			end
-			// @loc tree.hydro:3461
-			t0 = mem32[r_s0 + 576]
+			// @loc tree.hydro:3529
+			t0 = mem32[r_s0 + 600]
 			if t0 == 0 then
 				t0 = 0
-				goto .L731
+				goto .L743
 			end
-			t0 = mem32[r_s0 + 576]
+			t0 = mem32[r_s0 + 600]
 			t0 -= 1
 			t0:32 := t0:32
-			mem32[r_s0 + 576] = t0
-			t0 = mem64[r_s0 + 568]
+			mem32[r_s0 + 600] = t0
+			t0 = mem64[r_s0 + 592]
 			mem64[stack + frame.e2] = t0
-			t0 = mem32[r_s0 + 576]
+			t0 = mem32[r_s0 + 600]
 			t0 <<= 3
 			t1 = mem64[stack + frame.e2]
 			t0 += t1
 			t0 = mem32[t0]
 			mem64[stack + frame.e0] = t0
-			t0 = mem64[r_s0 + 568]
+			t0 = mem64[r_s0 + 592]
 			mem64[stack + frame.e2] = t0
-			t0 = mem32[r_s0 + 576]
+			t0 = mem32[r_s0 + 600]
 			t0 <<= 3
 			t1 = mem64[stack + frame.e2]
 			t0 += t1
@@ -18996,9 +19306,9 @@ _close_cell:
 			a1 = mem64[stack + frame.e1]
 			invoke _oe_track_sub
 			t0 = mem64[stack + frame.e0]
-			.L731:
+			.L743:
 			r_s1 := t0
-			// @loc tree.hydro:3462
+			// @loc tree.hydro:3530
 			t0 = mem64[r_s0]
 			mem64[stack + frame.e0] = t0
 			a0 := t0
@@ -19008,7 +19318,7 @@ _close_cell:
 			mem64[stack + frame.e1] = t0
 			if t0 == 0 then
 				t0 = 0
-				goto .L734
+				goto .L746
 			end
 			t0 = mem64[stack + frame.e1]
 			t0 = mem16[t0]
@@ -19024,7 +19334,7 @@ _close_cell:
 				movzx @t0:32, r10b
 			end
 			if t0 == 0 then
-				goto .L736
+				goto .L748
 			end
 			t0 = mem64[stack + frame.e1]
 			t0 = mem16[t0]
@@ -19040,9 +19350,9 @@ _close_cell:
 				sete r10b
 				movzx @t0:32, r10b
 			end
-			.L736:
+			.L748:
 			if t0 == 0 then
-				goto .L735
+				goto .L747
 			end
 			t0 = mem64[stack + frame.e1]
 			t0 = mem16[t0 + 2]
@@ -19055,10 +19365,10 @@ _close_cell:
 				sete r10b
 				movzx @t0:32, r10b
 			end
-			.L735:
-			.L734:
+			.L747:
+			.L746:
 			if t0 ~= 0 then
-				goto .L733
+				goto .L745
 			end
 			t0 = mem64[r_s0]
 			mem64[stack + frame.e0] = t0
@@ -19069,7 +19379,7 @@ _close_cell:
 			mem64[stack + frame.e1] = t0
 			if t0 == 0 then
 				t0 = 0
-				goto .L737
+				goto .L749
 			end
 			t0 = mem64[stack + frame.e1]
 			t0 = mem16[t0]
@@ -19085,7 +19395,7 @@ _close_cell:
 				movzx @t0:32, r10b
 			end
 			if t0 == 0 then
-				goto .L739
+				goto .L751
 			end
 			t0 = mem64[stack + frame.e1]
 			t0 = mem16[t0]
@@ -19101,9 +19411,9 @@ _close_cell:
 				sete r10b
 				movzx @t0:32, r10b
 			end
-			.L739:
+			.L751:
 			if t0 == 0 then
-				goto .L738
+				goto .L750
 			end
 			t0 = mem64[stack + frame.e1]
 			t0 = mem16[t0 + 2]
@@ -19116,34 +19426,34 @@ _close_cell:
 				sete r10b
 				movzx @t0:32, r10b
 			end
-			.L738:
-			.L737:
+			.L750:
+			.L749:
 			if t0 == 0 then
-				goto .L732
+				goto .L744
 			end
-			.L733:
-			// @loc tree.hydro:3463
-			goto .L730
-			.L732:
-			goto .L729
-			.L730:
-			// @loc tree.hydro:3466
+			.L745:
+			// @loc tree.hydro:3531
+			goto .L742
+			.L744:
+			goto .L741
+			.L742:
+			// @loc tree.hydro:3534
 			a0 := r_s0
 			invoke _clear_afe_to_marker
-			// @loc tree.hydro:3467
+			// @loc tree.hydro:3535
 			t0 = 13
-			mem16[r_s0 + 472] = t0
-			.L728:
+			mem16[r_s0 + 496] = t0
+			.L740:
 		end
 		ret
 	end
 
-// @hydro-local _mode_in_cell p *Parser tree.hydro 3470 1 0 0 8 7
-// @hydro-local _mode_in_cell k u32 tree.hydro 3471 1 3 0 4 6
-// @hydro-local _mode_in_cell a u32 tree.hydro 3473 1 1 0 4 6
-// @hydro-local _mode_in_cell popped u32 tree.hydro 3480 1 2 0 4 6
-// @hydro-local _mode_in_cell a u32 tree.hydro 3506 1 1 0 4 6
-// @loc tree.hydro:3470
+// @hydro-local _mode_in_cell p *Parser tree.hydro 3538 1 0 0 8 7
+// @hydro-local _mode_in_cell k u32 tree.hydro 3539 1 3 0 4 6
+// @hydro-local _mode_in_cell a u32 tree.hydro 3541 1 1 0 4 6
+// @hydro-local _mode_in_cell popped u32 tree.hydro 3548 1 2 0 4 6
+// @hydro-local _mode_in_cell a u32 tree.hydro 3574 1 1 0 4 6
+// @loc tree.hydro:3538
 align 4
 _mode_in_cell:
 	do
@@ -19153,27 +19463,27 @@ _mode_in_cell:
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
 		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(e0: u64, e1: u64, e2: u64), align 16
 			r_s0 := a0
-			// @loc tree.hydro:3471
+			// @loc tree.hydro:3539
 			t0 := r_s0
-			t0 += 480
+			t0 += 504
 			t0 = mem32[t0]
 			r_s3 := t0
-			// @loc tree.hydro:3472
+			// @loc tree.hydro:3540
 			if r_s3 == 2 then
-				// @loc tree.hydro:3473
+				// @loc tree.hydro:3541
 				t0 := r_s0
-				t0 += 480
+				t0 += 504
 				t0 = mem32[t0 + 8]
 				r_s1 := t0
-				// @loc tree.hydro:3474
+				// @loc tree.hydro:3542
 				if r_s1 == 129 then
-					goto .L742
+					goto .L754
 				end
 				if r_s1 ~= 133 then
-					goto .L741
+					goto .L753
 				end
-				.L742:
-				// @loc tree.hydro:3475
+				.L754:
+				// @loc tree.hydro:3543
 				a0 := r_s0
 				a1 := r_s1
 				a2 = 0
@@ -19181,42 +19491,42 @@ _mode_in_cell:
 				invoke _in_scope
 				t0 := r0
 				if t0 ~= 0 then
-					goto .L743
+					goto .L755
 				end
-				// @loc tree.hydro:3476
-				goto .L740
-				.L743:
-				// @loc tree.hydro:3478
+				// @loc tree.hydro:3544
+				goto .L752
+				.L755:
+				// @loc tree.hydro:3546
 				a0 := r_s0
 				a1 = 0
 				invoke _gen_implied_end_tags
-				// @loc tree.hydro:3479
-				.L744:
-				t0 = mem32[r_s0 + 576]
+				// @loc tree.hydro:3547
+				.L756:
+				t0 = mem32[r_s0 + 600]
 				if t0 <=u 0 then
-					goto .L745
+					goto .L757
 				end
-				// @loc tree.hydro:3480
-				t0 = mem32[r_s0 + 576]
+				// @loc tree.hydro:3548
+				t0 = mem32[r_s0 + 600]
 				if t0 == 0 then
 					t0 = 0
-					goto .L746
+					goto .L758
 				end
-				t0 = mem32[r_s0 + 576]
+				t0 = mem32[r_s0 + 600]
 				t0 -= 1
 				t0:32 := t0:32
-				mem32[r_s0 + 576] = t0
-				t0 = mem64[r_s0 + 568]
+				mem32[r_s0 + 600] = t0
+				t0 = mem64[r_s0 + 592]
 				mem64[stack + frame.e2] = t0
-				t0 = mem32[r_s0 + 576]
+				t0 = mem32[r_s0 + 600]
 				t0 <<= 3
 				t1 = mem64[stack + frame.e2]
 				t0 += t1
 				t0 = mem32[t0]
 				mem64[stack + frame.e0] = t0
-				t0 = mem64[r_s0 + 568]
+				t0 = mem64[r_s0 + 592]
 				mem64[stack + frame.e2] = t0
-				t0 = mem32[r_s0 + 576]
+				t0 = mem32[r_s0 + 600]
 				t0 <<= 3
 				t1 = mem64[stack + frame.e2]
 				t0 += t1
@@ -19226,9 +19536,9 @@ _mode_in_cell:
 				a1 = mem64[stack + frame.e1]
 				invoke _oe_track_sub
 				t0 = mem64[stack + frame.e0]
-				.L746:
+				.L758:
 				r_s2 := t0
-				// @loc tree.hydro:3481
+				// @loc tree.hydro:3549
 				t0 = mem64[r_s0]
 				mem64[stack + frame.e0] = t0
 				a0 := t0
@@ -19238,7 +19548,7 @@ _mode_in_cell:
 				mem64[stack + frame.e1] = t0
 				if t0 == 0 then
 					t0 = 0
-					goto .L747
+					goto .L759
 				end
 				t0 = mem64[stack + frame.e1]
 				t0 = mem16[t0]
@@ -19254,7 +19564,7 @@ _mode_in_cell:
 					movzx @t0:32, r10b
 				end
 				if t0 == 0 then
-					goto .L749
+					goto .L761
 				end
 				t0 = mem64[stack + frame.e1]
 				t0 = mem16[t0]
@@ -19270,9 +19580,9 @@ _mode_in_cell:
 					sete r10b
 					movzx @t0:32, r10b
 				end
-				.L749:
+				.L761:
 				if t0 == 0 then
-					goto .L748
+					goto .L760
 				end
 				t0 = mem64[stack + frame.e1]
 				t0 = mem16[t0 + 2]
@@ -19285,61 +19595,61 @@ _mode_in_cell:
 					sete r10b
 					movzx @t0:32, r10b
 				end
-				.L748:
-				.L747:
+				.L760:
+				.L759:
 				if t0 ~= 0 then
-					// @loc tree.hydro:3482
-					goto .L745
+					// @loc tree.hydro:3550
+					goto .L757
 				end
-				goto .L744
-				.L745:
-				// @loc tree.hydro:3485
+				goto .L756
+				.L757:
+				// @loc tree.hydro:3553
 				a0 := r_s0
 				invoke _clear_afe_to_marker
-				// @loc tree.hydro:3486
+				// @loc tree.hydro:3554
 				t0 = 13
-				mem16[r_s0 + 472] = t0
-				// @loc tree.hydro:3487
-				goto .L740
-				.L741:
-				// @loc tree.hydro:3489
+				mem16[r_s0 + 496] = t0
+				// @loc tree.hydro:3555
+				goto .L752
+				.L753:
+				// @loc tree.hydro:3557
 				if r_s1 == 19 then
-					goto .L751
+					goto .L763
 				end
 				if r_s1 == 23 then
-					goto .L751
+					goto .L763
 				end
 				if r_s1 == 27 then
-					goto .L751
+					goto .L763
 				end
 				if r_s1 == 28 then
-					goto .L751
+					goto .L763
 				end
 				if r_s1 ~= 61 then
-					goto .L750
+					goto .L762
 				end
-				.L751:
-				// @loc tree.hydro:3491
-				goto .L740
-				.L750:
-				// @loc tree.hydro:3493
+				.L763:
+				// @loc tree.hydro:3559
+				goto .L752
+				.L762:
+				// @loc tree.hydro:3561
 				if r_s1 == 127 then
-					goto .L753
+					goto .L765
 				end
 				if r_s1 == 128 then
-					goto .L753
+					goto .L765
 				end
 				if r_s1 == 132 then
-					goto .L753
+					goto .L765
 				end
 				if r_s1 == 134 then
-					goto .L753
+					goto .L765
 				end
 				if r_s1 ~= 137 then
-					goto .L752
+					goto .L764
 				end
-				.L753:
-				// @loc tree.hydro:3495
+				.L765:
+				// @loc tree.hydro:3563
 				a0 := r_s0
 				a1 := r_s1
 				a2 = 0
@@ -19347,63 +19657,63 @@ _mode_in_cell:
 				invoke _in_scope
 				t0 := r0
 				if t0 ~= 0 then
-					goto .L754
+					goto .L766
 				end
-				// @loc tree.hydro:3496
-				goto .L740
-				.L754:
-				// @loc tree.hydro:3498
+				// @loc tree.hydro:3564
+				goto .L752
+				.L766:
+				// @loc tree.hydro:3566
 				a0 := r_s0
 				invoke _close_cell
-				// @loc tree.hydro:3499
+				// @loc tree.hydro:3567
 				t0 = 1
-				mem8[r_s0 + 676] = t0
-				// @loc tree.hydro:3500
-				goto .L740
-				.L752:
-				// @loc tree.hydro:3502
+				mem8[r_s0 + 700] = t0
+				// @loc tree.hydro:3568
+				goto .L752
+				.L764:
+				// @loc tree.hydro:3570
 				a0 := r_s0
 				invoke _mode_in_body
-				// @loc tree.hydro:3503
-				goto .L740
+				// @loc tree.hydro:3571
+				goto .L752
 			end
-			// @loc tree.hydro:3505
+			// @loc tree.hydro:3573
 			if r_s3 == 1 then
-				// @loc tree.hydro:3506
+				// @loc tree.hydro:3574
 				t0 := r_s0
-				t0 += 480
+				t0 += 504
 				t0 = mem32[t0 + 8]
 				r_s1 := t0
-				// @loc tree.hydro:3507
+				// @loc tree.hydro:3575
 				if r_s1 == 23 then
-					goto .L756
+					goto .L768
 				end
 				if r_s1 == 27 then
-					goto .L756
+					goto .L768
 				end
 				if r_s1 == 28 then
-					goto .L756
+					goto .L768
 				end
 				if r_s1 == 128 then
-					goto .L756
+					goto .L768
 				end
 				if r_s1 == 129 then
-					goto .L756
+					goto .L768
 				end
 				if r_s1 == 132 then
-					goto .L756
+					goto .L768
 				end
 				if r_s1 == 133 then
-					goto .L756
+					goto .L768
 				end
 				if r_s1 == 134 then
-					goto .L756
+					goto .L768
 				end
 				if r_s1 ~= 137 then
-					goto .L755
+					goto .L767
 				end
-				.L756:
-				// @loc tree.hydro:3510
+				.L768:
+				// @loc tree.hydro:3578
 				a0 := r_s0
 				a1 = 129
 				a2 = 0
@@ -19411,7 +19721,7 @@ _mode_in_cell:
 				invoke _in_scope
 				t0 := r0
 				if t0 ~= 0 then
-					goto .L757
+					goto .L769
 				end
 				a0 := r_s0
 				a1 = 133
@@ -19420,35 +19730,35 @@ _mode_in_cell:
 				invoke _in_scope
 				t0 := r0
 				if t0 ~= 0 then
-					goto .L757
+					goto .L769
 				end
-				// @loc tree.hydro:3511
-				goto .L740
-				.L757:
-				// @loc tree.hydro:3513
+				// @loc tree.hydro:3579
+				goto .L752
+				.L769:
+				// @loc tree.hydro:3581
 				a0 := r_s0
 				invoke _close_cell
-				// @loc tree.hydro:3514
+				// @loc tree.hydro:3582
 				t0 = 1
-				mem8[r_s0 + 676] = t0
-				// @loc tree.hydro:3515
-				goto .L740
-				.L755:
+				mem8[r_s0 + 700] = t0
+				// @loc tree.hydro:3583
+				goto .L752
+				.L767:
 			end
-			// @loc tree.hydro:3518
+			// @loc tree.hydro:3586
 			a0 := r_s0
 			invoke _mode_in_body
-			.L740:
+			.L752:
 		end
 		ret
 	end
 
-// @hydro-local _mode_in_template p *Parser tree.hydro 3521 1 0 0 8 7
-// @hydro-local _mode_in_template k u32 tree.hydro 3522 1 2 0 4 6
-// @hydro-local _mode_in_template a u32 tree.hydro 3528 1 1 0 4 6
-// @hydro-local _mode_in_template a u32 tree.hydro 3573 1 1 0 4 6
-// @hydro-local _mode_in_template popped u32 tree.hydro 3586 1 1 0 4 6
-// @loc tree.hydro:3521
+// @hydro-local _mode_in_template p *Parser tree.hydro 3589 1 0 0 8 7
+// @hydro-local _mode_in_template k u32 tree.hydro 3590 1 2 0 4 6
+// @hydro-local _mode_in_template a u32 tree.hydro 3596 1 1 0 4 6
+// @hydro-local _mode_in_template a u32 tree.hydro 3641 1 1 0 4 6
+// @hydro-local _mode_in_template popped u32 tree.hydro 3654 1 1 0 4 6
+// @loc tree.hydro:3589
 align 4
 _mode_in_template:
 	do
@@ -19458,276 +19768,276 @@ _mode_in_template:
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
 		frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(e0: u64), align 16
 			r_s0 := a0
-			// @loc tree.hydro:3522
+			// @loc tree.hydro:3590
 			t0 := r_s0
-			t0 += 480
+			t0 += 504
 			t0 = mem32[t0]
 			r_s2 := t0
-			// @loc tree.hydro:3523
+			// @loc tree.hydro:3591
 			if r_s2 == 5 then
-				goto .L760
+				goto .L772
 			end
 			if r_s2 == 3 then
-				goto .L760
+				goto .L772
 			end
 			if r_s2 == 6 then
-				goto .L760
+				goto .L772
 			end
 			if r_s2 ~= 4 then
-				goto .L759
+				goto .L771
 			end
-			.L760:
-			// @loc tree.hydro:3524
+			.L772:
+			// @loc tree.hydro:3592
 			a0 := r_s0
 			invoke _mode_in_body
-			// @loc tree.hydro:3525
-			goto .L758
-			.L759:
-			// @loc tree.hydro:3527
+			// @loc tree.hydro:3593
+			goto .L770
+			.L771:
+			// @loc tree.hydro:3595
 			if r_s2 == 1 then
-				// @loc tree.hydro:3528
+				// @loc tree.hydro:3596
 				t0 := r_s0
-				t0 += 480
+				t0 += 504
 				t0 = mem32[t0 + 8]
 				r_s1 := t0
-				// @loc tree.hydro:3529
+				// @loc tree.hydro:3597
 				if r_s1 == 11 then
-					goto .L762
-				end
-				if r_s1 == 12 then
-					goto .L762
-				end
-				if r_s1 == 15 then
-					goto .L762
-				end
-				if r_s1 == 74 then
-					goto .L762
-				end
-				if r_s1 == 83 then
-					goto .L762
-				end
-				if r_s1 == 90 then
-					goto .L762
-				end
-				if r_s1 == 111 then
-					goto .L762
-				end
-				if r_s1 == 122 then
-					goto .L762
-				end
-				if r_s1 == 130 then
-					goto .L762
-				end
-				if r_s1 ~= 136 then
-					goto .L761
-				end
-				.L762:
-				// @loc tree.hydro:3533
-				a0 := r_s0
-				invoke _mode_in_head
-				// @loc tree.hydro:3534
-				goto .L758
-				.L761:
-				// @loc tree.hydro:3536
-				if r_s1 == 23 then
-					goto .L764
-				end
-				if r_s1 == 28 then
-					goto .L764
-				end
-				if r_s1 == 128 then
-					goto .L764
-				end
-				if r_s1 == 132 then
-					goto .L764
-				end
-				if r_s1 ~= 134 then
-					goto .L763
-				end
-				.L764:
-				// @loc tree.hydro:3538
-				t0 = mem32[r_s0 + 608]
-				if t0 >u 0 then
-					t0 = mem32[r_s0 + 608]
-					t0 -= 1
-					t0:32 := t0:32
-					mem32[r_s0 + 608] = t0
-				end
-				.L765:
-				// @loc tree.hydro:3539
-				a0 := r_s0
-				t0 = mem32[r_s0 + 608]
-				t0 += 1
-				t0:32 := t0:32
-				a1 := t0
-				invoke _tmpl_reserve
-				t0 := r0
-				if t0 ~= 0 then
-					goto .L767
-				end
-				t0 = 1
-				mem8[r_s0 + 680] = t0
-				goto .L766
-				.L767:
-				t0 = mem64[r_s0 + 600]
-				mem64[stack + frame.e0] = t0
-				t0 = mem32[r_s0 + 608]
-				t0 <<= 2
-				t1 = mem64[stack + frame.e0]
-				t0 += t1
-				mem64[stack + frame.e0] = t0
-				t0 = 8
-				t1 = mem64[stack + frame.e0]
-				mem32[t1] = t0
-				t0 = mem32[r_s0 + 608]
-				t0 += 1
-				t0:32 := t0:32
-				mem32[r_s0 + 608] = t0
-				.L766:
-				// @loc tree.hydro:3540
-				t0 = 8
-				mem16[r_s0 + 472] = t0
-				// @loc tree.hydro:3541
-				t0 = 1
-				mem8[r_s0 + 676] = t0
-				// @loc tree.hydro:3542
-				goto .L758
-				.L763:
-				// @loc tree.hydro:3544
-				if r_s1 == 27 then
-					// @loc tree.hydro:3545
-					t0 = mem32[r_s0 + 608]
-					if t0 >u 0 then
-						t0 = mem32[r_s0 + 608]
-						t0 -= 1
-						t0:32 := t0:32
-						mem32[r_s0 + 608] = t0
-					end
-					.L768:
-					// @loc tree.hydro:3546
-					a0 := r_s0
-					t0 = mem32[r_s0 + 608]
-					t0 += 1
-					t0:32 := t0:32
-					a1 := t0
-					invoke _tmpl_reserve
-					t0 := r0
-					if t0 ~= 0 then
-						goto .L770
-					end
-					t0 = 1
-					mem8[r_s0 + 680] = t0
-					goto .L769
-					.L770:
-					t0 = mem64[r_s0 + 600]
-					mem64[stack + frame.e0] = t0
-					t0 = mem32[r_s0 + 608]
-					t0 <<= 2
-					t1 = mem64[stack + frame.e0]
-					t0 += t1
-					mem64[stack + frame.e0] = t0
-					t0 = 11
-					t1 = mem64[stack + frame.e0]
-					mem32[t1] = t0
-					t0 = mem32[r_s0 + 608]
-					t0 += 1
-					t0:32 := t0:32
-					mem32[r_s0 + 608] = t0
-					.L769:
-					// @loc tree.hydro:3547
-					t0 = 11
-					mem16[r_s0 + 472] = t0
-					// @loc tree.hydro:3548
-					t0 = 1
-					mem8[r_s0 + 676] = t0
-					// @loc tree.hydro:3549
-					goto .L758
-				end
-				// @loc tree.hydro:3551
-				if r_s1 == 137 then
-					// @loc tree.hydro:3552
-					t0 = mem32[r_s0 + 608]
-					if t0 >u 0 then
-						t0 = mem32[r_s0 + 608]
-						t0 -= 1
-						t0:32 := t0:32
-						mem32[r_s0 + 608] = t0
-					end
-					.L771:
-					// @loc tree.hydro:3553
-					a0 := r_s0
-					t0 = mem32[r_s0 + 608]
-					t0 += 1
-					t0:32 := t0:32
-					a1 := t0
-					invoke _tmpl_reserve
-					t0 := r0
-					if t0 ~= 0 then
-						goto .L773
-					end
-					t0 = 1
-					mem8[r_s0 + 680] = t0
-					goto .L772
-					.L773:
-					t0 = mem64[r_s0 + 600]
-					mem64[stack + frame.e0] = t0
-					t0 = mem32[r_s0 + 608]
-					t0 <<= 2
-					t1 = mem64[stack + frame.e0]
-					t0 += t1
-					mem64[stack + frame.e0] = t0
-					t0 = 12
-					t1 = mem64[stack + frame.e0]
-					mem32[t1] = t0
-					t0 = mem32[r_s0 + 608]
-					t0 += 1
-					t0:32 := t0:32
-					mem32[r_s0 + 608] = t0
-					.L772:
-					// @loc tree.hydro:3554
-					t0 = 12
-					mem16[r_s0 + 472] = t0
-					// @loc tree.hydro:3555
-					t0 = 1
-					mem8[r_s0 + 676] = t0
-					// @loc tree.hydro:3556
-					goto .L758
-				end
-				// @loc tree.hydro:3558
-				if r_s1 == 129 then
-					goto .L775
-				end
-				if r_s1 ~= 133 then
 					goto .L774
 				end
-				.L775:
-				// @loc tree.hydro:3559
-				t0 = mem32[r_s0 + 608]
-				if t0 >u 0 then
-					t0 = mem32[r_s0 + 608]
-					t0 -= 1
-					t0:32 := t0:32
-					mem32[r_s0 + 608] = t0
+				if r_s1 == 12 then
+					goto .L774
+				end
+				if r_s1 == 15 then
+					goto .L774
+				end
+				if r_s1 == 74 then
+					goto .L774
+				end
+				if r_s1 == 83 then
+					goto .L774
+				end
+				if r_s1 == 90 then
+					goto .L774
+				end
+				if r_s1 == 111 then
+					goto .L774
+				end
+				if r_s1 == 122 then
+					goto .L774
+				end
+				if r_s1 == 130 then
+					goto .L774
+				end
+				if r_s1 ~= 136 then
+					goto .L773
+				end
+				.L774:
+				// @loc tree.hydro:3601
+				a0 := r_s0
+				invoke _mode_in_head
+				// @loc tree.hydro:3602
+				goto .L770
+				.L773:
+				// @loc tree.hydro:3604
+				if r_s1 == 23 then
+					goto .L776
+				end
+				if r_s1 == 28 then
+					goto .L776
+				end
+				if r_s1 == 128 then
+					goto .L776
+				end
+				if r_s1 == 132 then
+					goto .L776
+				end
+				if r_s1 ~= 134 then
+					goto .L775
 				end
 				.L776:
-				// @loc tree.hydro:3560
+				// @loc tree.hydro:3606
+				t0 = mem32[r_s0 + 632]
+				if t0 >u 0 then
+					t0 = mem32[r_s0 + 632]
+					t0 -= 1
+					t0:32 := t0:32
+					mem32[r_s0 + 632] = t0
+				end
+				.L777:
+				// @loc tree.hydro:3607
 				a0 := r_s0
-				t0 = mem32[r_s0 + 608]
+				t0 = mem32[r_s0 + 632]
 				t0 += 1
 				t0:32 := t0:32
 				a1 := t0
 				invoke _tmpl_reserve
 				t0 := r0
 				if t0 ~= 0 then
-					goto .L778
+					goto .L779
 				end
 				t0 = 1
-				mem8[r_s0 + 680] = t0
-				goto .L777
-				.L778:
-				t0 = mem64[r_s0 + 600]
+				mem8[r_s0 + 704] = t0
+				goto .L778
+				.L779:
+				t0 = mem64[r_s0 + 624]
 				mem64[stack + frame.e0] = t0
-				t0 = mem32[r_s0 + 608]
+				t0 = mem32[r_s0 + 632]
+				t0 <<= 2
+				t1 = mem64[stack + frame.e0]
+				t0 += t1
+				mem64[stack + frame.e0] = t0
+				t0 = 8
+				t1 = mem64[stack + frame.e0]
+				mem32[t1] = t0
+				t0 = mem32[r_s0 + 632]
+				t0 += 1
+				t0:32 := t0:32
+				mem32[r_s0 + 632] = t0
+				.L778:
+				// @loc tree.hydro:3608
+				t0 = 8
+				mem16[r_s0 + 496] = t0
+				// @loc tree.hydro:3609
+				t0 = 1
+				mem8[r_s0 + 700] = t0
+				// @loc tree.hydro:3610
+				goto .L770
+				.L775:
+				// @loc tree.hydro:3612
+				if r_s1 == 27 then
+					// @loc tree.hydro:3613
+					t0 = mem32[r_s0 + 632]
+					if t0 >u 0 then
+						t0 = mem32[r_s0 + 632]
+						t0 -= 1
+						t0:32 := t0:32
+						mem32[r_s0 + 632] = t0
+					end
+					.L780:
+					// @loc tree.hydro:3614
+					a0 := r_s0
+					t0 = mem32[r_s0 + 632]
+					t0 += 1
+					t0:32 := t0:32
+					a1 := t0
+					invoke _tmpl_reserve
+					t0 := r0
+					if t0 ~= 0 then
+						goto .L782
+					end
+					t0 = 1
+					mem8[r_s0 + 704] = t0
+					goto .L781
+					.L782:
+					t0 = mem64[r_s0 + 624]
+					mem64[stack + frame.e0] = t0
+					t0 = mem32[r_s0 + 632]
+					t0 <<= 2
+					t1 = mem64[stack + frame.e0]
+					t0 += t1
+					mem64[stack + frame.e0] = t0
+					t0 = 11
+					t1 = mem64[stack + frame.e0]
+					mem32[t1] = t0
+					t0 = mem32[r_s0 + 632]
+					t0 += 1
+					t0:32 := t0:32
+					mem32[r_s0 + 632] = t0
+					.L781:
+					// @loc tree.hydro:3615
+					t0 = 11
+					mem16[r_s0 + 496] = t0
+					// @loc tree.hydro:3616
+					t0 = 1
+					mem8[r_s0 + 700] = t0
+					// @loc tree.hydro:3617
+					goto .L770
+				end
+				// @loc tree.hydro:3619
+				if r_s1 == 137 then
+					// @loc tree.hydro:3620
+					t0 = mem32[r_s0 + 632]
+					if t0 >u 0 then
+						t0 = mem32[r_s0 + 632]
+						t0 -= 1
+						t0:32 := t0:32
+						mem32[r_s0 + 632] = t0
+					end
+					.L783:
+					// @loc tree.hydro:3621
+					a0 := r_s0
+					t0 = mem32[r_s0 + 632]
+					t0 += 1
+					t0:32 := t0:32
+					a1 := t0
+					invoke _tmpl_reserve
+					t0 := r0
+					if t0 ~= 0 then
+						goto .L785
+					end
+					t0 = 1
+					mem8[r_s0 + 704] = t0
+					goto .L784
+					.L785:
+					t0 = mem64[r_s0 + 624]
+					mem64[stack + frame.e0] = t0
+					t0 = mem32[r_s0 + 632]
+					t0 <<= 2
+					t1 = mem64[stack + frame.e0]
+					t0 += t1
+					mem64[stack + frame.e0] = t0
+					t0 = 12
+					t1 = mem64[stack + frame.e0]
+					mem32[t1] = t0
+					t0 = mem32[r_s0 + 632]
+					t0 += 1
+					t0:32 := t0:32
+					mem32[r_s0 + 632] = t0
+					.L784:
+					// @loc tree.hydro:3622
+					t0 = 12
+					mem16[r_s0 + 496] = t0
+					// @loc tree.hydro:3623
+					t0 = 1
+					mem8[r_s0 + 700] = t0
+					// @loc tree.hydro:3624
+					goto .L770
+				end
+				// @loc tree.hydro:3626
+				if r_s1 == 129 then
+					goto .L787
+				end
+				if r_s1 ~= 133 then
+					goto .L786
+				end
+				.L787:
+				// @loc tree.hydro:3627
+				t0 = mem32[r_s0 + 632]
+				if t0 >u 0 then
+					t0 = mem32[r_s0 + 632]
+					t0 -= 1
+					t0:32 := t0:32
+					mem32[r_s0 + 632] = t0
+				end
+				.L788:
+				// @loc tree.hydro:3628
+				a0 := r_s0
+				t0 = mem32[r_s0 + 632]
+				t0 += 1
+				t0:32 := t0:32
+				a1 := t0
+				invoke _tmpl_reserve
+				t0 := r0
+				if t0 ~= 0 then
+					goto .L790
+				end
+				t0 = 1
+				mem8[r_s0 + 704] = t0
+				goto .L789
+				.L790:
+				t0 = mem64[r_s0 + 624]
+				mem64[stack + frame.e0] = t0
+				t0 = mem32[r_s0 + 632]
 				t0 <<= 2
 				t1 = mem64[stack + frame.e0]
 				t0 += t1
@@ -19735,78 +20045,78 @@ _mode_in_template:
 				t0 = 13
 				t1 = mem64[stack + frame.e0]
 				mem32[t1] = t0
-				t0 = mem32[r_s0 + 608]
+				t0 = mem32[r_s0 + 632]
 				t0 += 1
 				t0:32 := t0:32
-				mem32[r_s0 + 608] = t0
-				.L777:
-				// @loc tree.hydro:3561
+				mem32[r_s0 + 632] = t0
+				.L789:
+				// @loc tree.hydro:3629
 				t0 = 13
-				mem16[r_s0 + 472] = t0
-				// @loc tree.hydro:3562
+				mem16[r_s0 + 496] = t0
+				// @loc tree.hydro:3630
 				t0 = 1
-				mem8[r_s0 + 676] = t0
-				// @loc tree.hydro:3563
-				goto .L758
-				.L774:
-				// @loc tree.hydro:3566
+				mem8[r_s0 + 700] = t0
+				// @loc tree.hydro:3631
+				goto .L770
+				.L786:
+				// @loc tree.hydro:3634
 				a0 := r_s0
 				invoke _tmpl_pop
-				// @loc tree.hydro:3567
+				// @loc tree.hydro:3635
 				a0 := r_s0
 				a1 = 6
 				invoke _tmpl_push
-				// @loc tree.hydro:3568
+				// @loc tree.hydro:3636
 				t0 = 6
-				mem16[r_s0 + 472] = t0
-				// @loc tree.hydro:3569
+				mem16[r_s0 + 496] = t0
+				// @loc tree.hydro:3637
 				t0 = 1
-				mem8[r_s0 + 676] = t0
-				// @loc tree.hydro:3570
-				goto .L758
+				mem8[r_s0 + 700] = t0
+				// @loc tree.hydro:3638
+				goto .L770
 			end
-			// @loc tree.hydro:3572
+			// @loc tree.hydro:3640
 			if r_s2 == 2 then
-				// @loc tree.hydro:3573
+				// @loc tree.hydro:3641
 				t0 := r_s0
-				t0 += 480
+				t0 += 504
 				t0 = mem32[t0 + 8]
 				r_s1 := t0
-				// @loc tree.hydro:3574
+				// @loc tree.hydro:3642
 				if r_s1 == 130 then
-					// @loc tree.hydro:3575
+					// @loc tree.hydro:3643
 					a0 := r_s0
 					invoke _mode_in_head
-					// @loc tree.hydro:3576
-					goto .L758
+					// @loc tree.hydro:3644
+					goto .L770
 				end
-				// @loc tree.hydro:3578
-				goto .L758
+				// @loc tree.hydro:3646
+				goto .L770
 			end
-			// @loc tree.hydro:3581
-			t0 = mem16[r_s0 + 630]
+			// @loc tree.hydro:3649
+			t0 = mem16[r_s0 + 654]
 			if t0 >u 0 then
-				goto .L779
+				goto .L791
 			end
-			// @loc tree.hydro:3582
+			// @loc tree.hydro:3650
 			a0 := r_s0
 			invoke _stop_parsing
-			// @loc tree.hydro:3583
-			goto .L758
-			.L779:
-			// @loc tree.hydro:3585
-			.L780:
-			t0 = mem32[r_s0 + 576]
+			// @loc tree.hydro:3651
+			goto .L770
+			.L791:
+			// @loc tree.hydro:3653
+			.L792:
+			t0 = mem32[r_s0 + 600]
 			if t0 <=u 0 then
-				goto .L781
+				goto .L793
 			end
-			// @loc tree.hydro:3586
+			// @loc tree.hydro:3654
 			a0 := r_s0
 			invoke _oe_pop
 			t0 := r0
 			t0:32 := t0:32
 			r_s1 := t0
-			// @loc tree.hydro:3587
+			// @loc tree.hydro:3655
 			t0 = mem64[r_s0]
 			a0 := t0
 			a1 := r_s1
@@ -19814,31 +20124,31 @@ _mode_in_template:
 			invoke _node_is_html_el
 			t0 := r0
 			if t0 ~= 0 then
-				// @loc tree.hydro:3588
-				goto .L781
+				// @loc tree.hydro:3656
+				goto .L793
 			end
-			goto .L780
-			.L781:
-			// @loc tree.hydro:3591
+			goto .L792
+			.L793:
+			// @loc tree.hydro:3659
 			a0 := r_s0
 			invoke _clear_afe_to_marker
-			// @loc tree.hydro:3592
+			// @loc tree.hydro:3660
 			a0 := r_s0
 			invoke _tmpl_pop
-			// @loc tree.hydro:3593
+			// @loc tree.hydro:3661
 			a0 := r_s0
 			invoke _reset_insertion_mode
-			// @loc tree.hydro:3594
+			// @loc tree.hydro:3662
 			t0 = 1
-			mem8[r_s0 + 676] = t0
-			.L758:
+			mem8[r_s0 + 700] = t0
+			.L770:
 		end
 		ret
 	end
 
-// @hydro-local _mode_after_body p *Parser tree.hydro 3597 1 0 0 8 7
-// @hydro-local _mode_after_body k u32 tree.hydro 3598 1 1 0 4 6
-// @loc tree.hydro:3597
+// @hydro-local _mode_after_body p *Parser tree.hydro 3665 1 0 0 8 7
+// @hydro-local _mode_after_body k u32 tree.hydro 3666 1 1 0 4 6
+// @loc tree.hydro:3665
 align 4
 _mode_after_body:
 	do
@@ -19848,20 +20158,20 @@ _mode_after_body:
 		let r_s0 @ abi.s0, r_s1 @ abi.s1
 		frame save abi.lr, abi.s0, abi.s1, locals(e0: u64, e1: u64), align 16
 			r_s0 := a0
-			// @loc tree.hydro:3598
+			// @loc tree.hydro:3666
 			t0 := r_s0
-			t0 += 480
+			t0 += 504
 			t0 = mem32[t0]
 			r_s1 := t0
-			// @loc tree.hydro:3599
+			// @loc tree.hydro:3667
 			if r_s1 == 5 then
-				// @loc tree.hydro:3600
-				t0 = mem32[r_s0 + 696]
+				// @loc tree.hydro:3668
+				t0 = mem32[r_s0 + 720]
 				if t0 ~= 1 then
 					t0 = 0
-					goto .L783
+					goto .L795
 				end
-				t0 = mem64[r_s0 + 688]
+				t0 = mem64[r_s0 + 712]
 				t0 = mem8[t0]
 				mem64[stack + frame.e0] = t0
 				t1 = 9
@@ -19874,7 +20184,7 @@ _mode_after_body:
 					movzx @t0:32, r10b
 				end
 				if t0 ~= 0 then
-					goto .L787
+					goto .L799
 				end
 				t0 = mem64[stack + frame.e0]
 				t1 = 10
@@ -19886,9 +20196,9 @@ _mode_after_body:
 					sete r10b
 					movzx @t0:32, r10b
 				end
-				.L787:
+				.L799:
 				if t0 ~= 0 then
-					goto .L786
+					goto .L798
 				end
 				t0 = mem64[stack + frame.e0]
 				t1 = 12
@@ -19900,9 +20210,9 @@ _mode_after_body:
 					sete r10b
 					movzx @t0:32, r10b
 				end
-				.L786:
+				.L798:
 				if t0 ~= 0 then
-					goto .L785
+					goto .L797
 				end
 				t0 = mem64[stack + frame.e0]
 				t1 = 13
@@ -19914,9 +20224,9 @@ _mode_after_body:
 					sete r10b
 					movzx @t0:32, r10b
 				end
-				.L785:
+				.L797:
 				if t0 ~= 0 then
-					goto .L784
+					goto .L796
 				end
 				t0 = mem64[stack + frame.e0]
 				t1 = 32
@@ -19928,32 +20238,32 @@ _mode_after_body:
 					sete r10b
 					movzx @t0:32, r10b
 				end
-				.L784:
-				.L783:
+				.L796:
+				.L795:
 				if t0 ~= 0 then
-					// @loc tree.hydro:3601
+					// @loc tree.hydro:3669
 					a0 := r_s0
 					invoke _mode_in_body
-					// @loc tree.hydro:3602
-					goto .L782
+					// @loc tree.hydro:3670
+					goto .L794
 				end
-				// @loc tree.hydro:3604
+				// @loc tree.hydro:3672
 				t0 = 6
-				mem16[r_s0 + 472] = t0
-				// @loc tree.hydro:3605
+				mem16[r_s0 + 496] = t0
+				// @loc tree.hydro:3673
 				t0 = 1
-				mem8[r_s0 + 676] = t0
-				// @loc tree.hydro:3606
-				goto .L782
+				mem8[r_s0 + 700] = t0
+				// @loc tree.hydro:3674
+				goto .L794
 			end
-			// @loc tree.hydro:3608
+			// @loc tree.hydro:3676
 			if r_s1 == 3 then
-				// @loc tree.hydro:3609
-				t0 = mem32[r_s0 + 576]
+				// @loc tree.hydro:3677
+				t0 = mem32[r_s0 + 600]
 				if t0 >u 0 then
-					// @loc tree.hydro:3610
+					// @loc tree.hydro:3678
 					a0 := r_s0
-					t0 = mem64[r_s0 + 568]
+					t0 = mem64[r_s0 + 592]
 					mem64[stack + frame.e0] = t0
 					t0 = 0
 					t0 <<= 3
@@ -19964,17 +20274,17 @@ _mode_after_body:
 					a2 = 0
 					invoke _insert_comment_at
 				end
-				// @loc tree.hydro:3612
-				goto .L782
+				// @loc tree.hydro:3680
+				goto .L794
 			end
-			// @loc tree.hydro:3614
+			// @loc tree.hydro:3682
 			if r_s1 == 6 then
-				// @loc tree.hydro:3615
-				t0 = mem32[r_s0 + 576]
+				// @loc tree.hydro:3683
+				t0 = mem32[r_s0 + 600]
 				if t0 >u 0 then
-					// @loc tree.hydro:3616
+					// @loc tree.hydro:3684
 					a0 := r_s0
-					t0 = mem64[r_s0 + 568]
+					t0 = mem64[r_s0 + 592]
 					mem64[stack + frame.e0] = t0
 					t0 = 0
 					t0 <<= 3
@@ -19985,80 +20295,84 @@ _mode_after_body:
 					a2 = 0
 					invoke _insert_pi_at
 				end
-				// @loc tree.hydro:3618
-				goto .L782
+				// @loc tree.hydro:3686
+				goto .L794
 			end
-			// @loc tree.hydro:3620
+			// @loc tree.hydro:3688
 			if r_s1 == 4 then
-				// @loc tree.hydro:3621
-				goto .L782
+				// @loc tree.hydro:3689
+				a0 := r_s0
+				a1 = 22
+				invoke _tree_err
+				// @loc tree.hydro:3690
+				goto .L794
 			end
-			// @loc tree.hydro:3623
+			// @loc tree.hydro:3692
 			if r_s1 == 1 then
-				// @loc tree.hydro:3624
+				// @loc tree.hydro:3693
 				t0 := r_s0
-				t0 += 480
+				t0 += 504
 				t0 = mem32[t0 + 8]
 				if t0 == 61 then
-					// @loc tree.hydro:3625
+					// @loc tree.hydro:3694
 					a0 := r_s0
 					invoke _mode_in_body
-					// @loc tree.hydro:3626
-					goto .L782
+					// @loc tree.hydro:3695
+					goto .L794
 				end
-				// @loc tree.hydro:3628
+				// @loc tree.hydro:3697
 				t0 = 6
-				mem16[r_s0 + 472] = t0
-				// @loc tree.hydro:3629
+				mem16[r_s0 + 496] = t0
+				// @loc tree.hydro:3698
 				t0 = 1
-				mem8[r_s0 + 676] = t0
-				// @loc tree.hydro:3630
-				goto .L782
+				mem8[r_s0 + 700] = t0
+				// @loc tree.hydro:3699
+				goto .L794
 			end
-			// @loc tree.hydro:3632
+			// @loc tree.hydro:3701
 			if r_s1 == 2 then
-				// @loc tree.hydro:3633
+				// @loc tree.hydro:3702
 				t0 := r_s0
-				t0 += 480
+				t0 += 504
 				t0 = mem32[t0 + 8]
 				if t0 == 61 then
-					// @loc tree.hydro:3634
-					t0 = mem8[r_s0 + 675]
+					// @loc tree.hydro:3703
+					t0 = mem8[r_s0 + 699]
 					if t0 ~= 0 then
-						// @loc tree.hydro:3635
-						goto .L782
+						// @loc tree.hydro:3704
+						goto .L794
 					end
-					// @loc tree.hydro:3637
+					// @loc tree.hydro:3706
 					t0 = 19
-					mem16[r_s0 + 472] = t0
-					// @loc tree.hydro:3638
-					goto .L782
+					mem16[r_s0 + 496] = t0
+					// @loc tree.hydro:3707
+					goto .L794
 				end
-				// @loc tree.hydro:3640
+				// @loc tree.hydro:3709
 				t0 = 6
-				mem16[r_s0 + 472] = t0
-				// @loc tree.hydro:3641
+				mem16[r_s0 + 496] = t0
+				// @loc tree.hydro:3710
 				t0 = 1
-				mem8[r_s0 + 676] = t0
-				// @loc tree.hydro:3642
-				goto .L782
+				mem8[r_s0 + 700] = t0
+				// @loc tree.hydro:3711
+				goto .L794
 			end
-			// @loc tree.hydro:3645
+			// @loc tree.hydro:3714
 			a0 := r_s0
 			invoke _stop_parsing
-			.L782:
+			.L794:
 		end
 		ret
 	end
 
-// @hydro-local _mode_in_frameset p *Parser tree.hydro 3648 1 0 0 8 7
-// @hydro-local _mode_in_frameset k u32 tree.hydro 3649 1 1 0 4 6
-// @hydro-local _mode_in_frameset a u32 tree.hydro 3668 1 2 0 4 6
-// @hydro-local _mode_in_frameset _el u32 tree.hydro 3674 0 0 0 4 2
-// @hydro-local _mode_in_frameset _el u32 tree.hydro 3678 0 0 8 4 2
-// @hydro-local _mode_in_frameset _ u32 tree.hydro 3679 0 0 16 4 2
-// @hydro-local _mode_in_frameset _ u32 tree.hydro 3693 0 0 24 4 2
-// @loc tree.hydro:3648
+// @hydro-local _mode_in_frameset p *Parser tree.hydro 3717 1 0 0 8 7
+// @hydro-local _mode_in_frameset k u32 tree.hydro 3718 1 1 0 4 6
+// @hydro-local _mode_in_frameset a u32 tree.hydro 3738 1 2 0 4 6
+// @hydro-local _mode_in_frameset _el u32 tree.hydro 3744 0 0 0 4 2
+// @hydro-local _mode_in_frameset _el u32 tree.hydro 3748 0 0 8 4 2
+// @hydro-local _mode_in_frameset _ u32 tree.hydro 3749 0 0 16 4 2
+// @hydro-local _mode_in_frameset _ u32 tree.hydro 3763 0 0 24 4 2
+// @loc tree.hydro:3717
 align 4
 _mode_in_frameset:
 	do
@@ -20068,140 +20382,144 @@ _mode_in_frameset:
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
 		frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(l3: u64, l4: u64, l5: u64, l6: u64, e0: u64, e1: u64), align 16
 			r_s0 := a0
-			// @loc tree.hydro:3649
+			// @loc tree.hydro:3718
 			t0 := r_s0
-			t0 += 480
+			t0 += 504
 			t0 = mem32[t0]
 			r_s1 := t0
-			// @loc tree.hydro:3650
+			// @loc tree.hydro:3719
 			if r_s1 == 5 then
-				// @loc tree.hydro:3651
+				// @loc tree.hydro:3720
 				a0 := r_s0
 				invoke _chunk_is_ws
 				t0 := r0
 				if t0 ~= 0 then
-					// @loc tree.hydro:3652
-					t0 = mem32[r_s0 + 696]
+					// @loc tree.hydro:3721
+					t0 = mem32[r_s0 + 720]
 					if t0 == 0 then
-						goto .L789
+						goto .L801
 					end
 					a0 := r_s0
-					t0 = mem64[r_s0 + 688]
+					t0 = mem64[r_s0 + 712]
 					a1 := t0
-					t0 = mem32[r_s0 + 696]
+					t0 = mem32[r_s0 + 720]
 					a2 := t0
 					invoke _insert_chars_ptr
-					.L789:
+					.L801:
 				end
-				// @loc tree.hydro:3654
-				goto .L788
+				// @loc tree.hydro:3723
+				goto .L800
 			end
-			// @loc tree.hydro:3656
+			// @loc tree.hydro:3725
 			if r_s1 == 3 then
-				// @loc tree.hydro:3657
+				// @loc tree.hydro:3726
 				a0 := r_s0
 				invoke _insert_comment
-				// @loc tree.hydro:3658
-				goto .L788
+				// @loc tree.hydro:3727
+				goto .L800
 			end
-			// @loc tree.hydro:3660
+			// @loc tree.hydro:3729
 			if r_s1 == 6 then
-				// @loc tree.hydro:3661
+				// @loc tree.hydro:3730
 				a0 := r_s0
 				invoke _insert_pi
-				// @loc tree.hydro:3662
-				goto .L788
+				// @loc tree.hydro:3731
+				goto .L800
 			end
-			// @loc tree.hydro:3664
+			// @loc tree.hydro:3733
 			if r_s1 == 4 then
-				// @loc tree.hydro:3665
-				goto .L788
+				// @loc tree.hydro:3734
+				a0 := r_s0
+				a1 = 22
+				invoke _tree_err
+				// @loc tree.hydro:3735
+				goto .L800
 			end
-			// @loc tree.hydro:3667
+			// @loc tree.hydro:3737
 			if r_s1 == 1 then
-				// @loc tree.hydro:3668
+				// @loc tree.hydro:3738
 				t0 := r_s0
-				t0 += 480
+				t0 += 504
 				t0 = mem32[t0 + 8]
 				r_s2 := t0
-				// @loc tree.hydro:3669
+				// @loc tree.hydro:3739
 				if r_s2 == 61 then
-					// @loc tree.hydro:3670
+					// @loc tree.hydro:3740
 					a0 := r_s0
 					invoke _mode_in_body
-					// @loc tree.hydro:3671
-					goto .L788
+					// @loc tree.hydro:3741
+					goto .L800
 				end
-				// @loc tree.hydro:3673
+				// @loc tree.hydro:3743
 				if r_s2 == 50 then
-					// @loc tree.hydro:3674
+					// @loc tree.hydro:3744
 					a0 := r_s0
 					a1 = 0
 					invoke _insert_el_for_token
 					t0 := r0
 					t0:32 := t0:32
 					mem64[stack + frame.l3] = t0
-					// @loc tree.hydro:3675
-					goto .L788
+					// @loc tree.hydro:3745
+					goto .L800
 				end
-				// @loc tree.hydro:3677
+				// @loc tree.hydro:3747
 				if r_s2 == 49 then
-					// @loc tree.hydro:3678
+					// @loc tree.hydro:3748
 					a0 := r_s0
 					a1 = 0
 					invoke _insert_el_for_token
 					t0 := r0
 					t0:32 := t0:32
 					mem64[stack + frame.l4] = t0
-					// @loc tree.hydro:3679
+					// @loc tree.hydro:3749
 					a0 := r_s0
 					invoke _oe_pop
 					t0 := r0
 					t0:32 := t0:32
 					mem64[stack + frame.l5] = t0
-					// @loc tree.hydro:3680
-					goto .L788
+					// @loc tree.hydro:3750
+					goto .L800
 				end
-				// @loc tree.hydro:3682
+				// @loc tree.hydro:3752
 				if r_s2 == 90 then
-					// @loc tree.hydro:3683
+					// @loc tree.hydro:3753
 					a0 := r_s0
 					invoke _mode_in_head
-					// @loc tree.hydro:3684
-					goto .L788
+					// @loc tree.hydro:3754
+					goto .L800
 				end
-				// @loc tree.hydro:3686
-				goto .L788
+				// @loc tree.hydro:3756
+				goto .L800
 			end
-			// @loc tree.hydro:3688
+			// @loc tree.hydro:3758
 			if r_s1 == 2 then
-				// @loc tree.hydro:3689
+				// @loc tree.hydro:3759
 				t0 := r_s0
-				t0 += 480
+				t0 += 504
 				t0 = mem32[t0 + 8]
 				if t0 == 50 then
-					// @loc tree.hydro:3690
-					t0 = mem32[r_s0 + 576]
+					// @loc tree.hydro:3760
+					t0 = mem32[r_s0 + 600]
 					if t0 <=u 0 then
-						goto .L790
+						goto .L802
 					end
-					t0 = mem32[r_s0 + 576]
+					t0 = mem32[r_s0 + 600]
 					if t0 == 0 then
 						t0 = 0
-						goto .L791
+						goto .L803
 					end
-					t0 = mem64[r_s0 + 568]
+					t0 = mem64[r_s0 + 592]
 					mem64[stack + frame.e0] = t0
-					t0 = mem32[r_s0 + 576]
+					t0 = mem32[r_s0 + 600]
 					t0 -= 1
 					t0:32 := t0:32
 					t0 <<= 3
 					t1 = mem64[stack + frame.e0]
 					t0 += t1
 					t0 = mem32[t0]
-					.L791:
+					.L803:
 					mem64[stack + frame.e0] = t0
-					t0 = mem64[r_s0 + 568]
+					t0 = mem64[r_s0 + 592]
 					mem64[stack + frame.e1] = t0
 					t0 = 0
 					t0 <<= 3
@@ -20211,31 +20529,31 @@ _mode_in_frameset:
 					t1 := t0
 					t0 = mem64[stack + frame.e0]
 					if t0 ~= t1 then
-						goto .L790
+						goto .L802
 					end
-					// @loc tree.hydro:3691
-					goto .L788
-					.L790:
-					// @loc tree.hydro:3693
+					// @loc tree.hydro:3761
+					goto .L800
+					.L802:
+					// @loc tree.hydro:3763
 					a0 := r_s0
 					invoke _oe_pop
 					t0 := r0
 					t0:32 := t0:32
 					mem64[stack + frame.l6] = t0
-					// @loc tree.hydro:3694
-					t0 = mem8[r_s0 + 675]
+					// @loc tree.hydro:3764
+					t0 = mem8[r_s0 + 699]
 					if t0 ~= 0 then
-						goto .L792
+						goto .L804
 					end
-					// @loc tree.hydro:3695
-					t0 = mem32[r_s0 + 576]
+					// @loc tree.hydro:3765
+					t0 = mem32[r_s0 + 600]
 					if t0 == 0 then
 						t0 = 0
-						goto .L795
+						goto .L807
 					end
-					t0 = mem64[r_s0 + 568]
+					t0 = mem64[r_s0 + 592]
 					mem64[stack + frame.e0] = t0
-					t0 = mem32[r_s0 + 576]
+					t0 = mem32[r_s0 + 600]
 					t0 -= 1
 					t0:32 := t0:32
 					t0 <<= 3
@@ -20243,18 +20561,18 @@ _mode_in_frameset:
 					t0 += t1
 					t0 = mem32[t0 + 4]
 					t0 >>= 16
-					.L795:
+					.L807:
 					if t0 ~= 0 then
-						goto .L794
+						goto .L806
 					end
-					t0 = mem32[r_s0 + 576]
+					t0 = mem32[r_s0 + 600]
 					if t0 == 0 then
 						t0 = 0
-						goto .L796
+						goto .L808
 					end
-					t0 = mem64[r_s0 + 568]
+					t0 = mem64[r_s0 + 592]
 					mem64[stack + frame.e0] = t0
-					t0 = mem32[r_s0 + 576]
+					t0 = mem32[r_s0 + 600]
 					t0 -= 1
 					t0:32 := t0:32
 					t0 <<= 3
@@ -20263,34 +20581,34 @@ _mode_in_frameset:
 					t0 = mem32[t0 + 4]
 					t0 &= 65535
 					t0:32 := t0:32
-					.L796:
+					.L808:
 					if t0 == 50 then
-						goto .L793
+						goto .L805
 					end
-					.L794:
-					// @loc tree.hydro:3696
+					.L806:
+					// @loc tree.hydro:3766
 					t0 = 18
-					mem16[r_s0 + 472] = t0
-					.L793:
-					.L792:
-					// @loc tree.hydro:3699
-					goto .L788
+					mem16[r_s0 + 496] = t0
+					.L805:
+					.L804:
+					// @loc tree.hydro:3769
+					goto .L800
 				end
-				// @loc tree.hydro:3701
-				goto .L788
+				// @loc tree.hydro:3771
+				goto .L800
 			end
-			// @loc tree.hydro:3704
+			// @loc tree.hydro:3774
 			a0 := r_s0
 			invoke _stop_parsing
-			.L788:
+			.L800:
 		end
 		ret
 	end
 
-// @hydro-local _mode_after_frameset p *Parser tree.hydro 3707 1 0 0 8 7
-// @hydro-local _mode_after_frameset k u32 tree.hydro 3708 1 1 0 4 6
-// @hydro-local _mode_after_frameset a u32 tree.hydro 3727 1 2 0 4 6
-// @loc tree.hydro:3707
+// @hydro-local _mode_after_frameset p *Parser tree.hydro 3777 1 0 0 8 7
+// @hydro-local _mode_after_frameset k u32 tree.hydro 3778 1 1 0 4 6
+// @hydro-local _mode_after_frameset a u32 tree.hydro 3798 1 2 0 4 6
+// @loc tree.hydro:3777
 align 4
 _mode_after_frameset:
 	do
@@ -20300,20 +20618,20 @@ _mode_after_frameset:
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
 		frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(e0: u64, e1: u64), align 16
 			r_s0 := a0
-			// @loc tree.hydro:3708
+			// @loc tree.hydro:3778
 			t0 := r_s0
-			t0 += 480
+			t0 += 504
 			t0 = mem32[t0]
 			r_s1 := t0
-			// @loc tree.hydro:3709
+			// @loc tree.hydro:3779
 			if r_s1 == 5 then
-				// @loc tree.hydro:3710
-				t0 = mem32[r_s0 + 696]
+				// @loc tree.hydro:3780
+				t0 = mem32[r_s0 + 720]
 				if t0 ~= 1 then
 					t0 = 0
-					goto .L798
+					goto .L810
 				end
-				t0 = mem64[r_s0 + 688]
+				t0 = mem64[r_s0 + 712]
 				t0 = mem8[t0]
 				mem64[stack + frame.e0] = t0
 				t1 = 9
@@ -20325,423 +20643,11 @@ _mode_after_frameset:
 					sete r10b
 					movzx @t0:32, r10b
 				end
-				if t0 ~= 0 then
-					goto .L802
-				end
-				t0 = mem64[stack + frame.e0]
-				t1 = 10
-				if_arch aarch64
-					cmp @t0, @t1
-					cset @t0:32, eq
-				elseif_arch x86
-					cmp @t0, @t1
-					sete r10b
-					movzx @t0:32, r10b
-				end
-				.L802:
-				if t0 ~= 0 then
-					goto .L801
-				end
-				t0 = mem64[stack + frame.e0]
-				t1 = 12
-				if_arch aarch64
-					cmp @t0, @t1
-					cset @t0:32, eq
-				elseif_arch x86
-					cmp @t0, @t1
-					sete r10b
-					movzx @t0:32, r10b
-				end
-				.L801:
-				if t0 ~= 0 then
-					goto .L800
-				end
-				t0 = mem64[stack + frame.e0]
-				t1 = 13
-				if_arch aarch64
-					cmp @t0, @t1
-					cset @t0:32, eq
-				elseif_arch x86
-					cmp @t0, @t1
-					sete r10b
-					movzx @t0:32, r10b
-				end
-				.L800:
-				if t0 ~= 0 then
-					goto .L799
-				end
-				t0 = mem64[stack + frame.e0]
-				t1 = 32
-				if_arch aarch64
-					cmp @t0, @t1
-					cset @t0:32, eq
-				elseif_arch x86
-					cmp @t0, @t1
-					sete r10b
-					movzx @t0:32, r10b
-				end
-				.L799:
-				.L798:
-				if t0 ~= 0 then
-					// @loc tree.hydro:3711
-					t0 = mem32[r_s0 + 696]
-					if t0 == 0 then
-						goto .L803
-					end
-					a0 := r_s0
-					t0 = mem64[r_s0 + 688]
-					a1 := t0
-					t0 = mem32[r_s0 + 696]
-					a2 := t0
-					invoke _insert_chars_ptr
-					.L803:
-				end
-				// @loc tree.hydro:3713
-				goto .L797
-			end
-			// @loc tree.hydro:3715
-			if r_s1 == 3 then
-				// @loc tree.hydro:3716
-				a0 := r_s0
-				invoke _insert_comment
-				// @loc tree.hydro:3717
-				goto .L797
-			end
-			// @loc tree.hydro:3719
-			if r_s1 == 6 then
-				// @loc tree.hydro:3720
-				a0 := r_s0
-				invoke _insert_pi
-				// @loc tree.hydro:3721
-				goto .L797
-			end
-			// @loc tree.hydro:3723
-			if r_s1 == 4 then
-				// @loc tree.hydro:3724
-				goto .L797
-			end
-			// @loc tree.hydro:3726
-			if r_s1 == 1 then
-				// @loc tree.hydro:3727
-				t0 := r_s0
-				t0 += 480
-				t0 = mem32[t0 + 8]
-				r_s2 := t0
-				// @loc tree.hydro:3728
-				if r_s2 == 61 then
-					// @loc tree.hydro:3729
-					a0 := r_s0
-					invoke _mode_in_body
-					// @loc tree.hydro:3730
-					goto .L797
-				end
-				// @loc tree.hydro:3732
-				if r_s2 == 90 then
-					// @loc tree.hydro:3733
-					a0 := r_s0
-					invoke _mode_in_head
-					// @loc tree.hydro:3734
-					goto .L797
-				end
-				// @loc tree.hydro:3736
-				goto .L797
-			end
-			// @loc tree.hydro:3738
-			if r_s1 == 2 then
-				// @loc tree.hydro:3739
-				t0 := r_s0
-				t0 += 480
-				t0 = mem32[t0 + 8]
-				if t0 == 61 then
-					// @loc tree.hydro:3740
-					t0 = 20
-					mem16[r_s0 + 472] = t0
-					// @loc tree.hydro:3741
-					goto .L797
-				end
-				// @loc tree.hydro:3743
-				goto .L797
-			end
-			// @loc tree.hydro:3746
-			a0 := r_s0
-			invoke _stop_parsing
-			.L797:
-		end
-		ret
-	end
-
-// @hydro-local _mode_after_after_body p *Parser tree.hydro 3749 1 0 0 8 7
-// @hydro-local _mode_after_after_body k u32 tree.hydro 3750 1 1 0 4 6
-// @loc tree.hydro:3749
-align 4
-_mode_after_after_body:
-	do
-		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-		let r0 @ abi.ret0, r1 @ abi.ret1
-		let t0 @ abi.t0, t1 @ abi.t1
-		let r_s0 @ abi.s0, r_s1 @ abi.s1
-		frame save abi.lr, abi.s0, abi.s1, locals(e0: u64, e1: u64), align 16
-			r_s0 := a0
-			// @loc tree.hydro:3750
-			t0 := r_s0
-			t0 += 480
-			t0 = mem32[t0]
-			r_s1 := t0
-			// @loc tree.hydro:3751
-			if r_s1 == 3 then
-				// @loc tree.hydro:3752
-				a0 := r_s0
-				t0 = mem64[r_s0]
-				t0 = mem32[t0 + 64]
-				a1 := t0
-				a2 = 0
-				invoke _insert_comment_at
-				// @loc tree.hydro:3753
-				goto .L804
-			end
-			// @loc tree.hydro:3755
-			if r_s1 == 6 then
-				// @loc tree.hydro:3756
-				a0 := r_s0
-				t0 = mem64[r_s0]
-				t0 = mem32[t0 + 64]
-				a1 := t0
-				a2 = 0
-				invoke _insert_pi_at
-				// @loc tree.hydro:3757
-				goto .L804
-			end
-			// @loc tree.hydro:3759
-			if r_s1 == 4 then
-				// @loc tree.hydro:3760
-				a0 := r_s0
-				invoke _mode_in_body
-				// @loc tree.hydro:3761
-				goto .L804
-			end
-			// @loc tree.hydro:3763
-			if r_s1 == 5 then
-				// @loc tree.hydro:3764
-				t0 = mem32[r_s0 + 696]
-				if t0 ~= 1 then
-					t0 = 0
-					goto .L805
-				end
-				t0 = mem64[r_s0 + 688]
-				t0 = mem8[t0]
-				mem64[stack + frame.e0] = t0
-				t1 = 9
-				if_arch aarch64
-					cmp @t0, @t1
-					cset @t0:32, eq
-				elseif_arch x86
-					cmp @t0, @t1
-					sete r10b
-					movzx @t0:32, r10b
-				end
-				if t0 ~= 0 then
-					goto .L809
-				end
-				t0 = mem64[stack + frame.e0]
-				t1 = 10
-				if_arch aarch64
-					cmp @t0, @t1
-					cset @t0:32, eq
-				elseif_arch x86
-					cmp @t0, @t1
-					sete r10b
-					movzx @t0:32, r10b
-				end
-				.L809:
-				if t0 ~= 0 then
-					goto .L808
-				end
-				t0 = mem64[stack + frame.e0]
-				t1 = 12
-				if_arch aarch64
-					cmp @t0, @t1
-					cset @t0:32, eq
-				elseif_arch x86
-					cmp @t0, @t1
-					sete r10b
-					movzx @t0:32, r10b
-				end
-				.L808:
-				if t0 ~= 0 then
-					goto .L807
-				end
-				t0 = mem64[stack + frame.e0]
-				t1 = 13
-				if_arch aarch64
-					cmp @t0, @t1
-					cset @t0:32, eq
-				elseif_arch x86
-					cmp @t0, @t1
-					sete r10b
-					movzx @t0:32, r10b
-				end
-				.L807:
-				if t0 ~= 0 then
-					goto .L806
-				end
-				t0 = mem64[stack + frame.e0]
-				t1 = 32
-				if_arch aarch64
-					cmp @t0, @t1
-					cset @t0:32, eq
-				elseif_arch x86
-					cmp @t0, @t1
-					sete r10b
-					movzx @t0:32, r10b
-				end
-				.L806:
-				.L805:
-				if t0 ~= 0 then
-					// @loc tree.hydro:3765
-					a0 := r_s0
-					invoke _mode_in_body
-					// @loc tree.hydro:3766
-					goto .L804
-				end
-				// @loc tree.hydro:3768
-				t0 = 6
-				mem16[r_s0 + 472] = t0
-				// @loc tree.hydro:3769
-				t0 = 1
-				mem8[r_s0 + 676] = t0
-				// @loc tree.hydro:3770
-				goto .L804
-			end
-			// @loc tree.hydro:3772
-			if r_s1 == 1 then
-				// @loc tree.hydro:3773
-				t0 := r_s0
-				t0 += 480
-				t0 = mem32[t0 + 8]
-				if t0 == 61 then
-					// @loc tree.hydro:3774
-					a0 := r_s0
-					invoke _mode_in_body
-					// @loc tree.hydro:3775
-					goto .L804
-				end
-				// @loc tree.hydro:3777
-				t0 = 6
-				mem16[r_s0 + 472] = t0
-				// @loc tree.hydro:3778
-				t0 = 1
-				mem8[r_s0 + 676] = t0
-				// @loc tree.hydro:3779
-				goto .L804
-			end
-			// @loc tree.hydro:3781
-			if r_s1 == 0 then
-				// @loc tree.hydro:3782
-				a0 := r_s0
-				invoke _stop_parsing
-				// @loc tree.hydro:3783
-				goto .L804
-			end
-			// @loc tree.hydro:3785
-			t0 = 6
-			mem16[r_s0 + 472] = t0
-			// @loc tree.hydro:3786
-			t0 = 1
-			mem8[r_s0 + 676] = t0
-			.L804:
-		end
-		ret
-	end
-
-// @hydro-local _mode_after_after_frameset p *Parser tree.hydro 3789 1 0 0 8 7
-// @hydro-local _mode_after_after_frameset k u32 tree.hydro 3790 1 1 0 4 6
-// @hydro-local _mode_after_after_frameset a u32 tree.hydro 3811 1 2 0 4 6
-// @loc tree.hydro:3789
-align 4
-_mode_after_after_frameset:
-	do
-		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-		let r0 @ abi.ret0, r1 @ abi.ret1
-		let t0 @ abi.t0, t1 @ abi.t1
-		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(e0: u64, e1: u64), align 16
-			r_s0 := a0
-			// @loc tree.hydro:3790
-			t0 := r_s0
-			t0 += 480
-			t0 = mem32[t0]
-			r_s1 := t0
-			// @loc tree.hydro:3791
-			if r_s1 == 3 then
-				// @loc tree.hydro:3792
-				a0 := r_s0
-				t0 = mem64[r_s0]
-				t0 = mem32[t0 + 64]
-				a1 := t0
-				a2 = 0
-				invoke _insert_comment_at
-				// @loc tree.hydro:3793
-				goto .L810
-			end
-			// @loc tree.hydro:3795
-			if r_s1 == 6 then
-				// @loc tree.hydro:3796
-				a0 := r_s0
-				t0 = mem64[r_s0]
-				t0 = mem32[t0 + 64]
-				a1 := t0
-				a2 = 0
-				invoke _insert_pi_at
-				// @loc tree.hydro:3797
-				goto .L810
-			end
-			// @loc tree.hydro:3799
-			if r_s1 == 4 then
-				// @loc tree.hydro:3800
-				a0 := r_s0
-				invoke _mode_in_body
-				// @loc tree.hydro:3801
-				goto .L810
-			end
-			// @loc tree.hydro:3803
-			if r_s1 == 5 then
-				// @loc tree.hydro:3804
-				t0 = mem32[r_s0 + 696]
-				if t0 ~= 1 then
-					t0 = 0
-					goto .L811
-				end
-				t0 = mem64[r_s0 + 688]
-				t0 = mem8[t0]
-				mem64[stack + frame.e0] = t0
-				t1 = 9
-				if_arch aarch64
-					cmp @t0, @t1
-					cset @t0:32, eq
-				elseif_arch x86
-					cmp @t0, @t1
-					sete r10b
-					movzx @t0:32, r10b
-				end
-				if t0 ~= 0 then
-					goto .L815
-				end
-				t0 = mem64[stack + frame.e0]
-				t1 = 10
-				if_arch aarch64
-					cmp @t0, @t1
-					cset @t0:32, eq
-				elseif_arch x86
-					cmp @t0, @t1
-					sete r10b
-					movzx @t0:32, r10b
-				end
-				.L815:
 				if t0 ~= 0 then
 					goto .L814
 				end
 				t0 = mem64[stack + frame.e0]
-				t1 = 12
+				t1 = 10
 				if_arch aarch64
 					cmp @t0, @t1
 					cset @t0:32, eq
@@ -20755,7 +20661,7 @@ _mode_after_after_frameset:
 					goto .L813
 				end
 				t0 = mem64[stack + frame.e0]
-				t1 = 13
+				t1 = 12
 				if_arch aarch64
 					cmp @t0, @t1
 					cset @t0:32, eq
@@ -20769,7 +20675,7 @@ _mode_after_after_frameset:
 					goto .L812
 				end
 				t0 = mem64[stack + frame.e0]
-				t1 = 32
+				t1 = 13
 				if_arch aarch64
 					cmp @t0, @t1
 					cset @t0:32, eq
@@ -20779,57 +20685,473 @@ _mode_after_after_frameset:
 					movzx @t0:32, r10b
 				end
 				.L812:
-				.L811:
 				if t0 ~= 0 then
-					// @loc tree.hydro:3805
-					a0 := r_s0
-					invoke _mode_in_body
-					// @loc tree.hydro:3806
-					goto .L810
+					goto .L811
 				end
-				// @loc tree.hydro:3808
-				goto .L810
+				t0 = mem64[stack + frame.e0]
+				t1 = 32
+				if_arch aarch64
+					cmp @t0, @t1
+					cset @t0:32, eq
+				elseif_arch x86
+					cmp @t0, @t1
+					sete r10b
+					movzx @t0:32, r10b
+				end
+				.L811:
+				.L810:
+				if t0 ~= 0 then
+					// @loc tree.hydro:3781
+					t0 = mem32[r_s0 + 720]
+					if t0 == 0 then
+						goto .L815
+					end
+					a0 := r_s0
+					t0 = mem64[r_s0 + 712]
+					a1 := t0
+					t0 = mem32[r_s0 + 720]
+					a2 := t0
+					invoke _insert_chars_ptr
+					.L815:
+				end
+				// @loc tree.hydro:3783
+				goto .L809
 			end
-			// @loc tree.hydro:3810
+			// @loc tree.hydro:3785
+			if r_s1 == 3 then
+				// @loc tree.hydro:3786
+				a0 := r_s0
+				invoke _insert_comment
+				// @loc tree.hydro:3787
+				goto .L809
+			end
+			// @loc tree.hydro:3789
+			if r_s1 == 6 then
+				// @loc tree.hydro:3790
+				a0 := r_s0
+				invoke _insert_pi
+				// @loc tree.hydro:3791
+				goto .L809
+			end
+			// @loc tree.hydro:3793
+			if r_s1 == 4 then
+				// @loc tree.hydro:3794
+				a0 := r_s0
+				a1 = 22
+				invoke _tree_err
+				// @loc tree.hydro:3795
+				goto .L809
+			end
+			// @loc tree.hydro:3797
 			if r_s1 == 1 then
-				// @loc tree.hydro:3811
+				// @loc tree.hydro:3798
 				t0 := r_s0
-				t0 += 480
+				t0 += 504
 				t0 = mem32[t0 + 8]
 				r_s2 := t0
-				// @loc tree.hydro:3812
+				// @loc tree.hydro:3799
 				if r_s2 == 61 then
-					// @loc tree.hydro:3813
+					// @loc tree.hydro:3800
 					a0 := r_s0
 					invoke _mode_in_body
-					// @loc tree.hydro:3814
-					goto .L810
+					// @loc tree.hydro:3801
+					goto .L809
 				end
-				// @loc tree.hydro:3816
+				// @loc tree.hydro:3803
 				if r_s2 == 90 then
-					// @loc tree.hydro:3817
+					// @loc tree.hydro:3804
 					a0 := r_s0
 					invoke _mode_in_head
-					// @loc tree.hydro:3818
-					goto .L810
+					// @loc tree.hydro:3805
+					goto .L809
 				end
-				// @loc tree.hydro:3820
-				goto .L810
+				// @loc tree.hydro:3807
+				goto .L809
 			end
-			// @loc tree.hydro:3822
-			if r_s1 == 0 then
-				// @loc tree.hydro:3823
-				a0 := r_s0
-				invoke _stop_parsing
-				// @loc tree.hydro:3824
+			// @loc tree.hydro:3809
+			if r_s1 == 2 then
+				// @loc tree.hydro:3810
+				t0 := r_s0
+				t0 += 504
+				t0 = mem32[t0 + 8]
+				if t0 == 61 then
+					// @loc tree.hydro:3811
+					t0 = 20
+					mem16[r_s0 + 496] = t0
+					// @loc tree.hydro:3812
+					goto .L809
+				end
+				// @loc tree.hydro:3814
+				goto .L809
 			end
-			.L810:
+			// @loc tree.hydro:3817
+			a0 := r_s0
+			invoke _stop_parsing
+			.L809:
 		end
 		ret
 	end
 
-// @hydro-local _is_heading_atom a u32 tree.hydro 3832 1 0 0 4 7
-// @loc tree.hydro:3832
+// @hydro-local _mode_after_after_body p *Parser tree.hydro 3820 1 0 0 8 7
+// @hydro-local _mode_after_after_body k u32 tree.hydro 3821 1 1 0 4 6
+// @loc tree.hydro:3820
+align 4
+_mode_after_after_body:
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1
+		frame save abi.lr, abi.s0, abi.s1, locals(e0: u64, e1: u64), align 16
+			r_s0 := a0
+			// @loc tree.hydro:3821
+			t0 := r_s0
+			t0 += 504
+			t0 = mem32[t0]
+			r_s1 := t0
+			// @loc tree.hydro:3822
+			if r_s1 == 3 then
+				// @loc tree.hydro:3823
+				a0 := r_s0
+				t0 = mem64[r_s0]
+				t0 = mem32[t0 + 64]
+				a1 := t0
+				a2 = 0
+				invoke _insert_comment_at
+				// @loc tree.hydro:3824
+				goto .L816
+			end
+			// @loc tree.hydro:3826
+			if r_s1 == 6 then
+				// @loc tree.hydro:3827
+				a0 := r_s0
+				t0 = mem64[r_s0]
+				t0 = mem32[t0 + 64]
+				a1 := t0
+				a2 = 0
+				invoke _insert_pi_at
+				// @loc tree.hydro:3828
+				goto .L816
+			end
+			// @loc tree.hydro:3830
+			if r_s1 == 4 then
+				// @loc tree.hydro:3831
+				a0 := r_s0
+				invoke _mode_in_body
+				// @loc tree.hydro:3832
+				goto .L816
+			end
+			// @loc tree.hydro:3834
+			if r_s1 == 5 then
+				// @loc tree.hydro:3835
+				t0 = mem32[r_s0 + 720]
+				if t0 ~= 1 then
+					t0 = 0
+					goto .L817
+				end
+				t0 = mem64[r_s0 + 712]
+				t0 = mem8[t0]
+				mem64[stack + frame.e0] = t0
+				t1 = 9
+				if_arch aarch64
+					cmp @t0, @t1
+					cset @t0:32, eq
+				elseif_arch x86
+					cmp @t0, @t1
+					sete r10b
+					movzx @t0:32, r10b
+				end
+				if t0 ~= 0 then
+					goto .L821
+				end
+				t0 = mem64[stack + frame.e0]
+				t1 = 10
+				if_arch aarch64
+					cmp @t0, @t1
+					cset @t0:32, eq
+				elseif_arch x86
+					cmp @t0, @t1
+					sete r10b
+					movzx @t0:32, r10b
+				end
+				.L821:
+				if t0 ~= 0 then
+					goto .L820
+				end
+				t0 = mem64[stack + frame.e0]
+				t1 = 12
+				if_arch aarch64
+					cmp @t0, @t1
+					cset @t0:32, eq
+				elseif_arch x86
+					cmp @t0, @t1
+					sete r10b
+					movzx @t0:32, r10b
+				end
+				.L820:
+				if t0 ~= 0 then
+					goto .L819
+				end
+				t0 = mem64[stack + frame.e0]
+				t1 = 13
+				if_arch aarch64
+					cmp @t0, @t1
+					cset @t0:32, eq
+				elseif_arch x86
+					cmp @t0, @t1
+					sete r10b
+					movzx @t0:32, r10b
+				end
+				.L819:
+				if t0 ~= 0 then
+					goto .L818
+				end
+				t0 = mem64[stack + frame.e0]
+				t1 = 32
+				if_arch aarch64
+					cmp @t0, @t1
+					cset @t0:32, eq
+				elseif_arch x86
+					cmp @t0, @t1
+					sete r10b
+					movzx @t0:32, r10b
+				end
+				.L818:
+				.L817:
+				if t0 ~= 0 then
+					// @loc tree.hydro:3836
+					a0 := r_s0
+					invoke _mode_in_body
+					// @loc tree.hydro:3837
+					goto .L816
+				end
+				// @loc tree.hydro:3839
+				t0 = 6
+				mem16[r_s0 + 496] = t0
+				// @loc tree.hydro:3840
+				t0 = 1
+				mem8[r_s0 + 700] = t0
+				// @loc tree.hydro:3841
+				goto .L816
+			end
+			// @loc tree.hydro:3843
+			if r_s1 == 1 then
+				// @loc tree.hydro:3844
+				t0 := r_s0
+				t0 += 504
+				t0 = mem32[t0 + 8]
+				if t0 == 61 then
+					// @loc tree.hydro:3845
+					a0 := r_s0
+					invoke _mode_in_body
+					// @loc tree.hydro:3846
+					goto .L816
+				end
+				// @loc tree.hydro:3848
+				t0 = 6
+				mem16[r_s0 + 496] = t0
+				// @loc tree.hydro:3849
+				t0 = 1
+				mem8[r_s0 + 700] = t0
+				// @loc tree.hydro:3850
+				goto .L816
+			end
+			// @loc tree.hydro:3852
+			if r_s1 == 0 then
+				// @loc tree.hydro:3853
+				a0 := r_s0
+				invoke _stop_parsing
+				// @loc tree.hydro:3854
+				goto .L816
+			end
+			// @loc tree.hydro:3856
+			t0 = 6
+			mem16[r_s0 + 496] = t0
+			// @loc tree.hydro:3857
+			t0 = 1
+			mem8[r_s0 + 700] = t0
+			.L816:
+		end
+		ret
+	end
+
+// @hydro-local _mode_after_after_frameset p *Parser tree.hydro 3860 1 0 0 8 7
+// @hydro-local _mode_after_after_frameset k u32 tree.hydro 3861 1 1 0 4 6
+// @hydro-local _mode_after_after_frameset a u32 tree.hydro 3882 1 2 0 4 6
+// @loc tree.hydro:3860
+align 4
+_mode_after_after_frameset:
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(e0: u64, e1: u64), align 16
+			r_s0 := a0
+			// @loc tree.hydro:3861
+			t0 := r_s0
+			t0 += 504
+			t0 = mem32[t0]
+			r_s1 := t0
+			// @loc tree.hydro:3862
+			if r_s1 == 3 then
+				// @loc tree.hydro:3863
+				a0 := r_s0
+				t0 = mem64[r_s0]
+				t0 = mem32[t0 + 64]
+				a1 := t0
+				a2 = 0
+				invoke _insert_comment_at
+				// @loc tree.hydro:3864
+				goto .L822
+			end
+			// @loc tree.hydro:3866
+			if r_s1 == 6 then
+				// @loc tree.hydro:3867
+				a0 := r_s0
+				t0 = mem64[r_s0]
+				t0 = mem32[t0 + 64]
+				a1 := t0
+				a2 = 0
+				invoke _insert_pi_at
+				// @loc tree.hydro:3868
+				goto .L822
+			end
+			// @loc tree.hydro:3870
+			if r_s1 == 4 then
+				// @loc tree.hydro:3871
+				a0 := r_s0
+				invoke _mode_in_body
+				// @loc tree.hydro:3872
+				goto .L822
+			end
+			// @loc tree.hydro:3874
+			if r_s1 == 5 then
+				// @loc tree.hydro:3875
+				t0 = mem32[r_s0 + 720]
+				if t0 ~= 1 then
+					t0 = 0
+					goto .L823
+				end
+				t0 = mem64[r_s0 + 712]
+				t0 = mem8[t0]
+				mem64[stack + frame.e0] = t0
+				t1 = 9
+				if_arch aarch64
+					cmp @t0, @t1
+					cset @t0:32, eq
+				elseif_arch x86
+					cmp @t0, @t1
+					sete r10b
+					movzx @t0:32, r10b
+				end
+				if t0 ~= 0 then
+					goto .L827
+				end
+				t0 = mem64[stack + frame.e0]
+				t1 = 10
+				if_arch aarch64
+					cmp @t0, @t1
+					cset @t0:32, eq
+				elseif_arch x86
+					cmp @t0, @t1
+					sete r10b
+					movzx @t0:32, r10b
+				end
+				.L827:
+				if t0 ~= 0 then
+					goto .L826
+				end
+				t0 = mem64[stack + frame.e0]
+				t1 = 12
+				if_arch aarch64
+					cmp @t0, @t1
+					cset @t0:32, eq
+				elseif_arch x86
+					cmp @t0, @t1
+					sete r10b
+					movzx @t0:32, r10b
+				end
+				.L826:
+				if t0 ~= 0 then
+					goto .L825
+				end
+				t0 = mem64[stack + frame.e0]
+				t1 = 13
+				if_arch aarch64
+					cmp @t0, @t1
+					cset @t0:32, eq
+				elseif_arch x86
+					cmp @t0, @t1
+					sete r10b
+					movzx @t0:32, r10b
+				end
+				.L825:
+				if t0 ~= 0 then
+					goto .L824
+				end
+				t0 = mem64[stack + frame.e0]
+				t1 = 32
+				if_arch aarch64
+					cmp @t0, @t1
+					cset @t0:32, eq
+				elseif_arch x86
+					cmp @t0, @t1
+					sete r10b
+					movzx @t0:32, r10b
+				end
+				.L824:
+				.L823:
+				if t0 ~= 0 then
+					// @loc tree.hydro:3876
+					a0 := r_s0
+					invoke _mode_in_body
+					// @loc tree.hydro:3877
+					goto .L822
+				end
+				// @loc tree.hydro:3879
+				goto .L822
+			end
+			// @loc tree.hydro:3881
+			if r_s1 == 1 then
+				// @loc tree.hydro:3882
+				t0 := r_s0
+				t0 += 504
+				t0 = mem32[t0 + 8]
+				r_s2 := t0
+				// @loc tree.hydro:3883
+				if r_s2 == 61 then
+					// @loc tree.hydro:3884
+					a0 := r_s0
+					invoke _mode_in_body
+					// @loc tree.hydro:3885
+					goto .L822
+				end
+				// @loc tree.hydro:3887
+				if r_s2 == 90 then
+					// @loc tree.hydro:3888
+					a0 := r_s0
+					invoke _mode_in_head
+					// @loc tree.hydro:3889
+					goto .L822
+				end
+				// @loc tree.hydro:3891
+				goto .L822
+			end
+			// @loc tree.hydro:3893
+			if r_s1 == 0 then
+				// @loc tree.hydro:3894
+				a0 := r_s0
+				invoke _stop_parsing
+				// @loc tree.hydro:3895
+			end
+			.L822:
+		end
+		ret
+	end
+
+// @hydro-local _is_heading_atom a u32 tree.hydro 3903 1 0 0 4 7
+// @loc tree.hydro:3903
 align 4
 _is_heading_atom:
 	do
@@ -20840,7 +21162,7 @@ _is_heading_atom:
 		frame save abi.lr, abi.s0, align 16
 			r_s0 := a0
 			r_s0:32 := r_s0:32
-			// @loc tree.hydro:3833
+			// @loc tree.hydro:3904
 			a0 := r_s0
 			invoke tables.atom_flags
 			t0 := r0
@@ -20857,16 +21179,16 @@ _is_heading_atom:
 				movzx @t0:32, r10b
 			end
 			r0 := t0
-			.L816:
+			.L828:
 		end
 		ret
 	end
 
-// @hydro-local _in_scope_heading p const*Parser tree.hydro 3836 1 1 0 8 7
-// @hydro-local _in_scope_heading i i32 tree.hydro 3840 1 0 0 4 6
-// @hydro-local _in_scope_heading a u32 tree.hydro 3842 1 2 0 4 6
-// @hydro-local _in_scope_heading ns u32 tree.hydro 3843 1 3 0 4 6
-// @loc tree.hydro:3836
+// @hydro-local _in_scope_heading p const*Parser tree.hydro 3907 1 1 0 8 7
+// @hydro-local _in_scope_heading i i32 tree.hydro 3911 1 0 0 4 6
+// @hydro-local _in_scope_heading a u32 tree.hydro 3913 1 2 0 4 6
+// @hydro-local _in_scope_heading ns u32 tree.hydro 3914 1 3 0 4 6
+// @loc tree.hydro:3907
 align 4
 _in_scope_heading:
 	do
@@ -20876,29 +21198,29 @@ _in_scope_heading:
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
 		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(e0: u64, e1: u64), align 16
 			r_s1 := a0
-			// @loc tree.hydro:3837
-			t0 = mem32[r_s1 + 576]
+			// @loc tree.hydro:3908
+			t0 = mem32[r_s1 + 600]
 			if t0 == 0 then
-				// @loc tree.hydro:3838
+				// @loc tree.hydro:3909
 				r0 = 0
-				goto .L817
+				goto .L829
 			end
-			// @loc tree.hydro:3840
-			t0 = mem32[r_s1 + 576]
+			// @loc tree.hydro:3911
+			t0 = mem32[r_s1 + 600]
 			t0 = sext32(t0)
 			t0 -= 1
 			t0 = sext32(t0)
 			r_s0 := t0
-			// @loc tree.hydro:3841
-			.L818:
+			// @loc tree.hydro:3912
+			.L830:
 			if r_s0 <s 0 then
-				goto .L819
+				goto .L831
 			end
-			// @loc tree.hydro:3842
+			// @loc tree.hydro:3913
 			t0 := r_s0
 			t0:32 := t0:32
 			mem64[stack + frame.e0] = t0
-			t0 = mem64[r_s1 + 568]
+			t0 = mem64[r_s1 + 592]
 			mem64[stack + frame.e1] = t0
 			t0 = mem64[stack + frame.e0]
 			t0 <<= 3
@@ -20908,11 +21230,11 @@ _in_scope_heading:
 			t0 &= 65535
 			t0:32 := t0:32
 			r_s2 := t0
-			// @loc tree.hydro:3843
+			// @loc tree.hydro:3914
 			t0 := r_s0
 			t0:32 := t0:32
 			mem64[stack + frame.e0] = t0
-			t0 = mem64[r_s1 + 568]
+			t0 = mem64[r_s1 + 592]
 			mem64[stack + frame.e1] = t0
 			t0 = mem64[stack + frame.e0]
 			t0 <<= 3
@@ -20921,9 +21243,9 @@ _in_scope_heading:
 			t0 = mem32[t0 + 4]
 			t0 >>= 16
 			r_s3 := t0
-			// @loc tree.hydro:3844
+			// @loc tree.hydro:3915
 			if r_s3 ~= 0 then
-				goto .L820
+				goto .L832
 			end
 			a0 := r_s2
 			invoke tables.atom_flags
@@ -20940,40 +21262,40 @@ _in_scope_heading:
 				setne r10b
 				movzx @t0:32, r10b
 			end
-			.L821:
+			.L833:
 			if t0 == 0 then
-				goto .L820
+				goto .L832
 			end
-			// @loc tree.hydro:3845
+			// @loc tree.hydro:3916
 			r0 = 1
-			goto .L817
-			.L820:
-			// @loc tree.hydro:3847
+			goto .L829
+			.L832:
+			// @loc tree.hydro:3918
 			a0 := r_s1
 			a1 := r_s2
 			a2 := r_s3
 			invoke _is_default_scope_boundary
 			t0 := r0
 			if t0 ~= 0 then
-				// @loc tree.hydro:3848
+				// @loc tree.hydro:3919
 				r0 = 0
-				goto .L817
+				goto .L829
 			end
-			// @loc tree.hydro:3850
+			// @loc tree.hydro:3921
 			r_s0 -= 1
 			r_s0 = sext32(r_s0)
-			goto .L818
-			.L819:
-			// @loc tree.hydro:3852
+			goto .L830
+			.L831:
+			// @loc tree.hydro:3923
 			r0 = 0
-			.L817:
+			.L829:
 		end
 		ret
 	end
 
-// @hydro-local _in_body_formatting_start p *Parser tree.hydro 3855 1 0 0 8 7
-// @hydro-local _in_body_formatting_start el u32 tree.hydro 3857 1 1 0 4 6
-// @loc tree.hydro:3855
+// @hydro-local _in_body_formatting_start p *Parser tree.hydro 3926 1 0 0 8 7
+// @hydro-local _in_body_formatting_start el u32 tree.hydro 3928 1 1 0 4 6
+// @loc tree.hydro:3926
 align 4
 _in_body_formatting_start:
 	do
@@ -20983,91 +21305,91 @@ _in_body_formatting_start:
 		let r_s0 @ abi.s0, r_s1 @ abi.s1
 		frame save abi.lr, abi.s0, abi.s1, align 16
 			r_s0 := a0
-			// @loc tree.hydro:3856
+			// @loc tree.hydro:3927
 			a0 := r_s0
 			invoke _reconstruct_afe
-			// @loc tree.hydro:3857
+			// @loc tree.hydro:3928
 			a0 := r_s0
 			a1 = 0
 			invoke _insert_el_for_token
 			t0 := r0
 			t0:32 := t0:32
 			r_s1 := t0
-			// @loc tree.hydro:3858
+			// @loc tree.hydro:3929
 			if r_s1 ~= 0 then
-				// @loc tree.hydro:3859
+				// @loc tree.hydro:3930
 				a0 := r_s0
 				a1 := r_s1
 				invoke _afe_push
 			end
-			.L822:
+			.L834:
 		end
 		ret
 	end
 
-// @hydro-local _mode_in_body p *Parser tree.hydro 3867 1 0 0 8 7
-// @hydro-local _mode_in_body k u32 tree.hydro 3868 0 0 0 4 2
-// @hydro-local _mode_in_body a u32 tree.hydro 3895 1 1 0 4 6
-// @hydro-local _mode_in_body af u32 tree.hydro 3896 1 2 0 4 6
-// @hydro-local _mode_in_body _el u32 tree.hydro 3899 0 0 8 4 2
-// @hydro-local _mode_in_body _el u32 tree.hydro 3906 0 0 16 4 2
-// @hydro-local _mode_in_body top u32 tree.hydro 3918 1 2 0 4 6
-// @hydro-local _mode_in_body body_el u32 tree.hydro 3960 1 2 0 4 6
-// @hydro-local _mode_in_body _ u32 tree.hydro 3961 0 0 24 4 2
-// @hydro-local _mode_in_body _p u32 tree.hydro 3966 1 2 0 4 6
-// @hydro-local _mode_in_body _el u32 tree.hydro 3968 0 0 32 4 2
-// @hydro-local _mode_in_body _el u32 tree.hydro 3984 0 0 40 4 2
-// @hydro-local _mode_in_body _ u32 tree.hydro 3992 0 0 48 4 2
-// @hydro-local _mode_in_body _el u32 tree.hydro 3994 0 0 56 4 2
-// @hydro-local _mode_in_body _el u32 tree.hydro 4001 0 0 64 4 2
-// @hydro-local _mode_in_body el u32 tree.hydro 4013 1 2 0 4 6
-// @hydro-local _mode_in_body li_i i32 tree.hydro 4021 1 3 0 4 6
-// @hydro-local _mode_in_body aa u32 tree.hydro 4023 1 2 0 4 6
-// @hydro-local _mode_in_body ns u32 tree.hydro 4024 1 4 0 4 6
-// @hydro-local _mode_in_body _el u32 tree.hydro 4040 0 0 72 4 2
-// @hydro-local _mode_in_body dd_i i32 tree.hydro 4045 1 3 0 4 6
-// @hydro-local _mode_in_body aa u32 tree.hydro 4047 1 2 0 4 6
-// @hydro-local _mode_in_body ns u32 tree.hydro 4048 1 4 0 4 6
-// @hydro-local _mode_in_body _el u32 tree.hydro 4069 0 0 80 4 2
-// @hydro-local _mode_in_body _el u32 tree.hydro 4076 0 0 88 4 2
-// @hydro-local _mode_in_body _el u32 tree.hydro 4086 0 0 96 4 2
-// @hydro-local _mode_in_body _el u32 tree.hydro 4092 0 0 104 4 2
-// @hydro-local _mode_in_body _el u32 tree.hydro 4101 0 0 112 4 2
-// @hydro-local _mode_in_body _el u32 tree.hydro 4109 0 0 120 4 2
-// @hydro-local _mode_in_body _ u32 tree.hydro 4110 0 0 128 4 2
-// @hydro-local _mode_in_body _el u32 tree.hydro 4122 0 0 136 4 2
-// @hydro-local _mode_in_body _ u32 tree.hydro 4123 0 0 144 4 2
-// @hydro-local _mode_in_body _el u32 tree.hydro 4130 0 0 152 4 2
-// @hydro-local _mode_in_body _ u32 tree.hydro 4131 0 0 160 4 2
-// @hydro-local _mode_in_body _el u32 tree.hydro 4141 0 0 168 4 2
-// @hydro-local _mode_in_body _ u32 tree.hydro 4142 0 0 176 4 2
-// @hydro-local _mode_in_body _el u32 tree.hydro 4152 0 0 184 4 2
-// @hydro-local _mode_in_body _el u32 tree.hydro 4186 0 0 192 4 2
-// @hydro-local _mode_in_body _ u32 tree.hydro 4196 0 0 200 4 2
-// @hydro-local _mode_in_body _el u32 tree.hydro 4200 0 0 208 4 2
-// @hydro-local _mode_in_body _ u32 tree.hydro 4208 0 0 216 4 2
-// @hydro-local _mode_in_body _el u32 tree.hydro 4212 0 0 224 4 2
-// @hydro-local _mode_in_body _el u32 tree.hydro 4219 0 0 232 4 2
-// @hydro-local _mode_in_body _el u32 tree.hydro 4226 0 0 240 4 2
-// @hydro-local _mode_in_body _el u32 tree.hydro 4231 0 0 248 4 2
-// @hydro-local _mode_in_body _ u32 tree.hydro 4233 0 0 256 4 2
-// @hydro-local _mode_in_body _el u32 tree.hydro 4239 0 0 264 4 2
-// @hydro-local _mode_in_body _ u32 tree.hydro 4241 0 0 272 4 2
-// @hydro-local _mode_in_body fi i32 tree.hydro 4253 1 2 0 4 6
-// @hydro-local _mode_in_body existing_a u32 tree.hydro 4255 1 2 0 4 6
-// @hydro-local _mode_in_body ai i32 tree.hydro 4257 1 3 0 4 6
-// @hydro-local _mode_in_body _ bool tree.hydro 4262 0 0 280 1 2
-// @hydro-local _mode_in_body el u32 tree.hydro 4266 1 2 0 4 6
-// @hydro-local _mode_in_body el2 u32 tree.hydro 4285 1 1 0 4 6
-// @hydro-local _mode_in_body _el u32 tree.hydro 4293 0 0 288 4 2
-// @hydro-local _mode_in_body a u32 tree.hydro 4297 1 1 0 4 6
-// @hydro-local _mode_in_body af u32 tree.hydro 4298 1 2 0 4 6
-// @hydro-local _mode_in_body node u32 tree.hydro 4353 1 2 0 4 6
-// @hydro-local _mode_in_body _ bool tree.hydro 4362 0 0 296 1 2
-// @hydro-local _mode_in_body _ u32 tree.hydro 4374 0 0 304 4 2
-// @hydro-local _mode_in_body popped u32 tree.hydro 4401 1 2 0 4 6
-// @hydro-local _mode_in_body pn *dom.DomNode tree.hydro 4402 1 2 0 8 6
-// @loc tree.hydro:3867
+// @hydro-local _mode_in_body p *Parser tree.hydro 3938 1 0 0 8 7
+// @hydro-local _mode_in_body k u32 tree.hydro 3939 0 0 0 4 2
+// @hydro-local _mode_in_body a u32 tree.hydro 3967 1 1 0 4 6
+// @hydro-local _mode_in_body af u32 tree.hydro 3968 1 2 0 4 6
+// @hydro-local _mode_in_body _el u32 tree.hydro 3971 0 0 8 4 2
+// @hydro-local _mode_in_body _el u32 tree.hydro 3978 0 0 16 4 2
+// @hydro-local _mode_in_body top u32 tree.hydro 3991 1 2 0 4 6
+// @hydro-local _mode_in_body body_el u32 tree.hydro 4034 1 2 0 4 6
+// @hydro-local _mode_in_body _ u32 tree.hydro 4035 0 0 24 4 2
+// @hydro-local _mode_in_body _p u32 tree.hydro 4040 1 2 0 4 6
+// @hydro-local _mode_in_body _el u32 tree.hydro 4042 0 0 32 4 2
+// @hydro-local _mode_in_body _el u32 tree.hydro 4058 0 0 40 4 2
+// @hydro-local _mode_in_body _ u32 tree.hydro 4066 0 0 48 4 2
+// @hydro-local _mode_in_body _el u32 tree.hydro 4068 0 0 56 4 2
+// @hydro-local _mode_in_body _el u32 tree.hydro 4075 0 0 64 4 2
+// @hydro-local _mode_in_body el u32 tree.hydro 4087 1 2 0 4 6
+// @hydro-local _mode_in_body li_i i32 tree.hydro 4095 1 3 0 4 6
+// @hydro-local _mode_in_body aa u32 tree.hydro 4097 1 2 0 4 6
+// @hydro-local _mode_in_body ns u32 tree.hydro 4098 1 4 0 4 6
+// @hydro-local _mode_in_body _el u32 tree.hydro 4114 0 0 72 4 2
+// @hydro-local _mode_in_body dd_i i32 tree.hydro 4119 1 3 0 4 6
+// @hydro-local _mode_in_body aa u32 tree.hydro 4121 1 2 0 4 6
+// @hydro-local _mode_in_body ns u32 tree.hydro 4122 1 4 0 4 6
+// @hydro-local _mode_in_body _el u32 tree.hydro 4143 0 0 80 4 2
+// @hydro-local _mode_in_body _el u32 tree.hydro 4150 0 0 88 4 2
+// @hydro-local _mode_in_body _el u32 tree.hydro 4160 0 0 96 4 2
+// @hydro-local _mode_in_body _el u32 tree.hydro 4166 0 0 104 4 2
+// @hydro-local _mode_in_body _el u32 tree.hydro 4175 0 0 112 4 2
+// @hydro-local _mode_in_body _el u32 tree.hydro 4183 0 0 120 4 2
+// @hydro-local _mode_in_body _ u32 tree.hydro 4184 0 0 128 4 2
+// @hydro-local _mode_in_body _el u32 tree.hydro 4196 0 0 136 4 2
+// @hydro-local _mode_in_body _ u32 tree.hydro 4197 0 0 144 4 2
+// @hydro-local _mode_in_body _el u32 tree.hydro 4204 0 0 152 4 2
+// @hydro-local _mode_in_body _ u32 tree.hydro 4205 0 0 160 4 2
+// @hydro-local _mode_in_body _el u32 tree.hydro 4215 0 0 168 4 2
+// @hydro-local _mode_in_body _ u32 tree.hydro 4216 0 0 176 4 2
+// @hydro-local _mode_in_body _el u32 tree.hydro 4226 0 0 184 4 2
+// @hydro-local _mode_in_body _el u32 tree.hydro 4260 0 0 192 4 2
+// @hydro-local _mode_in_body _ u32 tree.hydro 4270 0 0 200 4 2
+// @hydro-local _mode_in_body _el u32 tree.hydro 4274 0 0 208 4 2
+// @hydro-local _mode_in_body _ u32 tree.hydro 4282 0 0 216 4 2
+// @hydro-local _mode_in_body _el u32 tree.hydro 4286 0 0 224 4 2
+// @hydro-local _mode_in_body _el u32 tree.hydro 4293 0 0 232 4 2
+// @hydro-local _mode_in_body _el u32 tree.hydro 4300 0 0 240 4 2
+// @hydro-local _mode_in_body _el u32 tree.hydro 4305 0 0 248 4 2
+// @hydro-local _mode_in_body _ u32 tree.hydro 4307 0 0 256 4 2
+// @hydro-local _mode_in_body _el u32 tree.hydro 4313 0 0 264 4 2
+// @hydro-local _mode_in_body _ u32 tree.hydro 4315 0 0 272 4 2
+// @hydro-local _mode_in_body fi i32 tree.hydro 4328 1 2 0 4 6
+// @hydro-local _mode_in_body existing_a u32 tree.hydro 4330 1 2 0 4 6
+// @hydro-local _mode_in_body ai i32 tree.hydro 4332 1 3 0 4 6
+// @hydro-local _mode_in_body _ bool tree.hydro 4337 0 0 280 1 2
+// @hydro-local _mode_in_body el u32 tree.hydro 4341 1 2 0 4 6
+// @hydro-local _mode_in_body el2 u32 tree.hydro 4360 1 1 0 4 6
+// @hydro-local _mode_in_body _el u32 tree.hydro 4368 0 0 288 4 2
+// @hydro-local _mode_in_body a u32 tree.hydro 4372 1 1 0 4 6
+// @hydro-local _mode_in_body af u32 tree.hydro 4373 1 2 0 4 6
+// @hydro-local _mode_in_body node u32 tree.hydro 4432 1 2 0 4 6
+// @hydro-local _mode_in_body _ bool tree.hydro 4443 0 0 296 1 2
+// @hydro-local _mode_in_body _ u32 tree.hydro 4456 0 0 304 4 2
+// @hydro-local _mode_in_body popped u32 tree.hydro 4486 1 2 0 4 6
+// @hydro-local _mode_in_body pn *dom.DomNode tree.hydro 4487 1 2 0 8 6
+// @loc tree.hydro:3938
 align 4
 _mode_in_body:
 	do
@@ -21077,138 +21399,142 @@ _mode_in_body:
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
 		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, l4: u64, l5: u64, l8: u64, l10: u64, l11: u64, l12: u64, l13: u64, l14: u64, l19: u64, l23: u64, l24: u64, l25: u64, l26: u64, l27: u64, l28: u64, l29: u64, l30: u64, l31: u64, l32: u64, l33: u64, l34: u64, l35: u64, l36: u64, l37: u64, l38: u64, l39: u64, l40: u64, l41: u64, l42: u64, l43: u64, l44: u64, l45: u64, l46: u64, l47: u64, l51: u64, l54: u64, l58: u64, l59: u64, e0: u64, e1: u64, e2: u64), align 16
 			r_s0 := a0
-			// @loc tree.hydro:3868
+			// @loc tree.hydro:3939
 			t0 := r_s0
-			t0 += 480
+			t0 += 504
 			t0 = mem32[t0]
 			mem64[stack + frame.l1] = t0
-			// @loc tree.hydro:3869
+			// @loc tree.hydro:3940
 			if t0 == 5 then
-				// @loc tree.hydro:3870
-				t0 = mem32[r_s0 + 696]
+				// @loc tree.hydro:3941
+				t0 = mem32[r_s0 + 720]
 				if t0 ~= 1 then
-					goto .L824
+					goto .L836
 				end
-				t0 = mem64[r_s0 + 688]
+				t0 = mem64[r_s0 + 712]
 				t0 = mem8[t0]
 				if t0 ~= 0 then
-					goto .L824
+					goto .L836
 				end
-				// @loc tree.hydro:3871
-				goto .L823
-				.L824:
-				// @loc tree.hydro:3873
+				// @loc tree.hydro:3942
+				goto .L835
+				.L836:
+				// @loc tree.hydro:3944
 				a0 := r_s0
 				invoke _chunk_is_ws
 				t0 := r0
 				if t0 ~= 0 then
-					// @loc tree.hydro:3874
+					// @loc tree.hydro:3945
 					a0 := r_s0
 					invoke _reconstruct_afe
-					// @loc tree.hydro:3875
-					t0 = mem32[r_s0 + 696]
+					// @loc tree.hydro:3946
+					t0 = mem32[r_s0 + 720]
 					if t0 == 0 then
-						goto .L825
+						goto .L837
 					end
 					a0 := r_s0
-					t0 = mem64[r_s0 + 688]
+					t0 = mem64[r_s0 + 712]
 					a1 := t0
-					t0 = mem32[r_s0 + 696]
+					t0 = mem32[r_s0 + 720]
 					a2 := t0
 					invoke _insert_chars_ptr
-					.L825:
-					// @loc tree.hydro:3876
-					goto .L823
+					.L837:
+					// @loc tree.hydro:3947
+					goto .L835
 				end
-				// @loc tree.hydro:3878
+				// @loc tree.hydro:3949
 				a0 := r_s0
 				invoke _reconstruct_afe
-				// @loc tree.hydro:3879
-				t0 = mem32[r_s0 + 696]
+				// @loc tree.hydro:3950
+				t0 = mem32[r_s0 + 720]
 				if t0 == 0 then
-					goto .L826
+					goto .L838
 				end
 				a0 := r_s0
-				t0 = mem64[r_s0 + 688]
+				t0 = mem64[r_s0 + 712]
 				a1 := t0
-				t0 = mem32[r_s0 + 696]
+				t0 = mem32[r_s0 + 720]
 				a2 := t0
 				invoke _insert_chars_ptr
-				.L826:
-				// @loc tree.hydro:3880
+				.L838:
+				// @loc tree.hydro:3951
 				t0 = 0
-				mem8[r_s0 + 672] = t0
-				// @loc tree.hydro:3881
-				goto .L823
+				mem8[r_s0 + 696] = t0
+				// @loc tree.hydro:3952
+				goto .L835
 			end
-			// @loc tree.hydro:3883
+			// @loc tree.hydro:3954
 			t0 = mem64[stack + frame.l1]
 			if t0 == 3 then
-				// @loc tree.hydro:3884
+				// @loc tree.hydro:3955
 				a0 := r_s0
 				invoke _insert_comment
-				// @loc tree.hydro:3885
-				goto .L823
+				// @loc tree.hydro:3956
+				goto .L835
 			end
-			// @loc tree.hydro:3887
+			// @loc tree.hydro:3958
 			t0 = mem64[stack + frame.l1]
 			if t0 == 6 then
-				// @loc tree.hydro:3888
+				// @loc tree.hydro:3959
 				a0 := r_s0
 				invoke _insert_pi
-				// @loc tree.hydro:3889
-				goto .L823
+				// @loc tree.hydro:3960
+				goto .L835
 			end
-			// @loc tree.hydro:3891
+			// @loc tree.hydro:3962
 			t0 = mem64[stack + frame.l1]
 			if t0 == 4 then
-				// @loc tree.hydro:3892
-				goto .L823
+				// @loc tree.hydro:3963
+				a0 := r_s0
+				a1 = 22
+				invoke _tree_err
+				// @loc tree.hydro:3964
+				goto .L835
 			end
-			// @loc tree.hydro:3894
+			// @loc tree.hydro:3966
 			t0 = mem64[stack + frame.l1]
 			if t0 == 1 then
-				// @loc tree.hydro:3895
+				// @loc tree.hydro:3967
 				t0 := r_s0
-				t0 += 480
+				t0 += 504
 				t0 = mem32[t0 + 8]
 				r_s1 := t0
-				// @loc tree.hydro:3896
+				// @loc tree.hydro:3968
 				a0 := r_s1
 				invoke tables.atom_flags
 				t0 := r0
 				t0:32 := t0:32
 				r_s2 := t0
-				// @loc tree.hydro:3897
+				// @loc tree.hydro:3969
 				if r_s1 >u 469 then
-					goto .L828
+					goto .L840
 				end
 				t0 := r_s2
 				t1 = 4096
 				t0 &= t1
 				if t0 == 0 then
-					goto .L827
+					goto .L839
 				end
-				.L828:
-				// @loc tree.hydro:3898
+				.L840:
+				// @loc tree.hydro:3970
 				a0 := r_s0
 				invoke _reconstruct_afe
-				// @loc tree.hydro:3899
+				// @loc tree.hydro:3971
 				a0 := r_s0
 				a1 = 0
 				invoke _insert_el_for_token
 				t0 := r0
 				t0:32 := t0:32
 				mem64[stack + frame.l4] = t0
-				// @loc tree.hydro:3900
-				goto .L823
-				.L827:
-				// @loc tree.hydro:3902
+				// @loc tree.hydro:3972
+				goto .L835
+				.L839:
+				// @loc tree.hydro:3974
 				t0 := r_s2
 				t1 = 512
 				t0 &= t1
 				if t0 ~= 0 then
-					// @loc tree.hydro:3903
+					// @loc tree.hydro:3975
 					a0 := r_s0
 					a1 = 97
 					a2 = 0
@@ -21216,54 +21542,58 @@ _mode_in_body:
 					invoke _in_scope
 					t0 := r0
 					if t0 ~= 0 then
-						// @loc tree.hydro:3904
+						// @loc tree.hydro:3976
 						a0 := r_s0
 						invoke _close_p
 					end
-					// @loc tree.hydro:3906
+					// @loc tree.hydro:3978
 					a0 := r_s0
 					a1 = 0
 					invoke _insert_el_for_token
 					t0 := r0
 					t0:32 := t0:32
 					mem64[stack + frame.l5] = t0
-					// @loc tree.hydro:3907
-					goto .L823
+					// @loc tree.hydro:3979
+					goto .L835
 				end
-				// @loc tree.hydro:3909
+				// @loc tree.hydro:3981
 				t0 := r_s2
 				t1 = 64
 				t0 &= t1
 				if t0 == 0 then
-					goto .L829
+					goto .L841
 				end
 				if r_s1 == 1 then
-					goto .L829
+					goto .L841
 				end
 				if r_s1 == 88 then
-					goto .L829
+					goto .L841
 				end
-				// @loc tree.hydro:3910
+				// @loc tree.hydro:3982
 				a0 := r_s0
 				invoke _in_body_formatting_start
-				// @loc tree.hydro:3911
-				goto .L823
-				.L829:
-				// @loc tree.hydro:3913
+				// @loc tree.hydro:3983
+				goto .L835
+				.L841:
+				// @loc tree.hydro:3985
 				if r_s1 == 61 then
-					// @loc tree.hydro:3914
-					t0 = mem16[r_s0 + 630]
+					// @loc tree.hydro:3986
+					a0 := r_s0
+					a1 = 21
+					invoke _tree_err
+					// @loc tree.hydro:3987
+					t0 = mem16[r_s0 + 654]
 					if t0 <=u 0 then
-						goto .L830
+						goto .L842
 					end
-					// @loc tree.hydro:3915
-					goto .L823
-					.L830:
-					// @loc tree.hydro:3917
-					t0 = mem32[r_s0 + 576]
+					// @loc tree.hydro:3988
+					goto .L835
+					.L842:
+					// @loc tree.hydro:3990
+					t0 = mem32[r_s0 + 600]
 					if t0 >u 0 then
-						// @loc tree.hydro:3918
-						t0 = mem64[r_s0 + 568]
+						// @loc tree.hydro:3991
+						t0 = mem64[r_s0 + 592]
 						mem64[stack + frame.e0] = t0
 						t0 = 0
 						t0 <<= 3
@@ -21271,78 +21601,82 @@ _mode_in_body:
 						t0 += t1
 						t0 = mem32[t0]
 						r_s2 := t0
-						// @loc tree.hydro:3919
+						// @loc tree.hydro:3992
 						a0 := r_s0
 						a1 := r_s2
 						t0 := r_s0
-						t0 += 480
+						t0 += 504
 						t0 = mem64[t0 + 16]
 						a2 := t0
 						t0 := r_s0
-						t0 += 480
+						t0 += 504
 						t0 = mem32[t0 + 24]
 						a3 := t0
 						invoke _merge_token_attrs
 					end
-					// @loc tree.hydro:3921
-					goto .L823
+					// @loc tree.hydro:3994
+					goto .L835
 				end
-				// @loc tree.hydro:3923
+				// @loc tree.hydro:3996
 				if r_s1 == 11 then
-					goto .L832
+					goto .L844
 				end
 				if r_s1 == 12 then
-					goto .L832
+					goto .L844
 				end
 				if r_s1 == 15 then
-					goto .L832
+					goto .L844
 				end
 				if r_s1 == 74 then
-					goto .L832
+					goto .L844
 				end
 				if r_s1 == 83 then
-					goto .L832
+					goto .L844
 				end
 				if r_s1 == 90 then
-					goto .L832
+					goto .L844
 				end
 				if r_s1 == 111 then
-					goto .L832
+					goto .L844
 				end
 				if r_s1 == 122 then
-					goto .L832
+					goto .L844
 				end
 				if r_s1 == 130 then
-					goto .L832
+					goto .L844
 				end
 				if r_s1 ~= 136 then
-					goto .L831
+					goto .L843
 				end
-				.L832:
-				// @loc tree.hydro:3927
+				.L844:
+				// @loc tree.hydro:4000
 				a0 := r_s0
 				invoke _mode_in_head
-				// @loc tree.hydro:3928
-				goto .L823
-				.L831:
-				// @loc tree.hydro:3930
+				// @loc tree.hydro:4001
+				goto .L835
+				.L843:
+				// @loc tree.hydro:4003
 				if r_s1 == 19 then
-					// @loc tree.hydro:3931
-					t0 = mem32[r_s0 + 576]
+					// @loc tree.hydro:4004
+					a0 := r_s0
+					a1 = 21
+					invoke _tree_err
+					// @loc tree.hydro:4005
+					t0 = mem32[r_s0 + 600]
 					if t0 == 1 then
-						// @loc tree.hydro:3932
-						goto .L823
+						// @loc tree.hydro:4006
+						goto .L835
 					end
-					// @loc tree.hydro:3934
-					t0 = mem32[r_s0 + 576]
+					// @loc tree.hydro:4008
+					t0 = mem32[r_s0 + 600]
 					if t0 <u 2 then
-						// @loc tree.hydro:3935
-						goto .L823
+						// @loc tree.hydro:4009
+						goto .L835
 					end
-					// @loc tree.hydro:3937
+					// @loc tree.hydro:4011
 					t0 = mem64[r_s0]
 					mem64[stack + frame.e0] = t0
-					t0 = mem64[r_s0 + 568]
+					t0 = mem64[r_s0 + 592]
 					mem64[stack + frame.e1] = t0
 					t0 = 1
 					t0 <<= 3
@@ -21357,7 +21691,7 @@ _mode_in_body:
 					mem64[stack + frame.e2] = t0
 					if t0 == 0 then
 						t0 = 0
-						goto .L834
+						goto .L846
 					end
 					t0 = mem64[stack + frame.e2]
 					t0 = mem16[t0]
@@ -21373,7 +21707,7 @@ _mode_in_body:
 						movzx @t0:32, r10b
 					end
 					if t0 == 0 then
-						goto .L836
+						goto .L848
 					end
 					t0 = mem64[stack + frame.e2]
 					t0 = mem16[t0]
@@ -21389,9 +21723,9 @@ _mode_in_body:
 						sete r10b
 						movzx @t0:32, r10b
 					end
-					.L836:
+					.L848:
 					if t0 == 0 then
-						goto .L835
+						goto .L847
 					end
 					t0 = mem64[stack + frame.e2]
 					t0 = mem16[t0 + 2]
@@ -21404,28 +21738,28 @@ _mode_in_body:
 						sete r10b
 						movzx @t0:32, r10b
 					end
-					.L835:
-					.L834:
+					.L847:
+					.L846:
 					if t0 ~= 0 then
-						goto .L833
+						goto .L845
 					end
-					// @loc tree.hydro:3938
-					goto .L823
-					.L833:
-					// @loc tree.hydro:3940
-					t0 = mem16[r_s0 + 630]
+					// @loc tree.hydro:4012
+					goto .L835
+					.L845:
+					// @loc tree.hydro:4014
+					t0 = mem16[r_s0 + 654]
 					if t0 <=u 0 then
-						goto .L837
+						goto .L849
 					end
-					// @loc tree.hydro:3941
-					goto .L823
-					.L837:
-					// @loc tree.hydro:3943
+					// @loc tree.hydro:4015
+					goto .L835
+					.L849:
+					// @loc tree.hydro:4017
 					t0 = 0
-					mem8[r_s0 + 672] = t0
-					// @loc tree.hydro:3944
+					mem8[r_s0 + 696] = t0
+					// @loc tree.hydro:4018
 					a0 := r_s0
-					t0 = mem64[r_s0 + 568]
+					t0 = mem64[r_s0 + 592]
 					mem64[stack + frame.e0] = t0
 					t0 = 1
 					t0 <<= 3
@@ -21434,35 +21768,35 @@ _mode_in_body:
 					t0 = mem32[t0]
 					a1 := t0
 					t0 := r_s0
-					t0 += 480
+					t0 += 504
 					t0 = mem64[t0 + 16]
 					a2 := t0
 					t0 := r_s0
-					t0 += 480
+					t0 += 504
 					t0 = mem32[t0 + 24]
 					a3 := t0
 					invoke _merge_token_attrs
-					// @loc tree.hydro:3945
-					goto .L823
+					// @loc tree.hydro:4019
+					goto .L835
 				end
-				// @loc tree.hydro:3947
+				// @loc tree.hydro:4021
 				if r_s1 == 50 then
-					// @loc tree.hydro:3948
-					t0 = mem32[r_s0 + 576]
+					// @loc tree.hydro:4022
+					t0 = mem32[r_s0 + 600]
 					if t0 == 1 then
-						// @loc tree.hydro:3949
-						goto .L823
+						// @loc tree.hydro:4023
+						goto .L835
 					end
-					// @loc tree.hydro:3951
-					t0 = mem32[r_s0 + 576]
+					// @loc tree.hydro:4025
+					t0 = mem32[r_s0 + 600]
 					if t0 <u 2 then
-						// @loc tree.hydro:3952
-						goto .L823
+						// @loc tree.hydro:4026
+						goto .L835
 					end
-					// @loc tree.hydro:3954
+					// @loc tree.hydro:4028
 					t0 = mem64[r_s0]
 					mem64[stack + frame.e0] = t0
-					t0 = mem64[r_s0 + 568]
+					t0 = mem64[r_s0 + 592]
 					mem64[stack + frame.e1] = t0
 					t0 = 1
 					t0 <<= 3
@@ -21477,7 +21811,7 @@ _mode_in_body:
 					mem64[stack + frame.e2] = t0
 					if t0 == 0 then
 						t0 = 0
-						goto .L839
+						goto .L851
 					end
 					t0 = mem64[stack + frame.e2]
 					t0 = mem16[t0]
@@ -21493,7 +21827,7 @@ _mode_in_body:
 						movzx @t0:32, r10b
 					end
 					if t0 == 0 then
-						goto .L841
+						goto .L853
 					end
 					t0 = mem64[stack + frame.e2]
 					t0 = mem16[t0]
@@ -21509,9 +21843,9 @@ _mode_in_body:
 						sete r10b
 						movzx @t0:32, r10b
 					end
-					.L841:
+					.L853:
 					if t0 == 0 then
-						goto .L840
+						goto .L852
 					end
 					t0 = mem64[stack + frame.e2]
 					t0 = mem16[t0 + 2]
@@ -21524,24 +21858,24 @@ _mode_in_body:
 						sete r10b
 						movzx @t0:32, r10b
 					end
-					.L840:
-					.L839:
+					.L852:
+					.L851:
 					if t0 ~= 0 then
-						goto .L838
+						goto .L850
 					end
-					// @loc tree.hydro:3955
-					goto .L823
-					.L838:
-					// @loc tree.hydro:3957
-					t0 = mem8[r_s0 + 672]
+					// @loc tree.hydro:4029
+					goto .L835
+					.L850:
+					// @loc tree.hydro:4031
+					t0 = mem8[r_s0 + 696]
 					if t0 ~= 0 then
-						goto .L842
+						goto .L854
 					end
-					// @loc tree.hydro:3958
-					goto .L823
-					.L842:
-					// @loc tree.hydro:3960
-					t0 = mem64[r_s0 + 568]
+					// @loc tree.hydro:4032
+					goto .L835
+					.L854:
+					// @loc tree.hydro:4034
+					t0 = mem64[r_s0 + 592]
 					mem64[stack + frame.e0] = t0
 					t0 = 1
 					t0 <<= 3
@@ -21549,7 +21883,7 @@ _mode_in_body:
 					t0 += t1
 					t0 = mem32[t0]
 					r_s2 := t0
-					// @loc tree.hydro:3961
+					// @loc tree.hydro:4035
 					t0 = mem64[r_s0]
 					a0 := t0
 					a1 := r_s2
@@ -21557,21 +21891,21 @@ _mode_in_body:
 					t0 := r0
 					t0:32 := t0:32
 					mem64[stack + frame.l8] = t0
-					// @loc tree.hydro:3962
-					.L843:
-					t0 = mem32[r_s0 + 576]
+					// @loc tree.hydro:4036
+					.L855:
+					t0 = mem32[r_s0 + 600]
 					if t0 <=u 0 then
-						goto .L844
+						goto .L856
 					end
-					// @loc tree.hydro:3963
-					t0 = mem32[r_s0 + 576]
+					// @loc tree.hydro:4037
+					t0 = mem32[r_s0 + 600]
 					if t0 == 0 then
 						t0 = 0
-						goto .L846
+						goto .L858
 					end
-					t0 = mem64[r_s0 + 568]
+					t0 = mem64[r_s0 + 592]
 					mem64[stack + frame.e0] = t0
-					t0 = mem32[r_s0 + 576]
+					t0 = mem32[r_s0 + 600]
 					t0 -= 1
 					t0:32 := t0:32
 					t0 <<= 3
@@ -21579,18 +21913,18 @@ _mode_in_body:
 					t0 += t1
 					t0 = mem32[t0 + 4]
 					t0 >>= 16
-					.L846:
+					.L858:
 					if t0 ~= 0 then
-						goto .L845
+						goto .L857
 					end
-					t0 = mem32[r_s0 + 576]
+					t0 = mem32[r_s0 + 600]
 					if t0 == 0 then
 						t0 = 0
-						goto .L847
+						goto .L859
 					end
-					t0 = mem64[r_s0 + 568]
+					t0 = mem64[r_s0 + 592]
 					mem64[stack + frame.e0] = t0
-					t0 = mem32[r_s0 + 576]
+					t0 = mem32[r_s0 + 600]
 					t0 -= 1
 					t0:32 := t0:32
 					t0 <<= 3
@@ -21599,112 +21933,112 @@ _mode_in_body:
 					t0 = mem32[t0 + 4]
 					t0 &= 65535
 					t0:32 := t0:32
-					.L847:
+					.L859:
 					if t0 ~= 61 then
-						goto .L845
+						goto .L857
 					end
-					// @loc tree.hydro:3964
-					goto .L844
-					.L845:
-					// @loc tree.hydro:3966
+					// @loc tree.hydro:4038
+					goto .L856
+					.L857:
+					// @loc tree.hydro:4040
 					a0 := r_s0
 					invoke _oe_pop
 					t0 := r0
 					t0:32 := t0:32
 					r_s2 := t0
-					goto .L843
-					.L844:
-					// @loc tree.hydro:3968
+					goto .L855
+					.L856:
+					// @loc tree.hydro:4042
 					a0 := r_s0
 					a1 = 0
 					invoke _insert_el_for_token
 					t0 := r0
 					t0:32 := t0:32
 					mem64[stack + frame.l10] = t0
-					// @loc tree.hydro:3969
+					// @loc tree.hydro:4043
 					t0 = 17
-					mem16[r_s0 + 472] = t0
-					// @loc tree.hydro:3970
-					goto .L823
+					mem16[r_s0 + 496] = t0
+					// @loc tree.hydro:4044
+					goto .L835
 				end
-				// @loc tree.hydro:3972
+				// @loc tree.hydro:4046
 				if r_s1 == 4 then
-					goto .L849
+					goto .L861
 				end
 				if r_s1 == 7 then
-					goto .L849
+					goto .L861
 				end
 				if r_s1 == 8 then
-					goto .L849
+					goto .L861
 				end
 				if r_s1 == 18 then
-					goto .L849
+					goto .L861
 				end
 				if r_s1 == 24 then
-					goto .L849
+					goto .L861
 				end
 				if r_s1 == 34 then
-					goto .L849
+					goto .L861
 				end
 				if r_s1 == 36 then
-					goto .L849
+					goto .L861
 				end
 				if r_s1 == 37 then
-					goto .L849
+					goto .L861
 				end
 				if r_s1 == 38 then
-					goto .L849
+					goto .L861
 				end
 				if r_s1 == 39 then
-					goto .L849
+					goto .L861
 				end
 				if r_s1 == 43 then
-					goto .L849
+					goto .L861
 				end
 				if r_s1 == 44 then
-					goto .L849
+					goto .L861
 				end
 				if r_s1 == 45 then
-					goto .L849
+					goto .L861
 				end
 				if r_s1 == 47 then
-					goto .L849
+					goto .L861
 				end
 				if r_s1 == 58 then
-					goto .L849
+					goto .L861
 				end
 				if r_s1 == 59 then
-					goto .L849
+					goto .L861
 				end
 				if r_s1 == 76 then
-					goto .L849
+					goto .L861
 				end
 				if r_s1 == 81 then
-					goto .L849
+					goto .L861
 				end
 				if r_s1 == 86 then
-					goto .L849
+					goto .L861
 				end
 				if r_s1 == 93 then
-					goto .L849
+					goto .L861
 				end
 				if r_s1 == 97 then
-					goto .L849
+					goto .L861
 				end
 				if r_s1 == 112 then
-					goto .L849
+					goto .L861
 				end
 				if r_s1 == 113 then
-					goto .L849
+					goto .L861
 				end
 				if r_s1 == 124 then
-					goto .L849
+					goto .L861
 				end
 				if r_s1 ~= 141 then
-					goto .L848
+					goto .L860
 				end
-				.L849:
-				// @loc tree.hydro:3981
+				.L861:
+				// @loc tree.hydro:4055
 				a0 := r_s0
 				a1 = 97
 				a2 = 0
@@ -21712,21 +22046,21 @@ _mode_in_body:
 				invoke _in_scope
 				t0 := r0
 				if t0 ~= 0 then
-					// @loc tree.hydro:3982
+					// @loc tree.hydro:4056
 					a0 := r_s0
 					invoke _close_p
 				end
-				// @loc tree.hydro:3984
+				// @loc tree.hydro:4058
 				a0 := r_s0
 				a1 = 0
 				invoke _insert_el_for_token
 				t0 := r0
 				t0:32 := t0:32
 				mem64[stack + frame.l11] = t0
-				// @loc tree.hydro:3985
-				goto .L823
-				.L848:
-				// @loc tree.hydro:3987
+				// @loc tree.hydro:4059
+				goto .L835
+				.L860:
+				// @loc tree.hydro:4061
 				a0 := r_s1
 				invoke tables.atom_flags
 				t0 := r0
@@ -21742,9 +22076,9 @@ _mode_in_body:
 					setne r10b
 					movzx @t0:32, r10b
 				end
-				.L850:
+				.L862:
 				if t0 ~= 0 then
-					// @loc tree.hydro:3988
+					// @loc tree.hydro:4062
 					a0 := r_s0
 					a1 = 97
 					a2 = 0
@@ -21752,19 +22086,19 @@ _mode_in_body:
 					invoke _in_scope
 					t0 := r0
 					if t0 ~= 0 then
-						// @loc tree.hydro:3989
+						// @loc tree.hydro:4063
 						a0 := r_s0
 						invoke _close_p
 					end
-					// @loc tree.hydro:3991
-					t0 = mem32[r_s0 + 576]
+					// @loc tree.hydro:4065
+					t0 = mem32[r_s0 + 600]
 					if t0 == 0 then
 						t0 = 0
-						goto .L852
+						goto .L864
 					end
-					t0 = mem64[r_s0 + 568]
+					t0 = mem64[r_s0 + 592]
 					mem64[stack + frame.e0] = t0
-					t0 = mem32[r_s0 + 576]
+					t0 = mem32[r_s0 + 600]
 					t0 -= 1
 					t0:32 := t0:32
 					t0 <<= 3
@@ -21772,9 +22106,9 @@ _mode_in_body:
 					t0 += t1
 					t0 = mem32[t0 + 4]
 					t0 >>= 16
-					.L852:
+					.L864:
 					if t0 ~= 0 then
-						goto .L851
+						goto .L863
 					end
 					a0 := r_s0
 					invoke _current_atom
@@ -21784,34 +22118,34 @@ _mode_in_body:
 					invoke _is_heading_atom
 					t0 := r0
 					if t0 == 0 then
-						goto .L851
+						goto .L863
 					end
-					// @loc tree.hydro:3992
+					// @loc tree.hydro:4066
 					a0 := r_s0
 					invoke _oe_pop
 					t0 := r0
 					t0:32 := t0:32
 					mem64[stack + frame.l12] = t0
-					.L851:
-					// @loc tree.hydro:3994
+					.L863:
+					// @loc tree.hydro:4068
 					a0 := r_s0
 					a1 = 0
 					invoke _insert_el_for_token
 					t0 := r0
 					t0:32 := t0:32
 					mem64[stack + frame.l13] = t0
-					// @loc tree.hydro:3995
-					goto .L823
+					// @loc tree.hydro:4069
+					goto .L835
 				end
-				// @loc tree.hydro:3997
+				// @loc tree.hydro:4071
 				if r_s1 == 101 then
-					goto .L854
+					goto .L866
 				end
 				if r_s1 ~= 75 then
-					goto .L853
+					goto .L865
 				end
-				.L854:
-				// @loc tree.hydro:3998
+				.L866:
+				// @loc tree.hydro:4072
 				a0 := r_s0
 				a1 = 97
 				a2 = 0
@@ -21819,43 +22153,43 @@ _mode_in_body:
 				invoke _in_scope
 				t0 := r0
 				if t0 ~= 0 then
-					// @loc tree.hydro:3999
+					// @loc tree.hydro:4073
 					a0 := r_s0
 					invoke _close_p
 				end
-				// @loc tree.hydro:4001
+				// @loc tree.hydro:4075
 				a0 := r_s0
 				a1 = 0
 				invoke _insert_el_for_token
 				t0 := r0
 				t0:32 := t0:32
 				mem64[stack + frame.l14] = t0
-				// @loc tree.hydro:4002
+				// @loc tree.hydro:4076
 				t0 = 1
-				mem8[r_s0 + 678] = t0
-				// @loc tree.hydro:4003
+				mem8[r_s0 + 702] = t0
+				// @loc tree.hydro:4077
 				t0 = 0
-				mem8[r_s0 + 672] = t0
-				// @loc tree.hydro:4004
-				goto .L823
-				.L853:
-				// @loc tree.hydro:4006
+				mem8[r_s0 + 696] = t0
+				// @loc tree.hydro:4078
+				goto .L835
+				.L865:
+				// @loc tree.hydro:4080
 				if r_s1 == 48 then
-					// @loc tree.hydro:4007
-					t0 = mem32[r_s0 + 660]
+					// @loc tree.hydro:4081
+					t0 = mem32[r_s0 + 684]
 					if t0 == 0 then
-						goto .L855
+						goto .L867
 					end
 					a0 := r_s0
 					invoke _is_parsing_template_contents
 					t0 := r0
 					if t0 ~= 0 then
-						goto .L855
+						goto .L867
 					end
-					// @loc tree.hydro:4008
-					goto .L823
-					.L855:
-					// @loc tree.hydro:4010
+					// @loc tree.hydro:4082
+					goto .L835
+					.L867:
+					// @loc tree.hydro:4084
 					a0 := r_s0
 					a1 = 97
 					a2 = 0
@@ -21863,55 +22197,55 @@ _mode_in_body:
 					invoke _in_scope
 					t0 := r0
 					if t0 ~= 0 then
-						// @loc tree.hydro:4011
+						// @loc tree.hydro:4085
 						a0 := r_s0
 						invoke _close_p
 					end
-					// @loc tree.hydro:4013
+					// @loc tree.hydro:4087
 					a0 := r_s0
 					a1 = 0
 					invoke _insert_el_for_token
 					t0 := r0
 					t0:32 := t0:32
 					r_s2 := t0
-					// @loc tree.hydro:4014
+					// @loc tree.hydro:4088
 					if r_s2 == 0 then
-						goto .L856
+						goto .L868
 					end
 					a0 := r_s0
 					invoke _is_parsing_template_contents
 					t0 := r0
 					if t0 ~= 0 then
-						goto .L856
+						goto .L868
 					end
-					// @loc tree.hydro:4015
+					// @loc tree.hydro:4089
 					t0 := r_s2
-					mem32[r_s0 + 660] = t0
-					.L856:
-					// @loc tree.hydro:4017
-					goto .L823
+					mem32[r_s0 + 684] = t0
+					.L868:
+					// @loc tree.hydro:4091
+					goto .L835
 				end
-				// @loc tree.hydro:4019
+				// @loc tree.hydro:4093
 				if r_s1 == 73 then
-					// @loc tree.hydro:4020
+					// @loc tree.hydro:4094
 					t0 = 0
-					mem8[r_s0 + 672] = t0
-					// @loc tree.hydro:4021
-					t0 = mem32[r_s0 + 576]
+					mem8[r_s0 + 696] = t0
+					// @loc tree.hydro:4095
+					t0 = mem32[r_s0 + 600]
 					t0 = sext32(t0)
 					t0 -= 1
 					t0 = sext32(t0)
 					r_s3 := t0
-					// @loc tree.hydro:4022
-					.L857:
+					// @loc tree.hydro:4096
+					.L869:
 					if r_s3 <s 0 then
-						goto .L858
+						goto .L870
 					end
-					// @loc tree.hydro:4023
+					// @loc tree.hydro:4097
 					t0 := r_s3
 					t0:32 := t0:32
 					mem64[stack + frame.e0] = t0
-					t0 = mem64[r_s0 + 568]
+					t0 = mem64[r_s0 + 592]
 					mem64[stack + frame.e1] = t0
 					t0 = mem64[stack + frame.e0]
 					t0 <<= 3
@@ -21921,11 +22255,11 @@ _mode_in_body:
 					t0 &= 65535
 					t0:32 := t0:32
 					r_s2 := t0
-					// @loc tree.hydro:4024
+					// @loc tree.hydro:4098
 					t0 := r_s3
 					t0:32 := t0:32
 					mem64[stack + frame.e0] = t0
-					t0 = mem64[r_s0 + 568]
+					t0 = mem64[r_s0 + 592]
 					mem64[stack + frame.e1] = t0
 					t0 = mem64[stack + frame.e0]
 					t0 <<= 3
@@ -21934,56 +22268,56 @@ _mode_in_body:
 					t0 = mem32[t0 + 4]
 					t0 >>= 16
 					r_s4 := t0
-					// @loc tree.hydro:4025
+					// @loc tree.hydro:4099
 					if r_s4 ~= 0 then
-						goto .L859
+						goto .L871
 					end
 					if r_s2 ~= 73 then
-						goto .L859
+						goto .L871
 					end
-					// @loc tree.hydro:4026
+					// @loc tree.hydro:4100
 					a0 := r_s0
 					a1 = 73
 					invoke _gen_implied_end_tags
-					// @loc tree.hydro:4027
+					// @loc tree.hydro:4101
 					a0 := r_s0
 					a1 = 73
 					a2 = 0
 					invoke _pop_until_atom
-					// @loc tree.hydro:4028
-					goto .L858
-					.L859:
-					// @loc tree.hydro:4030
+					// @loc tree.hydro:4102
+					goto .L870
+					.L871:
+					// @loc tree.hydro:4104
 					a0 := r_s0
 					a1 := r_s2
 					a2 := r_s4
 					invoke _is_special
 					t0 := r0
 					if t0 ~= 0 then
-						// @loc tree.hydro:4031
+						// @loc tree.hydro:4105
 						if r_s4 ~= 0 then
-							goto .L861
+							goto .L873
 						end
 						if r_s2 == 4 then
-							goto .L860
+							goto .L872
 						end
 						if r_s2 == 38 then
-							goto .L860
+							goto .L872
 						end
 						if r_s2 == 97 then
-							goto .L860
+							goto .L872
 						end
-						.L861:
-						// @loc tree.hydro:4032
-						goto .L858
-						.L860:
+						.L873:
+						// @loc tree.hydro:4106
+						goto .L870
+						.L872:
 					end
-					// @loc tree.hydro:4035
+					// @loc tree.hydro:4109
 					r_s3 -= 1
 					r_s3 = sext32(r_s3)
-					goto .L857
-					.L858:
-					// @loc tree.hydro:4037
+					goto .L869
+					.L870:
+					// @loc tree.hydro:4111
 					a0 := r_s0
 					a1 = 97
 					a2 = 0
@@ -21991,47 +22325,47 @@ _mode_in_body:
 					invoke _in_scope
 					t0 := r0
 					if t0 ~= 0 then
-						// @loc tree.hydro:4038
+						// @loc tree.hydro:4112
 						a0 := r_s0
 						invoke _close_p
 					end
-					// @loc tree.hydro:4040
+					// @loc tree.hydro:4114
 					a0 := r_s0
 					a1 = 0
 					invoke _insert_el_for_token
 					t0 := r0
 					t0:32 := t0:32
 					mem64[stack + frame.l19] = t0
-					// @loc tree.hydro:4041
-					goto .L823
+					// @loc tree.hydro:4115
+					goto .L835
 				end
-				// @loc tree.hydro:4043
+				// @loc tree.hydro:4117
 				if r_s1 == 32 then
-					goto .L863
+					goto .L875
 				end
 				if r_s1 ~= 40 then
-					goto .L862
+					goto .L874
 				end
-				.L863:
-				// @loc tree.hydro:4044
+				.L875:
+				// @loc tree.hydro:4118
 				t0 = 0
-				mem8[r_s0 + 672] = t0
-				// @loc tree.hydro:4045
-				t0 = mem32[r_s0 + 576]
+				mem8[r_s0 + 696] = t0
+				// @loc tree.hydro:4119
+				t0 = mem32[r_s0 + 600]
 				t0 = sext32(t0)
 				t0 -= 1
 				t0 = sext32(t0)
 				r_s3 := t0
-				// @loc tree.hydro:4046
-				.L864:
+				// @loc tree.hydro:4120
+				.L876:
 				if r_s3 <s 0 then
-					goto .L865
+					goto .L877
 				end
-				// @loc tree.hydro:4047
+				// @loc tree.hydro:4121
 				t0 := r_s3
 				t0:32 := t0:32
 				mem64[stack + frame.e0] = t0
-				t0 = mem64[r_s0 + 568]
+				t0 = mem64[r_s0 + 592]
 				mem64[stack + frame.e1] = t0
 				t0 = mem64[stack + frame.e0]
 				t0 <<= 3
@@ -22041,11 +22375,11 @@ _mode_in_body:
 				t0 &= 65535
 				t0:32 := t0:32
 				r_s2 := t0
-				// @loc tree.hydro:4048
+				// @loc tree.hydro:4122
 				t0 := r_s3
 				t0:32 := t0:32
 				mem64[stack + frame.e0] = t0
-				t0 = mem64[r_s0 + 568]
+				t0 = mem64[r_s0 + 592]
 				mem64[stack + frame.e1] = t0
 				t0 = mem64[stack + frame.e0]
 				t0 <<= 3
@@ -22054,75 +22388,75 @@ _mode_in_body:
 				t0 = mem32[t0 + 4]
 				t0 >>= 16
 				r_s4 := t0
-				// @loc tree.hydro:4049
+				// @loc tree.hydro:4123
 				if r_s4 ~= 0 then
-					goto .L866
+					goto .L878
 				end
 				if r_s2 ~= 32 then
-					goto .L866
+					goto .L878
 				end
-				// @loc tree.hydro:4050
+				// @loc tree.hydro:4124
 				a0 := r_s0
 				a1 = 32
 				invoke _gen_implied_end_tags
-				// @loc tree.hydro:4051
+				// @loc tree.hydro:4125
 				a0 := r_s0
 				a1 = 32
 				a2 = 0
 				invoke _pop_until_atom
-				// @loc tree.hydro:4052
-				goto .L865
-				.L866:
-				// @loc tree.hydro:4054
+				// @loc tree.hydro:4126
+				goto .L877
+				.L878:
+				// @loc tree.hydro:4128
 				if r_s4 ~= 0 then
-					goto .L867
+					goto .L879
 				end
 				if r_s2 ~= 40 then
-					goto .L867
+					goto .L879
 				end
-				// @loc tree.hydro:4055
+				// @loc tree.hydro:4129
 				a0 := r_s0
 				a1 = 40
 				invoke _gen_implied_end_tags
-				// @loc tree.hydro:4056
+				// @loc tree.hydro:4130
 				a0 := r_s0
 				a1 = 40
 				a2 = 0
 				invoke _pop_until_atom
-				// @loc tree.hydro:4057
-				goto .L865
-				.L867:
-				// @loc tree.hydro:4059
+				// @loc tree.hydro:4131
+				goto .L877
+				.L879:
+				// @loc tree.hydro:4133
 				a0 := r_s0
 				a1 := r_s2
 				a2 := r_s4
 				invoke _is_special
 				t0 := r0
 				if t0 ~= 0 then
-					// @loc tree.hydro:4060
+					// @loc tree.hydro:4134
 					if r_s4 ~= 0 then
-						goto .L869
+						goto .L881
 					end
 					if r_s2 == 4 then
-						goto .L868
+						goto .L880
 					end
 					if r_s2 == 38 then
-						goto .L868
+						goto .L880
 					end
 					if r_s2 == 97 then
-						goto .L868
+						goto .L880
 					end
-					.L869:
-					// @loc tree.hydro:4061
-					goto .L865
-					.L868:
+					.L881:
+					// @loc tree.hydro:4135
+					goto .L877
+					.L880:
 				end
-				// @loc tree.hydro:4064
+				// @loc tree.hydro:4138
 				r_s3 -= 1
 				r_s3 = sext32(r_s3)
-				goto .L864
-				.L865:
-				// @loc tree.hydro:4066
+				goto .L876
+				.L877:
+				// @loc tree.hydro:4140
 				a0 := r_s0
 				a1 = 97
 				a2 = 0
@@ -22130,23 +22464,23 @@ _mode_in_body:
 				invoke _in_scope
 				t0 := r0
 				if t0 ~= 0 then
-					// @loc tree.hydro:4067
+					// @loc tree.hydro:4141
 					a0 := r_s0
 					invoke _close_p
 				end
-				// @loc tree.hydro:4069
+				// @loc tree.hydro:4143
 				a0 := r_s0
 				a1 = 0
 				invoke _insert_el_for_token
 				t0 := r0
 				t0:32 := t0:32
 				mem64[stack + frame.l23] = t0
-				// @loc tree.hydro:4070
-				goto .L823
-				.L862:
-				// @loc tree.hydro:4072
+				// @loc tree.hydro:4144
+				goto .L835
+				.L874:
+				// @loc tree.hydro:4146
 				if r_s1 == 100 then
-					// @loc tree.hydro:4073
+					// @loc tree.hydro:4147
 					a0 := r_s0
 					a1 = 97
 					a2 = 0
@@ -22154,29 +22488,29 @@ _mode_in_body:
 					invoke _in_scope
 					t0 := r0
 					if t0 ~= 0 then
-						// @loc tree.hydro:4074
+						// @loc tree.hydro:4148
 						a0 := r_s0
 						invoke _close_p
 					end
-					// @loc tree.hydro:4076
+					// @loc tree.hydro:4150
 					a0 := r_s0
 					a1 = 0
 					invoke _insert_el_for_token
 					t0 := r0
 					t0:32 := t0:32
 					mem64[stack + frame.l24] = t0
-					// @loc tree.hydro:4077
+					// @loc tree.hydro:4151
 					t0 := r_s0
 					t0 += 8
 					a0 := t0
 					a1 = 4
 					invoke tk.tok_set_state
-					// @loc tree.hydro:4078
-					goto .L823
+					// @loc tree.hydro:4152
+					goto .L835
 				end
-				// @loc tree.hydro:4080
+				// @loc tree.hydro:4154
 				if r_s1 == 21 then
-					// @loc tree.hydro:4081
+					// @loc tree.hydro:4155
 					a0 := r_s0
 					a1 = 21
 					a2 = 0
@@ -22184,68 +22518,68 @@ _mode_in_body:
 					invoke _in_scope
 					t0 := r0
 					if t0 ~= 0 then
-						// @loc tree.hydro:4082
+						// @loc tree.hydro:4156
 						a0 := r_s0
 						a1 = 0
 						invoke _gen_implied_end_tags
-						// @loc tree.hydro:4083
+						// @loc tree.hydro:4157
 						a0 := r_s0
 						a1 = 21
 						a2 = 0
 						invoke _pop_until_atom
 					end
-					// @loc tree.hydro:4085
+					// @loc tree.hydro:4159
 					a0 := r_s0
 					invoke _reconstruct_afe
-					// @loc tree.hydro:4086
+					// @loc tree.hydro:4160
 					a0 := r_s0
 					a1 = 0
 					invoke _insert_el_for_token
 					t0 := r0
 					t0:32 := t0:32
 					mem64[stack + frame.l25] = t0
-					// @loc tree.hydro:4087
+					// @loc tree.hydro:4161
 					t0 = 0
-					mem8[r_s0 + 672] = t0
-					// @loc tree.hydro:4088
-					goto .L823
+					mem8[r_s0 + 696] = t0
+					// @loc tree.hydro:4162
+					goto .L835
 				end
-				// @loc tree.hydro:4090
+				// @loc tree.hydro:4164
 				if r_s1 == 5 then
-					goto .L871
+					goto .L883
 				end
 				if r_s1 == 79 then
-					goto .L871
+					goto .L883
 				end
 				if r_s1 ~= 92 then
-					goto .L870
+					goto .L882
 				end
-				.L871:
-				// @loc tree.hydro:4091
+				.L883:
+				// @loc tree.hydro:4165
 				a0 := r_s0
 				invoke _reconstruct_afe
-				// @loc tree.hydro:4092
+				// @loc tree.hydro:4166
 				a0 := r_s0
 				a1 = 0
 				invoke _insert_el_for_token
 				t0 := r0
 				t0:32 := t0:32
 				mem64[stack + frame.l26] = t0
-				// @loc tree.hydro:4093
+				// @loc tree.hydro:4167
 				a0 := r_s0
 				invoke _afe_insert_marker
-				// @loc tree.hydro:4094
+				// @loc tree.hydro:4168
 				t0 = 0
-				mem8[r_s0 + 672] = t0
-				// @loc tree.hydro:4095
-				goto .L823
-				.L870:
-				// @loc tree.hydro:4097
+				mem8[r_s0 + 696] = t0
+				// @loc tree.hydro:4169
+				goto .L835
+				.L882:
+				// @loc tree.hydro:4171
 				if r_s1 == 127 then
-					// @loc tree.hydro:4098
-					t0 = mem8[r_s0 + 684]
+					// @loc tree.hydro:4172
+					t0 = mem8[r_s0 + 708]
 					if t0 == 1 then
-						goto .L872
+						goto .L884
 					end
 					a0 := r_s0
 					a1 = 97
@@ -22254,372 +22588,94 @@ _mode_in_body:
 					invoke _in_scope
 					t0 := r0
 					if t0 == 0 then
-						goto .L872
+						goto .L884
 					end
-					// @loc tree.hydro:4099
+					// @loc tree.hydro:4173
 					a0 := r_s0
 					invoke _close_p
-					.L872:
-					// @loc tree.hydro:4101
+					.L884:
+					// @loc tree.hydro:4175
 					a0 := r_s0
 					a1 = 0
 					invoke _insert_el_for_token
 					t0 := r0
 					t0:32 := t0:32
 					mem64[stack + frame.l27] = t0
-					// @loc tree.hydro:4102
+					// @loc tree.hydro:4176
 					t0 = 0
-					mem8[r_s0 + 672] = t0
-					// @loc tree.hydro:4103
+					mem8[r_s0 + 696] = t0
+					// @loc tree.hydro:4177
 					t0 = 8
-					mem16[r_s0 + 472] = t0
-					// @loc tree.hydro:4104
-					goto .L823
+					mem16[r_s0 + 496] = t0
+					// @loc tree.hydro:4178
+					goto .L835
 				end
-				// @loc tree.hydro:4106
+				// @loc tree.hydro:4180
 				if r_s1 == 6 then
-					goto .L874
+					goto .L886
 				end
 				if r_s1 == 20 then
-					goto .L874
+					goto .L886
 				end
 				if r_s1 == 42 then
-					goto .L874
+					goto .L886
 				end
 				if r_s1 == 65 then
-					goto .L874
+					goto .L886
 				end
 				if r_s1 == 70 then
-					goto .L874
+					goto .L886
 				end
 				if r_s1 ~= 144 then
-					goto .L873
+					goto .L885
 				end
-				.L874:
-				// @loc tree.hydro:4108
+				.L886:
+				// @loc tree.hydro:4182
 				a0 := r_s0
 				invoke _reconstruct_afe
-				// @loc tree.hydro:4109
+				// @loc tree.hydro:4183
 				a0 := r_s0
 				a1 = 0
 				invoke _insert_el_for_token
 				t0 := r0
 				t0:32 := t0:32
 				mem64[stack + frame.l28] = t0
-				// @loc tree.hydro:4110
+				// @loc tree.hydro:4184
 				a0 := r_s0
 				invoke _oe_pop
 				t0 := r0
 				t0:32 := t0:32
 				mem64[stack + frame.l29] = t0
-				// @loc tree.hydro:4111
+				// @loc tree.hydro:4185
 				t0 = 0
-				mem8[r_s0 + 672] = t0
-				// @loc tree.hydro:4112
-				goto .L823
-				.L873:
-				// @loc tree.hydro:4114
+				mem8[r_s0 + 696] = t0
+				// @loc tree.hydro:4186
+				goto .L835
+				.L885:
+				// @loc tree.hydro:4188
 				if r_s1 == 66 then
-					// @loc tree.hydro:4115
-					t0 = mem8[r_s0 + 675]
-					if t0 == 0 then
-						goto .L875
-					end
-					t0 = mem32[r_s0 + 664]
-					if t0 == 0 then
-						goto .L875
-					end
-					t0 = mem64[r_s0]
-					a0 := t0
-					t0 = mem32[r_s0 + 664]
-					a1 := t0
-					a2 = 114
-					invoke _node_is_html_el
-					t0 := r0
-					if t0 == 0 then
-						goto .L875
-					end
-					// @loc tree.hydro:4116
-					goto .L823
-					.L875:
-					// @loc tree.hydro:4118
-					a0 := r_s0
-					a1 = 114
-					a2 = 0
-					a3 = 0
-					invoke _in_scope
-					t0 := r0
-					if t0 ~= 0 then
-						// @loc tree.hydro:4119
-						a0 := r_s0
-						a1 = 114
-						a2 = 0
-						invoke _pop_until_atom
-					end
-					// @loc tree.hydro:4121
-					a0 := r_s0
-					invoke _reconstruct_afe
-					// @loc tree.hydro:4122
-					a0 := r_s0
-					a1 = 0
-					invoke _insert_el_for_token
-					t0 := r0
-					t0:32 := t0:32
-					mem64[stack + frame.l30] = t0
-					// @loc tree.hydro:4123
-					a0 := r_s0
-					invoke _oe_pop
-					t0 := r0
-					t0:32 := t0:32
-					mem64[stack + frame.l31] = t0
-					// @loc tree.hydro:4124
-					a0 := r_s0
-					a1 = 386
-					addr.near @t0, _hstr_16063
-					a2 := t0
-					a3 = 6
-					invoke _tok_attr_ci_eq
-					t0 := r0
-					if t0 ~= 0 then
-						goto .L876
-					end
-					// @loc tree.hydro:4125
-					t0 = 0
-					mem8[r_s0 + 672] = t0
-					.L876:
-					// @loc tree.hydro:4127
-					goto .L823
-				end
-				// @loc tree.hydro:4129
-				if r_s1 == 98 then
-					goto .L878
-				end
-				if r_s1 == 117 then
-					goto .L878
-				end
-				if r_s1 ~= 138 then
-					goto .L877
-				end
-				.L878:
-				// @loc tree.hydro:4130
-				a0 := r_s0
-				a1 = 0
-				invoke _insert_el_for_token
-				t0 := r0
-				t0:32 := t0:32
-				mem64[stack + frame.l32] = t0
-				// @loc tree.hydro:4131
-				a0 := r_s0
-				invoke _oe_pop
-				t0 := r0
-				t0:32 := t0:32
-				mem64[stack + frame.l33] = t0
-				// @loc tree.hydro:4132
-				goto .L823
-				.L877:
-				// @loc tree.hydro:4134
-				if r_s1 == 60 then
-					// @loc tree.hydro:4135
-					a0 := r_s0
-					a1 = 97
-					a2 = 0
-					a3 = 2
-					invoke _in_scope
-					t0 := r0
-					if t0 ~= 0 then
-						// @loc tree.hydro:4136
-						a0 := r_s0
-						invoke _close_p
-					end
-					// @loc tree.hydro:4138
-					a0 := r_s0
-					a1 = 114
-					a2 = 0
-					a3 = 0
-					invoke _in_scope
-					t0 := r0
-					if t0 ~= 0 then
-						// @loc tree.hydro:4139
-						a0 := r_s0
-						a1 = 0
-						invoke _gen_implied_end_tags
-					end
-					// @loc tree.hydro:4141
-					a0 := r_s0
-					a1 = 0
-					invoke _insert_el_for_token
-					t0 := r0
-					t0:32 := t0:32
-					mem64[stack + frame.l34] = t0
-					// @loc tree.hydro:4142
-					a0 := r_s0
-					invoke _oe_pop
-					t0 := r0
-					t0:32 := t0:32
-					mem64[stack + frame.l35] = t0
-					// @loc tree.hydro:4143
-					t0 = 0
-					mem8[r_s0 + 672] = t0
-					// @loc tree.hydro:4144
-					goto .L823
-				end
-				// @loc tree.hydro:4146
-				if r_s1 == 64 then
-					// @loc tree.hydro:4147
-					t0 := r_s0
-					t0 += 480
-					t0 += 8
-					t1 := t0
-					t0 = 65
-					mem32[t1] = t0
-					// @loc tree.hydro:4148
-					t0 = 1
-					mem8[r_s0 + 676] = t0
-					// @loc tree.hydro:4149
-					goto .L823
-				end
-				// @loc tree.hydro:4151
-				if r_s1 == 131 then
-					// @loc tree.hydro:4152
-					a0 := r_s0
-					a1 = 0
-					invoke _insert_el_for_token
-					t0 := r0
-					t0:32 := t0:32
-					mem64[stack + frame.l36] = t0
-					// @loc tree.hydro:4153
-					t0 = 1
-					mem8[r_s0 + 678] = t0
-					// @loc tree.hydro:4154
-					t0 := r_s0
-					t0 += 8
-					a0 := t0
-					a1 = 1
-					invoke tk.tok_set_state
-					// @loc tree.hydro:4155
-					t0 = mem16[r_s0 + 472]
-					mem16[r_s0 + 474] = t0
-					// @loc tree.hydro:4156
-					t0 = 0
-					mem8[r_s0 + 672] = t0
-					// @loc tree.hydro:4157
-					t0 = 7
-					mem16[r_s0 + 472] = t0
-					// @loc tree.hydro:4158
-					goto .L823
-				end
-				// @loc tree.hydro:4160
-				if r_s1 == 145 then
-					// @loc tree.hydro:4161
-					a0 := r_s0
-					a1 = 97
-					a2 = 0
-					a3 = 2
-					invoke _in_scope
-					t0 := r0
-					if t0 ~= 0 then
-						// @loc tree.hydro:4162
-						a0 := r_s0
-						invoke _close_p
-					end
-					// @loc tree.hydro:4164
-					a0 := r_s0
-					invoke _reconstruct_afe
-					// @loc tree.hydro:4165
-					t0 = 0
-					mem8[r_s0 + 672] = t0
-					// @loc tree.hydro:4166
-					a0 := r_s0
-					invoke _generic_rawtext
-					// @loc tree.hydro:4167
-					goto .L823
-				end
-				// @loc tree.hydro:4169
-				if r_s1 == 63 then
-					// @loc tree.hydro:4170
-					t0 = 0
-					mem8[r_s0 + 672] = t0
-					// @loc tree.hydro:4171
-					a0 := r_s0
-					invoke _generic_rawtext
-					// @loc tree.hydro:4172
-					goto .L823
-				end
-				// @loc tree.hydro:4174
-				if r_s1 == 89 then
-					goto .L880
-				end
-				if r_s1 ~= 91 then
-					goto .L879
-				end
-				t0 = mem8[r_s0 + 674]
-				if t0 == 0 then
-					goto .L879
-				end
-				.L880:
-				// @loc tree.hydro:4175
-				a0 := r_s0
-				invoke _generic_rawtext
-				// @loc tree.hydro:4176
-				goto .L823
-				.L879:
-				// @loc tree.hydro:4178
-				if r_s1 == 114 then
-					// @loc tree.hydro:4179
-					t0 = mem8[r_s0 + 675]
-					if t0 == 0 then
-						goto .L881
-					end
-					t0 = mem32[r_s0 + 664]
-					if t0 == 0 then
-						goto .L881
-					end
-					t0 = mem64[r_s0]
-					a0 := t0
-					t0 = mem32[r_s0 + 664]
-					a1 := t0
-					a2 = 114
-					invoke _node_is_html_el
-					t0 := r0
-					if t0 == 0 then
-						goto .L881
-					end
-					// @loc tree.hydro:4180
-					goto .L823
-					.L881:
-					// @loc tree.hydro:4182
-					a0 := r_s0
-					a1 = 114
-					a2 = 0
-					a3 = 0
-					invoke _in_scope
-					t0 := r0
-					if t0 ~= 0 then
-						// @loc tree.hydro:4183
-						a0 := r_s0
-						a1 = 114
-						a2 = 0
-						invoke _pop_until_atom
-					else
-						// @loc tree.hydro:4185
-						a0 := r_s0
-						invoke _reconstruct_afe
-						// @loc tree.hydro:4186
-						a0 := r_s0
-						a1 = 0
-						invoke _insert_el_for_token
-						t0 := r0
-						t0:32 := t0:32
-						mem64[stack + frame.l37] = t0
-						// @loc tree.hydro:4187
-						t0 = 0
-						mem8[r_s0 + 672] = t0
-					end
 					// @loc tree.hydro:4189
-					goto .L823
-				end
-				// @loc tree.hydro:4191
-				if r_s1 == 95 then
+					t0 = mem8[r_s0 + 699]
+					if t0 == 0 then
+						goto .L887
+					end
+					t0 = mem32[r_s0 + 688]
+					if t0 == 0 then
+						goto .L887
+					end
+					t0 = mem64[r_s0]
+					a0 := t0
+					t0 = mem32[r_s0 + 688]
+					a1 := t0
+					a2 = 114
+					invoke _node_is_html_el
+					t0 := r0
+					if t0 == 0 then
+						goto .L887
+					end
+					// @loc tree.hydro:4190
+					goto .L835
+					.L887:
 					// @loc tree.hydro:4192
 					a0 := r_s0
 					a1 = 114
@@ -22630,48 +22686,86 @@ _mode_in_body:
 					if t0 ~= 0 then
 						// @loc tree.hydro:4193
 						a0 := r_s0
-						a1 = 94
-						invoke _gen_implied_end_tags
-					else
-						// @loc tree.hydro:4195
-						a0 := r_s0
-						invoke _current_ns
-						t0 := r0
-						t0:32 := t0:32
-						if t0 ~= 0 then
-							goto .L882
-						end
-						a0 := r_s0
-						invoke _current_atom
-						t0 := r0
-						t0:32 := t0:32
-						if t0 ~= 95 then
-							goto .L882
-						end
-						// @loc tree.hydro:4196
-						a0 := r_s0
-						invoke _oe_pop
-						t0 := r0
-						t0:32 := t0:32
-						mem64[stack + frame.l38] = t0
-						.L882:
+						a1 = 114
+						a2 = 0
+						invoke _pop_until_atom
 					end
-					// @loc tree.hydro:4199
+					// @loc tree.hydro:4195
 					a0 := r_s0
 					invoke _reconstruct_afe
-					// @loc tree.hydro:4200
+					// @loc tree.hydro:4196
 					a0 := r_s0
 					a1 = 0
 					invoke _insert_el_for_token
 					t0 := r0
 					t0:32 := t0:32
-					mem64[stack + frame.l39] = t0
+					mem64[stack + frame.l30] = t0
+					// @loc tree.hydro:4197
+					a0 := r_s0
+					invoke _oe_pop
+					t0 := r0
+					t0:32 := t0:32
+					mem64[stack + frame.l31] = t0
+					// @loc tree.hydro:4198
+					a0 := r_s0
+					a1 = 386
+					addr @t0, _hstr_16394
+					a2 := t0
+					a3 = 6
+					invoke _tok_attr_ci_eq
+					t0 := r0
+					if t0 ~= 0 then
+						goto .L888
+					end
+					// @loc tree.hydro:4199
+					t0 = 0
+					mem8[r_s0 + 696] = t0
+					.L888:
 					// @loc tree.hydro:4201
-					goto .L823
+					goto .L835
 				end
 				// @loc tree.hydro:4203
-				if r_s1 == 94 then
-					// @loc tree.hydro:4204
+				if r_s1 == 98 then
+					goto .L890
+				end
+				if r_s1 == 117 then
+					goto .L890
+				end
+				if r_s1 ~= 138 then
+					goto .L889
+				end
+				.L890:
+				// @loc tree.hydro:4204
+				a0 := r_s0
+				a1 = 0
+				invoke _insert_el_for_token
+				t0 := r0
+				t0:32 := t0:32
+				mem64[stack + frame.l32] = t0
+				// @loc tree.hydro:4205
+				a0 := r_s0
+				invoke _oe_pop
+				t0 := r0
+				t0:32 := t0:32
+				mem64[stack + frame.l33] = t0
+				// @loc tree.hydro:4206
+				goto .L835
+				.L889:
+				// @loc tree.hydro:4208
+				if r_s1 == 60 then
+					// @loc tree.hydro:4209
+					a0 := r_s0
+					a1 = 97
+					a2 = 0
+					a3 = 2
+					invoke _in_scope
+					t0 := r0
+					if t0 ~= 0 then
+						// @loc tree.hydro:4210
+						a0 := r_s0
+						invoke _close_p
+					end
+					// @loc tree.hydro:4212
 					a0 := r_s0
 					a1 = 114
 					a2 = 0
@@ -22679,56 +22773,296 @@ _mode_in_body:
 					invoke _in_scope
 					t0 := r0
 					if t0 ~= 0 then
-						// @loc tree.hydro:4205
+						// @loc tree.hydro:4213
 						a0 := r_s0
 						a1 = 0
 						invoke _gen_implied_end_tags
+					end
+					// @loc tree.hydro:4215
+					a0 := r_s0
+					a1 = 0
+					invoke _insert_el_for_token
+					t0 := r0
+					t0:32 := t0:32
+					mem64[stack + frame.l34] = t0
+					// @loc tree.hydro:4216
+					a0 := r_s0
+					invoke _oe_pop
+					t0 := r0
+					t0:32 := t0:32
+					mem64[stack + frame.l35] = t0
+					// @loc tree.hydro:4217
+					t0 = 0
+					mem8[r_s0 + 696] = t0
+					// @loc tree.hydro:4218
+					goto .L835
+				end
+				// @loc tree.hydro:4220
+				if r_s1 == 64 then
+					// @loc tree.hydro:4221
+					t0 := r_s0
+					t0 += 504
+					t0 += 8
+					t1 := t0
+					t0 = 65
+					mem32[t1] = t0
+					// @loc tree.hydro:4222
+					t0 = 1
+					mem8[r_s0 + 700] = t0
+					// @loc tree.hydro:4223
+					goto .L835
+				end
+				// @loc tree.hydro:4225
+				if r_s1 == 131 then
+					// @loc tree.hydro:4226
+					a0 := r_s0
+					a1 = 0
+					invoke _insert_el_for_token
+					t0 := r0
+					t0:32 := t0:32
+					mem64[stack + frame.l36] = t0
+					// @loc tree.hydro:4227
+					t0 = 1
+					mem8[r_s0 + 702] = t0
+					// @loc tree.hydro:4228
+					t0 := r_s0
+					t0 += 8
+					a0 := t0
+					a1 = 1
+					invoke tk.tok_set_state
+					// @loc tree.hydro:4229
+					t0 = mem16[r_s0 + 496]
+					mem16[r_s0 + 498] = t0
+					// @loc tree.hydro:4230
+					t0 = 0
+					mem8[r_s0 + 696] = t0
+					// @loc tree.hydro:4231
+					t0 = 7
+					mem16[r_s0 + 496] = t0
+					// @loc tree.hydro:4232
+					goto .L835
+				end
+				// @loc tree.hydro:4234
+				if r_s1 == 145 then
+					// @loc tree.hydro:4235
+					a0 := r_s0
+					a1 = 97
+					a2 = 0
+					a3 = 2
+					invoke _in_scope
+					t0 := r0
+					if t0 ~= 0 then
+						// @loc tree.hydro:4236
+						a0 := r_s0
+						invoke _close_p
+					end
+					// @loc tree.hydro:4238
+					a0 := r_s0
+					invoke _reconstruct_afe
+					// @loc tree.hydro:4239
+					t0 = 0
+					mem8[r_s0 + 696] = t0
+					// @loc tree.hydro:4240
+					a0 := r_s0
+					invoke _generic_rawtext
+					// @loc tree.hydro:4241
+					goto .L835
+				end
+				// @loc tree.hydro:4243
+				if r_s1 == 63 then
+					// @loc tree.hydro:4244
+					t0 = 0
+					mem8[r_s0 + 696] = t0
+					// @loc tree.hydro:4245
+					a0 := r_s0
+					invoke _generic_rawtext
+					// @loc tree.hydro:4246
+					goto .L835
+				end
+				// @loc tree.hydro:4248
+				if r_s1 == 89 then
+					goto .L892
+				end
+				if r_s1 ~= 91 then
+					goto .L891
+				end
+				t0 = mem8[r_s0 + 698]
+				if t0 == 0 then
+					goto .L891
+				end
+				.L892:
+				// @loc tree.hydro:4249
+				a0 := r_s0
+				invoke _generic_rawtext
+				// @loc tree.hydro:4250
+				goto .L835
+				.L891:
+				// @loc tree.hydro:4252
+				if r_s1 == 114 then
+					// @loc tree.hydro:4253
+					t0 = mem8[r_s0 + 699]
+					if t0 == 0 then
+						goto .L893
+					end
+					t0 = mem32[r_s0 + 688]
+					if t0 == 0 then
+						goto .L893
+					end
+					t0 = mem64[r_s0]
+					a0 := t0
+					t0 = mem32[r_s0 + 688]
+					a1 := t0
+					a2 = 114
+					invoke _node_is_html_el
+					t0 := r0
+					if t0 == 0 then
+						goto .L893
+					end
+					// @loc tree.hydro:4254
+					goto .L835
+					.L893:
+					// @loc tree.hydro:4256
+					a0 := r_s0
+					a1 = 114
+					a2 = 0
+					a3 = 0
+					invoke _in_scope
+					t0 := r0
+					if t0 ~= 0 then
+						// @loc tree.hydro:4257
+						a0 := r_s0
+						a1 = 114
+						a2 = 0
+						invoke _pop_until_atom
 					else
-						// @loc tree.hydro:4207
+						// @loc tree.hydro:4259
+						a0 := r_s0
+						invoke _reconstruct_afe
+						// @loc tree.hydro:4260
+						a0 := r_s0
+						a1 = 0
+						invoke _insert_el_for_token
+						t0 := r0
+						t0:32 := t0:32
+						mem64[stack + frame.l37] = t0
+						// @loc tree.hydro:4261
+						t0 = 0
+						mem8[r_s0 + 696] = t0
+					end
+					// @loc tree.hydro:4263
+					goto .L835
+				end
+				// @loc tree.hydro:4265
+				if r_s1 == 95 then
+					// @loc tree.hydro:4266
+					a0 := r_s0
+					a1 = 114
+					a2 = 0
+					a3 = 0
+					invoke _in_scope
+					t0 := r0
+					if t0 ~= 0 then
+						// @loc tree.hydro:4267
+						a0 := r_s0
+						a1 = 94
+						invoke _gen_implied_end_tags
+					else
+						// @loc tree.hydro:4269
 						a0 := r_s0
 						invoke _current_ns
 						t0 := r0
 						t0:32 := t0:32
 						if t0 ~= 0 then
-							goto .L883
+							goto .L894
 						end
 						a0 := r_s0
 						invoke _current_atom
 						t0 := r0
 						t0:32 := t0:32
 						if t0 ~= 95 then
-							goto .L883
+							goto .L894
 						end
-						// @loc tree.hydro:4208
+						// @loc tree.hydro:4270
+						a0 := r_s0
+						invoke _oe_pop
+						t0 := r0
+						t0:32 := t0:32
+						mem64[stack + frame.l38] = t0
+						.L894:
+					end
+					// @loc tree.hydro:4273
+					a0 := r_s0
+					invoke _reconstruct_afe
+					// @loc tree.hydro:4274
+					a0 := r_s0
+					a1 = 0
+					invoke _insert_el_for_token
+					t0 := r0
+					t0:32 := t0:32
+					mem64[stack + frame.l39] = t0
+					// @loc tree.hydro:4275
+					goto .L835
+				end
+				// @loc tree.hydro:4277
+				if r_s1 == 94 then
+					// @loc tree.hydro:4278
+					a0 := r_s0
+					a1 = 114
+					a2 = 0
+					a3 = 0
+					invoke _in_scope
+					t0 := r0
+					if t0 ~= 0 then
+						// @loc tree.hydro:4279
+						a0 := r_s0
+						a1 = 0
+						invoke _gen_implied_end_tags
+					else
+						// @loc tree.hydro:4281
+						a0 := r_s0
+						invoke _current_ns
+						t0 := r0
+						t0:32 := t0:32
+						if t0 ~= 0 then
+							goto .L895
+						end
+						a0 := r_s0
+						invoke _current_atom
+						t0 := r0
+						t0:32 := t0:32
+						if t0 ~= 95 then
+							goto .L895
+						end
+						// @loc tree.hydro:4282
 						a0 := r_s0
 						invoke _oe_pop
 						t0 := r0
 						t0:32 := t0:32
 						mem64[stack + frame.l40] = t0
-						.L883:
+						.L895:
 					end
-					// @loc tree.hydro:4211
+					// @loc tree.hydro:4285
 					a0 := r_s0
 					invoke _reconstruct_afe
-					// @loc tree.hydro:4212
+					// @loc tree.hydro:4286
 					a0 := r_s0
 					a1 = 0
 					invoke _insert_el_for_token
 					t0 := r0
 					t0:32 := t0:32
 					mem64[stack + frame.l41] = t0
-					// @loc tree.hydro:4213
-					goto .L823
+					// @loc tree.hydro:4287
+					goto .L835
 				end
-				// @loc tree.hydro:4215
+				// @loc tree.hydro:4289
 				if r_s1 == 104 then
-					goto .L885
+					goto .L897
 				end
 				if r_s1 ~= 107 then
-					goto .L884
+					goto .L896
 				end
-				.L885:
-				// @loc tree.hydro:4216
+				.L897:
+				// @loc tree.hydro:4290
 				a0 := r_s0
 				a1 = 108
 				a2 = 0
@@ -22736,30 +23070,30 @@ _mode_in_body:
 				invoke _in_scope
 				t0 := r0
 				if t0 ~= 0 then
-					// @loc tree.hydro:4217
+					// @loc tree.hydro:4291
 					a0 := r_s0
 					a1 = 0
 					invoke _gen_implied_end_tags
 				end
-				// @loc tree.hydro:4219
+				// @loc tree.hydro:4293
 				a0 := r_s0
 				a1 = 0
 				invoke _insert_el_for_token
 				t0 := r0
 				t0:32 := t0:32
 				mem64[stack + frame.l42] = t0
-				// @loc tree.hydro:4220
-				goto .L823
-				.L884:
-				// @loc tree.hydro:4222
+				// @loc tree.hydro:4294
+				goto .L835
+				.L896:
+				// @loc tree.hydro:4296
 				if r_s1 == 105 then
-					goto .L887
+					goto .L899
 				end
 				if r_s1 ~= 106 then
-					goto .L886
+					goto .L898
 				end
-				.L887:
-				// @loc tree.hydro:4223
+				.L899:
+				// @loc tree.hydro:4297
 				a0 := r_s0
 				a1 = 108
 				a2 = 0
@@ -22767,126 +23101,130 @@ _mode_in_body:
 				invoke _in_scope
 				t0 := r0
 				if t0 ~= 0 then
-					// @loc tree.hydro:4224
+					// @loc tree.hydro:4298
 					a0 := r_s0
 					a1 = 107
 					invoke _gen_implied_end_tags
 				end
-				// @loc tree.hydro:4226
+				// @loc tree.hydro:4300
 				a0 := r_s0
 				a1 = 0
 				invoke _insert_el_for_token
 				t0 := r0
 				t0:32 := t0:32
 				mem64[stack + frame.l43] = t0
-				// @loc tree.hydro:4227
-				goto .L823
-				.L886:
-				// @loc tree.hydro:4229
+				// @loc tree.hydro:4301
+				goto .L835
+				.L898:
+				// @loc tree.hydro:4303
 				if r_s1 == 80 then
-					// @loc tree.hydro:4230
+					// @loc tree.hydro:4304
 					a0 := r_s0
 					invoke _reconstruct_afe
-					// @loc tree.hydro:4231
+					// @loc tree.hydro:4305
 					a0 := r_s0
 					a1 = 2
 					invoke _insert_el_for_token
 					t0 := r0
 					t0:32 := t0:32
 					mem64[stack + frame.l44] = t0
-					// @loc tree.hydro:4232
+					// @loc tree.hydro:4306
 					t0 := r_s0
-					t0 += 480
+					t0 += 504
 					t0 = mem32[t0 + 4]
 					if t0 ~= 0 then
-						// @loc tree.hydro:4233
+						// @loc tree.hydro:4307
 						a0 := r_s0
 						invoke _oe_pop
 						t0 := r0
 						t0:32 := t0:32
 						mem64[stack + frame.l45] = t0
 					end
-					// @loc tree.hydro:4235
-					goto .L823
+					// @loc tree.hydro:4309
+					goto .L835
 				end
-				// @loc tree.hydro:4237
+				// @loc tree.hydro:4311
 				if r_s1 == 126 then
-					// @loc tree.hydro:4238
+					// @loc tree.hydro:4312
 					a0 := r_s0
 					invoke _reconstruct_afe
-					// @loc tree.hydro:4239
+					// @loc tree.hydro:4313
 					a0 := r_s0
 					a1 = 1
 					invoke _insert_el_for_token
 					t0 := r0
 					t0:32 := t0:32
 					mem64[stack + frame.l46] = t0
-					// @loc tree.hydro:4240
+					// @loc tree.hydro:4314
 					t0 := r_s0
-					t0 += 480
+					t0 += 504
 					t0 = mem32[t0 + 4]
 					if t0 ~= 0 then
-						// @loc tree.hydro:4241
+						// @loc tree.hydro:4315
 						a0 := r_s0
 						invoke _oe_pop
 						t0 := r0
 						t0:32 := t0:32
 						mem64[stack + frame.l47] = t0
 					end
-					// @loc tree.hydro:4243
-					goto .L823
+					// @loc tree.hydro:4317
+					goto .L835
 				end
-				// @loc tree.hydro:4245
+				// @loc tree.hydro:4319
 				if r_s1 == 23 then
-					goto .L889
+					goto .L901
 				end
 				if r_s1 == 27 then
-					goto .L889
+					goto .L901
 				end
 				if r_s1 == 28 then
-					goto .L889
+					goto .L901
 				end
 				if r_s1 == 49 then
-					goto .L889
+					goto .L901
 				end
 				if r_s1 == 57 then
-					goto .L889
+					goto .L901
 				end
 				if r_s1 == 128 then
-					goto .L889
+					goto .L901
 				end
 				if r_s1 == 129 then
-					goto .L889
+					goto .L901
 				end
 				if r_s1 == 132 then
-					goto .L889
+					goto .L901
 				end
 				if r_s1 == 133 then
-					goto .L889
+					goto .L901
 				end
 				if r_s1 == 134 then
-					goto .L889
+					goto .L901
 				end
 				if r_s1 ~= 137 then
-					goto .L888
+					goto .L900
 				end
-				.L889:
-				// @loc tree.hydro:4249
-				goto .L823
-				.L888:
-				// @loc tree.hydro:4252
+				.L901:
+				// @loc tree.hydro:4323
+				a0 := r_s0
+				a1 = 21
+				invoke _tree_err
+				// @loc tree.hydro:4324
+				goto .L835
+				.L900:
+				// @loc tree.hydro:4327
 				if r_s1 == 1 then
-					// @loc tree.hydro:4253
+					// @loc tree.hydro:4328
 					a0 := r_s0
 					a1 = 1
 					invoke _afe_find_last_before_marker
 					t0 := r0
 					t0 = sext32(t0)
 					r_s2 := t0
-					// @loc tree.hydro:4254
+					// @loc tree.hydro:4329
 					if r_s2 >=s 0 then
-						// @loc tree.hydro:4255
-						t0 = mem64[r_s0 + 584]
+						// @loc tree.hydro:4330
+						t0 = mem64[r_s0 + 608]
 						mem64[stack + frame.e0] = t0
 						t0 := r_s2
 						t1 = 16
@@ -22895,34 +23233,34 @@ _mode_in_body:
 						t0 += t1
 						t0 = mem32[t0]
 						r_s2 := t0
-						// @loc tree.hydro:4256
+						// @loc tree.hydro:4331
 						a0 := r_s0
 						a1 = 1
 						invoke _aaa
-						// @loc tree.hydro:4257
+						// @loc tree.hydro:4332
 						a0 := r_s0
 						a1 := r_s2
 						invoke _afe_index_of
 						t0 := r0
 						t0 = sext32(t0)
 						r_s3 := t0
-						// @loc tree.hydro:4258
+						// @loc tree.hydro:4333
 						if r_s3 >=s 0 then
-							// @loc tree.hydro:4259
+							// @loc tree.hydro:4334
 							a0 := r_s0
 							t0 := r_s3
 							t0:32 := t0:32
 							a1 := t0
 							invoke _afe_remove_index
 						end
-						// @loc tree.hydro:4261
+						// @loc tree.hydro:4336
 						a0 := r_s0
 						a1 := r_s2
 						invoke _oe_index
 						t0 := r0
 						t0 = sext32(t0)
 						if t0 >=s 0 then
-							// @loc tree.hydro:4262
+							// @loc tree.hydro:4337
 							a0 := r_s0
 							a1 := r_s2
 							invoke _oe_remove_node
@@ -22930,76 +23268,76 @@ _mode_in_body:
 							mem64[stack + frame.l51] = t0
 						end
 					end
-					// @loc tree.hydro:4265
+					// @loc tree.hydro:4340
 					a0 := r_s0
 					invoke _reconstruct_afe
-					// @loc tree.hydro:4266
+					// @loc tree.hydro:4341
 					a0 := r_s0
 					a1 = 0
 					invoke _insert_el_for_token
 					t0 := r0
 					t0:32 := t0:32
 					r_s2 := t0
-					// @loc tree.hydro:4267
+					// @loc tree.hydro:4342
 					if r_s2 ~= 0 then
-						// @loc tree.hydro:4268
+						// @loc tree.hydro:4343
 						a0 := r_s0
 						a1 := r_s2
 						invoke _afe_push
 					end
-					// @loc tree.hydro:4270
-					goto .L823
+					// @loc tree.hydro:4345
+					goto .L835
 				end
-				// @loc tree.hydro:4272
+				// @loc tree.hydro:4347
 				if r_s1 == 10 then
-					goto .L891
+					goto .L903
 				end
 				if r_s1 == 16 then
-					goto .L891
+					goto .L903
 				end
 				if r_s1 == 26 then
-					goto .L891
+					goto .L903
 				end
 				if r_s1 == 41 then
-					goto .L891
+					goto .L903
 				end
 				if r_s1 == 46 then
-					goto .L891
+					goto .L903
 				end
 				if r_s1 == 62 then
-					goto .L891
+					goto .L903
 				end
 				if r_s1 == 109 then
-					goto .L891
+					goto .L903
 				end
 				if r_s1 == 116 then
-					goto .L891
+					goto .L903
 				end
 				if r_s1 == 120 then
-					goto .L891
+					goto .L903
 				end
 				if r_s1 == 121 then
-					goto .L891
+					goto .L903
 				end
 				if r_s1 == 139 then
-					goto .L891
+					goto .L903
 				end
 				if r_s1 ~= 140 then
-					goto .L890
+					goto .L902
 				end
-				.L891:
-				// @loc tree.hydro:4276
+				.L903:
+				// @loc tree.hydro:4351
 				a0 := r_s0
 				invoke _in_body_formatting_start
-				// @loc tree.hydro:4277
-				goto .L823
-				.L890:
-				// @loc tree.hydro:4279
+				// @loc tree.hydro:4352
+				goto .L835
+				.L902:
+				// @loc tree.hydro:4354
 				if r_s1 == 88 then
-					// @loc tree.hydro:4280
+					// @loc tree.hydro:4355
 					a0 := r_s0
 					invoke _reconstruct_afe
-					// @loc tree.hydro:4281
+					// @loc tree.hydro:4356
 					a0 := r_s0
 					a1 = 88
 					a2 = 0
@@ -23007,99 +23345,99 @@ _mode_in_body:
 					invoke _in_scope
 					t0 := r0
 					if t0 ~= 0 then
-						// @loc tree.hydro:4282
+						// @loc tree.hydro:4357
 						a0 := r_s0
 						a1 = 88
 						invoke _aaa
-						// @loc tree.hydro:4283
+						// @loc tree.hydro:4358
 						a0 := r_s0
 						invoke _reconstruct_afe
 					end
-					// @loc tree.hydro:4285
+					// @loc tree.hydro:4360
 					a0 := r_s0
 					a1 = 0
 					invoke _insert_el_for_token
 					t0 := r0
 					t0:32 := t0:32
 					r_s1 := t0
-					// @loc tree.hydro:4286
+					// @loc tree.hydro:4361
 					if r_s1 ~= 0 then
-						// @loc tree.hydro:4287
+						// @loc tree.hydro:4362
 						a0 := r_s0
 						a1 := r_s1
 						invoke _afe_push
 					end
-					// @loc tree.hydro:4289
-					goto .L823
+					// @loc tree.hydro:4364
+					goto .L835
 				end
-				// @loc tree.hydro:4292
+				// @loc tree.hydro:4367
 				a0 := r_s0
 				invoke _reconstruct_afe
-				// @loc tree.hydro:4293
+				// @loc tree.hydro:4368
 				a0 := r_s0
 				a1 = 0
 				invoke _insert_el_for_token
 				t0 := r0
 				t0:32 := t0:32
 				mem64[stack + frame.l54] = t0
-				// @loc tree.hydro:4294
-				goto .L823
+				// @loc tree.hydro:4369
+				goto .L835
 			end
-			// @loc tree.hydro:4296
+			// @loc tree.hydro:4371
 			t0 = mem64[stack + frame.l1]
 			if t0 == 2 then
-				// @loc tree.hydro:4297
+				// @loc tree.hydro:4372
 				t0 := r_s0
-				t0 += 480
+				t0 += 504
 				t0 = mem32[t0 + 8]
 				r_s1 := t0
-				// @loc tree.hydro:4298
+				// @loc tree.hydro:4373
 				a0 := r_s1
 				invoke tables.atom_flags
 				t0 := r0
 				t0:32 := t0:32
 				r_s2 := t0
-				// @loc tree.hydro:4299
+				// @loc tree.hydro:4374
 				if r_s1 >u 469 then
-					goto .L893
+					goto .L905
 				end
 				t0 := r_s2
 				t1 = 4096
 				t0 &= t1
 				if t0 == 0 then
-					goto .L892
+					goto .L904
 				end
-				.L893:
-				// @loc tree.hydro:4300
+				.L905:
+				// @loc tree.hydro:4375
 				a0 := r_s0
 				a1 := r_s1
 				invoke _any_other_end_tag
-				// @loc tree.hydro:4301
-				goto .L823
-				.L892:
-				// @loc tree.hydro:4303
+				// @loc tree.hydro:4376
+				goto .L835
+				.L904:
+				// @loc tree.hydro:4378
 				t0 := r_s2
 				t1 = 64
 				t0 &= t1
 				if t0 ~= 0 then
-					// @loc tree.hydro:4304
+					// @loc tree.hydro:4379
 					a0 := r_s0
 					a1 := r_s1
 					invoke _aaa
-					// @loc tree.hydro:4305
-					goto .L823
+					// @loc tree.hydro:4380
+					goto .L835
 				end
-				// @loc tree.hydro:4307
+				// @loc tree.hydro:4382
 				t0 := r_s2
 				t1 = 512
 				t0 &= t1
 				if t0 == 0 then
-					goto .L894
+					goto .L906
 				end
 				if r_s1 == 97 then
-					goto .L894
+					goto .L906
 				end
-				// @loc tree.hydro:4308
+				// @loc tree.hydro:4383
 				a0 := r_s0
 				a1 := r_s1
 				a2 = 0
@@ -23107,34 +23445,38 @@ _mode_in_body:
 				invoke _in_scope
 				t0 := r0
 				if t0 ~= 0 then
-					goto .L895
+					goto .L907
 				end
-				// @loc tree.hydro:4309
-				goto .L823
-				.L895:
-				// @loc tree.hydro:4311
+				// @loc tree.hydro:4384
+				a0 := r_s0
+				a1 = 20
+				invoke _tree_err
+				// @loc tree.hydro:4385
+				goto .L835
+				.L907:
+				// @loc tree.hydro:4387
 				a0 := r_s0
 				a1 = 0
 				invoke _gen_implied_end_tags
-				// @loc tree.hydro:4312
+				// @loc tree.hydro:4388
 				a0 := r_s0
 				a1 := r_s1
 				a2 = 0
 				invoke _pop_until_atom
-				// @loc tree.hydro:4313
-				goto .L823
-				.L894:
-				// @loc tree.hydro:4315
+				// @loc tree.hydro:4389
+				goto .L835
+				.L906:
+				// @loc tree.hydro:4391
 				if r_s1 == 130 then
-					// @loc tree.hydro:4316
+					// @loc tree.hydro:4392
 					a0 := r_s0
 					invoke _mode_in_head
-					// @loc tree.hydro:4317
-					goto .L823
+					// @loc tree.hydro:4393
+					goto .L835
 				end
-				// @loc tree.hydro:4319
+				// @loc tree.hydro:4395
 				if r_s1 == 19 then
-					// @loc tree.hydro:4320
+					// @loc tree.hydro:4396
 					a0 := r_s0
 					a1 = 19
 					a2 = 0
@@ -23142,20 +23484,24 @@ _mode_in_body:
 					invoke _in_scope
 					t0 := r0
 					if t0 ~= 0 then
-						goto .L896
+						goto .L908
 					end
-					// @loc tree.hydro:4321
-					goto .L823
-					.L896:
-					// @loc tree.hydro:4323
+					// @loc tree.hydro:4397
+					a0 := r_s0
+					a1 = 20
+					invoke _tree_err
+					// @loc tree.hydro:4398
+					goto .L835
+					.L908:
+					// @loc tree.hydro:4400
 					t0 = 16
-					mem16[r_s0 + 472] = t0
-					// @loc tree.hydro:4324
-					goto .L823
+					mem16[r_s0 + 496] = t0
+					// @loc tree.hydro:4401
+					goto .L835
 				end
-				// @loc tree.hydro:4326
+				// @loc tree.hydro:4403
 				if r_s1 == 61 then
-					// @loc tree.hydro:4327
+					// @loc tree.hydro:4404
 					a0 := r_s0
 					a1 = 19
 					a2 = 0
@@ -23163,107 +23509,111 @@ _mode_in_body:
 					invoke _in_scope
 					t0 := r0
 					if t0 ~= 0 then
-						goto .L897
+						goto .L909
 					end
-					// @loc tree.hydro:4328
-					goto .L823
-					.L897:
-					// @loc tree.hydro:4330
+					// @loc tree.hydro:4405
+					a0 := r_s0
+					a1 = 20
+					invoke _tree_err
+					// @loc tree.hydro:4406
+					goto .L835
+					.L909:
+					// @loc tree.hydro:4408
 					t0 = 16
-					mem16[r_s0 + 472] = t0
-					// @loc tree.hydro:4331
+					mem16[r_s0 + 496] = t0
+					// @loc tree.hydro:4409
 					t0 = 1
-					mem8[r_s0 + 676] = t0
-					// @loc tree.hydro:4332
-					goto .L823
+					mem8[r_s0 + 700] = t0
+					// @loc tree.hydro:4410
+					goto .L835
 				end
-				// @loc tree.hydro:4334
+				// @loc tree.hydro:4412
 				if r_s1 == 4 then
-					goto .L899
+					goto .L911
 				end
 				if r_s1 == 7 then
-					goto .L899
+					goto .L911
 				end
 				if r_s1 == 8 then
-					goto .L899
+					goto .L911
 				end
 				if r_s1 == 18 then
-					goto .L899
+					goto .L911
 				end
 				if r_s1 == 21 then
-					goto .L899
+					goto .L911
 				end
 				if r_s1 == 24 then
-					goto .L899
+					goto .L911
 				end
 				if r_s1 == 34 then
-					goto .L899
+					goto .L911
 				end
 				if r_s1 == 36 then
-					goto .L899
+					goto .L911
 				end
 				if r_s1 == 37 then
-					goto .L899
+					goto .L911
 				end
 				if r_s1 == 38 then
-					goto .L899
+					goto .L911
 				end
 				if r_s1 == 39 then
-					goto .L899
+					goto .L911
 				end
 				if r_s1 == 43 then
-					goto .L899
+					goto .L911
 				end
 				if r_s1 == 44 then
-					goto .L899
+					goto .L911
 				end
 				if r_s1 == 45 then
-					goto .L899
+					goto .L911
 				end
 				if r_s1 == 47 then
-					goto .L899
+					goto .L911
 				end
 				if r_s1 == 58 then
-					goto .L899
+					goto .L911
 				end
 				if r_s1 == 59 then
-					goto .L899
+					goto .L911
 				end
 				if r_s1 == 75 then
-					goto .L899
+					goto .L911
 				end
 				if r_s1 == 76 then
-					goto .L899
+					goto .L911
 				end
 				if r_s1 == 81 then
-					goto .L899
+					goto .L911
 				end
 				if r_s1 == 86 then
-					goto .L899
+					goto .L911
 				end
 				if r_s1 == 93 then
-					goto .L899
+					goto .L911
 				end
 				if r_s1 == 101 then
-					goto .L899
+					goto .L911
 				end
 				if r_s1 == 112 then
-					goto .L899
+					goto .L911
 				end
 				if r_s1 == 113 then
-					goto .L899
+					goto .L911
 				end
 				if r_s1 == 114 then
-					goto .L899
+					goto .L911
 				end
 				if r_s1 == 124 then
-					goto .L899
+					goto .L911
 				end
 				if r_s1 ~= 141 then
-					goto .L898
+					goto .L910
 				end
-				.L899:
-				// @loc tree.hydro:4344
+				.L911:
+				// @loc tree.hydro:4422
 				a0 := r_s0
 				a1 := r_s1
 				a2 = 0
@@ -23271,69 +23621,81 @@ _mode_in_body:
 				invoke _in_scope
 				t0 := r0
 				if t0 ~= 0 then
-					goto .L900
+					goto .L912
 				end
-				// @loc tree.hydro:4345
-				goto .L823
-				.L900:
-				// @loc tree.hydro:4347
+				// @loc tree.hydro:4423
+				a0 := r_s0
+				a1 = 20
+				invoke _tree_err
+				// @loc tree.hydro:4424
+				goto .L835
+				.L912:
+				// @loc tree.hydro:4426
 				a0 := r_s0
 				a1 = 0
 				invoke _gen_implied_end_tags
-				// @loc tree.hydro:4348
+				// @loc tree.hydro:4427
 				a0 := r_s0
 				a1 := r_s1
 				a2 = 0
 				invoke _pop_until_atom
-				// @loc tree.hydro:4349
-				goto .L823
-				.L898:
-				// @loc tree.hydro:4351
+				// @loc tree.hydro:4428
+				goto .L835
+				.L910:
+				// @loc tree.hydro:4430
 				if r_s1 == 48 then
-					// @loc tree.hydro:4352
+					// @loc tree.hydro:4431
 					a0 := r_s0
 					invoke _is_parsing_template_contents
 					t0 := r0
 					if t0 ~= 0 then
-						goto .L901
+						goto .L913
 					end
-					// @loc tree.hydro:4353
-					t0 = mem32[r_s0 + 660]
+					// @loc tree.hydro:4432
+					t0 = mem32[r_s0 + 684]
 					r_s2 := t0
-					// @loc tree.hydro:4354
+					// @loc tree.hydro:4433
 					t0 = 0
-					mem32[r_s0 + 660] = t0
-					// @loc tree.hydro:4355
+					mem32[r_s0 + 684] = t0
+					// @loc tree.hydro:4434
 					if r_s2 == 0 then
-						// @loc tree.hydro:4356
-						goto .L823
+						// @loc tree.hydro:4435
+						a0 := r_s0
+						a1 = 20
+						invoke _tree_err
+						// @loc tree.hydro:4436
+						goto .L835
 					end
-					// @loc tree.hydro:4358
+					// @loc tree.hydro:4438
 					a0 := r_s0
 					a1 := r_s2
 					a2 = 0
 					invoke _in_scope_node
 					t0 := r0
 					if t0 ~= 0 then
-						goto .L902
+						goto .L914
 					end
-					// @loc tree.hydro:4359
-					goto .L823
-					.L902:
-					// @loc tree.hydro:4361
+					// @loc tree.hydro:4439
+					a0 := r_s0
+					a1 = 20
+					invoke _tree_err
+					// @loc tree.hydro:4440
+					goto .L835
+					.L914:
+					// @loc tree.hydro:4442
 					a0 := r_s0
 					a1 = 0
 					invoke _gen_implied_end_tags
-					// @loc tree.hydro:4362
+					// @loc tree.hydro:4443
 					a0 := r_s0
 					a1 := r_s2
 					invoke _oe_remove_node
 					t0 := r0
 					mem64[stack + frame.l58] = t0
-					// @loc tree.hydro:4363
-					goto .L823
-					.L901:
-					// @loc tree.hydro:4365
+					// @loc tree.hydro:4444
+					goto .L835
+					.L913:
+					// @loc tree.hydro:4446
 					a0 := r_s0
 					a1 = 48
 					a2 = 0
@@ -23341,26 +23703,30 @@ _mode_in_body:
 					invoke _in_scope
 					t0 := r0
 					if t0 ~= 0 then
-						goto .L903
+						goto .L915
 					end
-					// @loc tree.hydro:4366
-					goto .L823
-					.L903:
-					// @loc tree.hydro:4368
+					// @loc tree.hydro:4447
+					a0 := r_s0
+					a1 = 20
+					invoke _tree_err
+					// @loc tree.hydro:4448
+					goto .L835
+					.L915:
+					// @loc tree.hydro:4450
 					a0 := r_s0
 					a1 = 0
 					invoke _gen_implied_end_tags
-					// @loc tree.hydro:4369
+					// @loc tree.hydro:4451
 					a0 := r_s0
 					a1 = 48
 					a2 = 0
 					invoke _pop_until_atom
-					// @loc tree.hydro:4370
-					goto .L823
+					// @loc tree.hydro:4452
+					goto .L835
 				end
-				// @loc tree.hydro:4372
+				// @loc tree.hydro:4454
 				if r_s1 == 97 then
-					// @loc tree.hydro:4373
+					// @loc tree.hydro:4455
 					a0 := r_s0
 					a1 = 97
 					a2 = 0
@@ -23368,25 +23734,25 @@ _mode_in_body:
 					invoke _in_scope
 					t0 := r0
 					if t0 ~= 0 then
-						goto .L904
+						goto .L916
 					end
-					// @loc tree.hydro:4374
+					// @loc tree.hydro:4456
 					a0 := r_s0
 					a1 = 97
 					invoke _insert_html_synthetic
 					t0 := r0
 					t0:32 := t0:32
 					mem64[stack + frame.l59] = t0
-					.L904:
-					// @loc tree.hydro:4376
+					.L916:
+					// @loc tree.hydro:4458
 					a0 := r_s0
 					invoke _close_p
-					// @loc tree.hydro:4377
-					goto .L823
+					// @loc tree.hydro:4459
+					goto .L835
 				end
-				// @loc tree.hydro:4379
+				// @loc tree.hydro:4461
 				if r_s1 == 73 then
-					// @loc tree.hydro:4380
+					// @loc tree.hydro:4462
 					a0 := r_s0
 					a1 = 73
 					a2 = 0
@@ -23394,32 +23760,36 @@ _mode_in_body:
 					invoke _in_scope
 					t0 := r0
 					if t0 ~= 0 then
-						goto .L905
+						goto .L917
 					end
-					// @loc tree.hydro:4381
-					goto .L823
-					.L905:
-					// @loc tree.hydro:4383
+					// @loc tree.hydro:4463
+					a0 := r_s0
+					a1 = 20
+					invoke _tree_err
+					// @loc tree.hydro:4464
+					goto .L835
+					.L917:
+					// @loc tree.hydro:4466
 					a0 := r_s0
 					a1 = 73
 					invoke _gen_implied_end_tags
-					// @loc tree.hydro:4384
+					// @loc tree.hydro:4467
 					a0 := r_s0
 					a1 = 73
 					a2 = 0
 					invoke _pop_until_atom
-					// @loc tree.hydro:4385
-					goto .L823
+					// @loc tree.hydro:4468
+					goto .L835
 				end
-				// @loc tree.hydro:4387
+				// @loc tree.hydro:4470
 				if r_s1 == 32 then
-					goto .L907
+					goto .L919
 				end
 				if r_s1 ~= 40 then
-					goto .L906
+					goto .L918
 				end
-				.L907:
-				// @loc tree.hydro:4388
+				.L919:
+				// @loc tree.hydro:4471
 				a0 := r_s0
 				a1 := r_s1
 				a2 = 0
@@ -23427,157 +23797,165 @@ _mode_in_body:
 				invoke _in_scope
 				t0 := r0
 				if t0 ~= 0 then
-					goto .L908
+					goto .L920
 				end
-				// @loc tree.hydro:4389
-				goto .L823
-				.L908:
-				// @loc tree.hydro:4391
+				// @loc tree.hydro:4472
+				a0 := r_s0
+				a1 = 20
+				invoke _tree_err
+				// @loc tree.hydro:4473
+				goto .L835
+				.L920:
+				// @loc tree.hydro:4475
 				a0 := r_s0
 				a1 := r_s1
 				invoke _gen_implied_end_tags
-				// @loc tree.hydro:4392
+				// @loc tree.hydro:4476
 				a0 := r_s0
 				a1 := r_s1
 				a2 = 0
 				invoke _pop_until_atom
-				// @loc tree.hydro:4393
-				goto .L823
-				.L906:
-				// @loc tree.hydro:4395
+				// @loc tree.hydro:4477
+				goto .L835
+				.L918:
+				// @loc tree.hydro:4479
 				a0 := r_s1
 				invoke _is_heading_atom
 				t0 := r0
 				if t0 ~= 0 then
-					// @loc tree.hydro:4396
+					// @loc tree.hydro:4480
 					a0 := r_s0
 					invoke _in_scope_heading
 					t0 := r0
 					if t0 ~= 0 then
-						goto .L909
+						goto .L921
 					end
-					// @loc tree.hydro:4397
-					goto .L823
-					.L909:
-					// @loc tree.hydro:4399
+					// @loc tree.hydro:4481
+					a0 := r_s0
+					a1 = 20
+					invoke _tree_err
+					// @loc tree.hydro:4482
+					goto .L835
+					.L921:
+					// @loc tree.hydro:4484
 					a0 := r_s0
 					a1 = 0
 					invoke _gen_implied_end_tags
-					// @loc tree.hydro:4400
-					.L910:
-					t0 = mem32[r_s0 + 576]
+					// @loc tree.hydro:4485
+					.L922:
+					t0 = mem32[r_s0 + 600]
 					if t0 <=u 0 then
-						goto .L911
+						goto .L923
 					end
-					// @loc tree.hydro:4401
+					// @loc tree.hydro:4486
 					a0 := r_s0
 					invoke _oe_pop
 					t0 := r0
 					t0:32 := t0:32
 					r_s2 := t0
-					// @loc tree.hydro:4402
+					// @loc tree.hydro:4487
 					t0 = mem64[r_s0]
 					a0 := t0
 					a1 := r_s2
 					invoke dom.node
 					t0 := r0
 					r_s2 := t0
-					// @loc tree.hydro:4403
+					// @loc tree.hydro:4488
 					t0 := r_s2
 					if t0 == 0 then
-						goto .L912
+						goto .L924
 					end
 					t0 = mem16[r_s2]
 					t0 &= 7
 					t0 = zext16(t0)
 					if t0 ~= 2 then
-						goto .L912
+						goto .L924
 					end
 					t0 = mem16[r_s2]
 					t0 >>= 3
 					t0 &= 7
 					t0 = zext16(t0)
 					if t0 ~= 0 then
-						goto .L912
+						goto .L924
 					end
 					t0 = mem16[r_s2 + 2]
 					a0 := t0
 					invoke _is_heading_atom
 					t0 := r0
 					if t0 == 0 then
-						goto .L912
+						goto .L924
 					end
-					// @loc tree.hydro:4405
-					goto .L911
-					.L912:
-					goto .L910
-					.L911:
-					// @loc tree.hydro:4408
-					goto .L823
+					// @loc tree.hydro:4490
+					goto .L923
+					.L924:
+					goto .L922
+					.L923:
+					// @loc tree.hydro:4493
+					goto .L835
 				end
-				// @loc tree.hydro:4410
+				// @loc tree.hydro:4495
 				if r_s1 == 1 then
-					goto .L914
+					goto .L926
 				end
 				if r_s1 == 10 then
-					goto .L914
+					goto .L926
 				end
 				if r_s1 == 16 then
-					goto .L914
+					goto .L926
 				end
 				if r_s1 == 26 then
-					goto .L914
+					goto .L926
 				end
 				if r_s1 == 41 then
-					goto .L914
+					goto .L926
 				end
 				if r_s1 == 46 then
-					goto .L914
+					goto .L926
 				end
 				if r_s1 == 62 then
-					goto .L914
+					goto .L926
 				end
 				if r_s1 == 88 then
-					goto .L914
+					goto .L926
 				end
 				if r_s1 == 109 then
-					goto .L914
+					goto .L926
 				end
 				if r_s1 == 116 then
-					goto .L914
+					goto .L926
 				end
 				if r_s1 == 120 then
-					goto .L914
+					goto .L926
 				end
 				if r_s1 == 121 then
-					goto .L914
+					goto .L926
 				end
 				if r_s1 == 139 then
-					goto .L914
+					goto .L926
 				end
 				if r_s1 ~= 140 then
-					goto .L913
+					goto .L925
 				end
-				.L914:
-				// @loc tree.hydro:4415
+				.L926:
+				// @loc tree.hydro:4500
 				a0 := r_s0
 				a1 := r_s1
 				invoke _aaa
-				// @loc tree.hydro:4416
-				goto .L823
-				.L913:
-				// @loc tree.hydro:4418
+				// @loc tree.hydro:4501
+				goto .L835
+				.L925:
+				// @loc tree.hydro:4503
 				if r_s1 == 5 then
-					goto .L916
+					goto .L928
 				end
 				if r_s1 == 79 then
-					goto .L916
+					goto .L928
 				end
 				if r_s1 ~= 92 then
-					goto .L915
+					goto .L927
 				end
-				.L916:
-				// @loc tree.hydro:4419
+				.L928:
+				// @loc tree.hydro:4504
 				a0 := r_s0
 				a1 := r_s1
 				a2 = 0
@@ -23585,94 +23963,98 @@ _mode_in_body:
 				invoke _in_scope
 				t0 := r0
 				if t0 ~= 0 then
-					goto .L917
+					goto .L929
 				end
-				// @loc tree.hydro:4420
-				goto .L823
-				.L917:
-				// @loc tree.hydro:4422
+				// @loc tree.hydro:4505
+				a0 := r_s0
+				a1 = 20
+				invoke _tree_err
+				// @loc tree.hydro:4506
+				goto .L835
+				.L929:
+				// @loc tree.hydro:4508
 				a0 := r_s0
 				a1 = 0
 				invoke _gen_implied_end_tags
-				// @loc tree.hydro:4423
+				// @loc tree.hydro:4509
 				a0 := r_s0
 				a1 := r_s1
 				a2 = 0
 				invoke _pop_until_atom
-				// @loc tree.hydro:4424
+				// @loc tree.hydro:4510
 				a0 := r_s0
 				invoke _clear_afe_to_marker
-				// @loc tree.hydro:4425
-				goto .L823
-				.L915:
-				// @loc tree.hydro:4427
+				// @loc tree.hydro:4511
+				goto .L835
+				.L927:
+				// @loc tree.hydro:4513
 				if r_s1 == 20 then
-					// @loc tree.hydro:4428
+					// @loc tree.hydro:4514
 					t0 := r_s0
-					t0 += 480
+					t0 += 504
 					t1 := t0
 					t0 = 1
 					mem32[t1] = t0
-					// @loc tree.hydro:4429
+					// @loc tree.hydro:4515
 					t0 := r_s0
-					t0 += 480
+					t0 += 504
 					t0 += 8
 					t1 := t0
 					t0 = 20
 					mem32[t1] = t0
-					// @loc tree.hydro:4430
+					// @loc tree.hydro:4516
 					t0 := r_s0
-					t0 += 480
+					t0 += 504
 					t0 += 4
 					t1 := t0
 					t0 = 0
 					mem32[t1] = t0
-					// @loc tree.hydro:4431
+					// @loc tree.hydro:4517
 					t0 := r_s0
-					t0 += 480
+					t0 += 504
 					t0 += 24
 					t1 := t0
 					t0 = 0
 					mem32[t1] = t0
-					// @loc tree.hydro:4432
+					// @loc tree.hydro:4518
 					t0 = 1
-					mem8[r_s0 + 676] = t0
-					// @loc tree.hydro:4433
-					goto .L823
+					mem8[r_s0 + 700] = t0
+					// @loc tree.hydro:4519
+					goto .L835
 				end
-				// @loc tree.hydro:4435
+				// @loc tree.hydro:4521
 				a0 := r_s0
 				a1 := r_s1
 				invoke _any_other_end_tag
-				// @loc tree.hydro:4436
-				goto .L823
+				// @loc tree.hydro:4522
+				goto .L835
 			end
-			// @loc tree.hydro:4439
-			t0 = mem32[r_s0 + 608]
+			// @loc tree.hydro:4525
+			t0 = mem32[r_s0 + 632]
 			if t0 >u 0 then
-				// @loc tree.hydro:4440
+				// @loc tree.hydro:4526
 				a0 := r_s0
 				invoke _mode_in_template
-				// @loc tree.hydro:4441
-				goto .L823
+				// @loc tree.hydro:4527
+				goto .L835
 			end
-			// @loc tree.hydro:4443
+			// @loc tree.hydro:4529
 			a0 := r_s0
 			invoke _stop_parsing
-			.L823:
+			.L835:
 		end
 		ret
 	end
 
-// @hydro-local _node_name_ci_eq_atom p const*Parser tree.hydro 4450 1 0 0 8 7
-// @hydro-local _node_name_ci_eq_atom node_id u32 tree.hydro 4450 1 1 0 4 7
-// @hydro-local _node_name_ci_eq_atom token_atom u32 tree.hydro 4450 1 2 0 4 7
-// @hydro-local _node_name_ci_eq_atom n *dom.DomNode tree.hydro 4451 1 1 0 8 6
-// @hydro-local _node_name_ci_eq_atom np const*u8 tree.hydro 4455 1 1 0 8 6
-// @hydro-local _node_name_ci_eq_atom nl u64 tree.hydro 4455 1 3 0 8 6
-// @hydro-local _node_name_ci_eq_atom tp const*u8 tree.hydro 4456 1 0 0 8 6
-// @hydro-local _node_name_ci_eq_atom tl u64 tree.hydro 4456 1 2 0 8 6
-// @loc tree.hydro:4450
+// @hydro-local _node_name_ci_eq_atom p const*Parser tree.hydro 4536 1 0 0 8 7
+// @hydro-local _node_name_ci_eq_atom node_id u32 tree.hydro 4536 1 1 0 4 7
+// @hydro-local _node_name_ci_eq_atom token_atom u32 tree.hydro 4536 1 2 0 4 7
+// @hydro-local _node_name_ci_eq_atom n *dom.DomNode tree.hydro 4537 1 1 0 8 6
+// @hydro-local _node_name_ci_eq_atom np const*u8 tree.hydro 4541 1 1 0 8 6
+// @hydro-local _node_name_ci_eq_atom nl u64 tree.hydro 4541 1 3 0 8 6
+// @hydro-local _node_name_ci_eq_atom tp const*u8 tree.hydro 4542 1 0 0 8 6
+// @hydro-local _node_name_ci_eq_atom tl u64 tree.hydro 4542 1 2 0 8 6
+// @loc tree.hydro:4536
 align 4
 _node_name_ci_eq_atom:
 	do
@@ -23686,35 +24068,35 @@ _node_name_ci_eq_atom:
 			r_s1:32 := r_s1:32
 			r_s2 := a2
 			r_s2:32 := r_s2:32
-			// @loc tree.hydro:4451
+			// @loc tree.hydro:4537
 			t0 = mem64[r_s0]
 			mem64[stack + frame.e0] = t0
 			if r_s1 == 0 then
-				goto .L921
+				goto .L933
 			end
 			t0 = mem64[stack + frame.e0]
 			t0 = mem32[t0 + 32]
 			if r_s1 <u t0 then
-				goto .L920
+				goto .L932
 			end
-			.L921:
+			.L933:
 			t0 = 0
-			goto .L919
-			.L920:
+			goto .L931
+			.L932:
 			a0 = mem64[stack + frame.e0]
 			a1 := r_s1
 			invoke dom._node_at
 			t0 := r0
-			.L919:
+			.L931:
 			r_s1 := t0
-			// @loc tree.hydro:4452
+			// @loc tree.hydro:4538
 			t0 := r_s1
 			if t0 == 0 then
-				// @loc tree.hydro:4453
+				// @loc tree.hydro:4539
 				r0 = 0
-				goto .L918
+				goto .L930
 			end
-			// @loc tree.hydro:4455
+			// @loc tree.hydro:4541
 			t0 = mem64[r_s0]
 			mem64[stack + frame.e0] = t0
 			t0 = mem16[r_s1 + 2]
@@ -23723,27 +24105,27 @@ _node_name_ci_eq_atom:
 			invoke dom.atom_str
 			r_s1 := r0
 			r_s3 := r1
-			// @loc tree.hydro:4456
+			// @loc tree.hydro:4542
 			t0 = mem64[r_s0]
 			a0 := t0
 			a1 := r_s2
 			invoke dom.atom_str
 			r_s0 := r0
 			r_s2 := r1
-			// @loc tree.hydro:4457
+			// @loc tree.hydro:4543
 			a0 := r_s1
 			a1 := r_s3
 			a2 := r_s0
 			a3 := r_s2
 			invoke _ci_bytes_eq
-			.L918:
+			.L930:
 		end
 		ret
 	end
 
-// @hydro-local _is_foreign_breakout p const*Parser tree.hydro 4460 1 0 0 8 7
-// @hydro-local _is_foreign_breakout a u32 tree.hydro 4460 1 1 0 4 7
-// @loc tree.hydro:4460
+// @hydro-local _is_foreign_breakout p const*Parser tree.hydro 4546 1 0 0 8 7
+// @hydro-local _is_foreign_breakout a u32 tree.hydro 4546 1 1 0 4 7
+// @loc tree.hydro:4546
 align 4
 _is_foreign_breakout:
 	do
@@ -23755,7 +24137,7 @@ _is_foreign_breakout:
 			r_s0 := a0
 			r_s1 := a1
 			r_s1:32 := r_s1:32
-			// @loc tree.hydro:4461
+			// @loc tree.hydro:4547
 			a0 := r_s1
 			invoke tables.atom_flags
 			t0 := r0
@@ -23763,54 +24145,54 @@ _is_foreign_breakout:
 			t1 = 128
 			t0 &= t1
 			if t0 ~= 0 then
-				// @loc tree.hydro:4462
+				// @loc tree.hydro:4548
 				r0 = 1
-				goto .L922
+				goto .L934
 			end
-			// @loc tree.hydro:4464
+			// @loc tree.hydro:4550
 			if r_s1 == 46 then
-				// @loc tree.hydro:4465
+				// @loc tree.hydro:4551
 				a0 := r_s0
 				a1 = 267
 				invoke _tok_has_attr
 				t0 := r0
 				if t0 ~= 0 then
-					goto .L924
+					goto .L936
 				end
 				a0 := r_s0
 				a1 = 287
 				invoke _tok_has_attr
 				t0 := r0
 				if t0 ~= 0 then
-					goto .L924
+					goto .L936
 				end
 				a0 := r_s0
 				a1 = 373
 				invoke _tok_has_attr
 				t0 := r0
 				if t0 == 0 then
-					goto .L923
+					goto .L935
 				end
-				.L924:
-				// @loc tree.hydro:4467
+				.L936:
+				// @loc tree.hydro:4553
 				r0 = 1
-				goto .L922
-				.L923:
+				goto .L934
+				.L935:
 			end
-			// @loc tree.hydro:4470
+			// @loc tree.hydro:4556
 			r0 = 0
-			.L922:
+			.L934:
 		end
 		ret
 	end
 
-// @hydro-local _foreign_breakout p *Parser tree.hydro 4473 1 0 0 8 7
-// @hydro-local _foreign_breakout target u32 tree.hydro 4474 1 3 0 4 6
-// @hydro-local _foreign_breakout i i32 tree.hydro 4475 1 1 0 4 6
-// @hydro-local _foreign_breakout node u32 tree.hydro 4477 1 2 0 4 6
-// @hydro-local _foreign_breakout ns u32 tree.hydro 4478 1 4 0 4 6
-// @hydro-local _foreign_breakout _ u32 tree.hydro 4487 1 1 0 4 6
-// @loc tree.hydro:4473
+// @hydro-local _foreign_breakout p *Parser tree.hydro 4559 1 0 0 8 7
+// @hydro-local _foreign_breakout target u32 tree.hydro 4560 1 3 0 4 6
+// @hydro-local _foreign_breakout i i32 tree.hydro 4561 1 1 0 4 6
+// @hydro-local _foreign_breakout node u32 tree.hydro 4563 1 2 0 4 6
+// @hydro-local _foreign_breakout ns u32 tree.hydro 4564 1 4 0 4 6
+// @hydro-local _foreign_breakout _ u32 tree.hydro 4573 1 1 0 4 6
+// @loc tree.hydro:4559
 align 4
 _foreign_breakout:
 	do
@@ -23820,21 +24202,21 @@ _foreign_breakout:
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
 		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64, e2: u64), align 16
 			r_s0 := a0
-			// @loc tree.hydro:4474
+			// @loc tree.hydro:4560
 			r_s3 = 0
-			// @loc tree.hydro:4475
-			t0 = mem32[r_s0 + 576]
+			// @loc tree.hydro:4561
+			t0 = mem32[r_s0 + 600]
 			t0 = sext32(t0)
 			t0 -= 1
 			t0 = sext32(t0)
 			r_s1 := t0
-			// @loc tree.hydro:4476
-			.L926:
+			// @loc tree.hydro:4562
+			.L938:
 			if r_s1 <s 0 then
-				goto .L927
+				goto .L939
 			end
-			// @loc tree.hydro:4477
-			t0 = mem64[r_s0 + 568]
+			// @loc tree.hydro:4563
+			t0 = mem64[r_s0 + 592]
 			mem64[stack + frame.e0] = t0
 			t0 := r_s1
 			t0 <<= 3
@@ -23842,11 +24224,11 @@ _foreign_breakout:
 			t0 += t1
 			t0 = mem32[t0]
 			r_s2 := t0
-			// @loc tree.hydro:4478
+			// @loc tree.hydro:4564
 			t0 := r_s1
 			t0:32 := t0:32
 			mem64[stack + frame.e0] = t0
-			t0 = mem64[r_s0 + 568]
+			t0 = mem64[r_s0 + 592]
 			mem64[stack + frame.e1] = t0
 			t0 = mem64[stack + frame.e0]
 			t0 <<= 3
@@ -23855,82 +24237,82 @@ _foreign_breakout:
 			t0 = mem32[t0 + 4]
 			t0 >>= 16
 			r_s4 := t0
-			// @loc tree.hydro:4479
+			// @loc tree.hydro:4565
 			if r_s4 == 0 then
-				goto .L929
+				goto .L941
 			end
 			a0 := r_s0
 			a1 := r_s2
 			invoke _is_mathml_text_ip
 			t0 := r0
 			if t0 ~= 0 then
-				goto .L929
+				goto .L941
 			end
 			a0 := r_s0
 			a1 := r_s2
 			invoke _is_html_ip
 			t0 := r0
 			if t0 == 0 then
-				goto .L928
+				goto .L940
 			end
-			.L929:
-			// @loc tree.hydro:4480
+			.L941:
+			// @loc tree.hydro:4566
 			r_s3 := r_s2
-			// @loc tree.hydro:4481
-			goto .L927
-			.L928:
-			// @loc tree.hydro:4483
+			// @loc tree.hydro:4567
+			goto .L939
+			.L940:
+			// @loc tree.hydro:4569
 			r_s1 -= 1
 			r_s1 = sext32(r_s1)
-			goto .L926
-			.L927:
-			// @loc tree.hydro:4485
+			goto .L938
+			.L939:
+			// @loc tree.hydro:4571
 			if r_s3 ~= 0 then
-				// @loc tree.hydro:4486
-				.L930:
-				t0 = mem32[r_s0 + 576]
+				// @loc tree.hydro:4572
+				.L942:
+				t0 = mem32[r_s0 + 600]
 				if t0 <=u 0 then
-					goto .L931
+					goto .L943
 				end
-				t0 = mem32[r_s0 + 576]
+				t0 = mem32[r_s0 + 600]
 				if t0 == 0 then
 					t0 = 0
-					goto .L932
+					goto .L944
 				end
-				t0 = mem64[r_s0 + 568]
+				t0 = mem64[r_s0 + 592]
 				mem64[stack + frame.e0] = t0
-				t0 = mem32[r_s0 + 576]
+				t0 = mem32[r_s0 + 600]
 				t0 -= 1
 				t0:32 := t0:32
 				t0 <<= 3
 				t1 = mem64[stack + frame.e0]
 				t0 += t1
 				t0 = mem32[t0]
-				.L932:
+				.L944:
 				if t0 == r_s3 then
-					goto .L931
+					goto .L943
 				end
-				// @loc tree.hydro:4487
-				t0 = mem32[r_s0 + 576]
+				// @loc tree.hydro:4573
+				t0 = mem32[r_s0 + 600]
 				if t0 == 0 then
 					t0 = 0
-					goto .L933
+					goto .L945
 				end
-				t0 = mem32[r_s0 + 576]
+				t0 = mem32[r_s0 + 600]
 				t0 -= 1
 				t0:32 := t0:32
-				mem32[r_s0 + 576] = t0
-				t0 = mem64[r_s0 + 568]
+				mem32[r_s0 + 600] = t0
+				t0 = mem64[r_s0 + 592]
 				mem64[stack + frame.e2] = t0
-				t0 = mem32[r_s0 + 576]
+				t0 = mem32[r_s0 + 600]
 				t0 <<= 3
 				t1 = mem64[stack + frame.e2]
 				t0 += t1
 				t0 = mem32[t0]
 				mem64[stack + frame.e0] = t0
-				t0 = mem64[r_s0 + 568]
+				t0 = mem64[r_s0 + 592]
 				mem64[stack + frame.e2] = t0
-				t0 = mem32[r_s0 + 576]
+				t0 = mem32[r_s0 + 600]
 				t0 <<= 3
 				t1 = mem64[stack + frame.e2]
 				t0 += t1
@@ -23940,38 +24322,38 @@ _foreign_breakout:
 				a1 = mem64[stack + frame.e1]
 				invoke _oe_track_sub
 				t0 = mem64[stack + frame.e0]
-				.L933:
+				.L945:
 				r_s1 := t0
-				goto .L930
-				.L931:
+				goto .L942
+				.L943:
 			end
-			// @loc tree.hydro:4490
+			// @loc tree.hydro:4576
 			t0 = 1
-			mem8[r_s0 + 677] = t0
-			// @loc tree.hydro:4491
+			mem8[r_s0 + 701] = t0
+			// @loc tree.hydro:4577
 			t0 = 1
-			mem8[r_s0 + 676] = t0
-			.L925:
+			mem8[r_s0 + 700] = t0
+			.L937:
 		end
 		ret
 	end
 
-// @hydro-local _process_foreign p *Parser tree.hydro 4494 1 0 0 8 7
-// @hydro-local _process_foreign k u32 tree.hydro 4495 1 1 0 4 6
-// @hydro-local _process_foreign a u32 tree.hydro 4521 1 2 0 4 6
-// @hydro-local _process_foreign acn u32 tree.hydro 4527 1 2 0 4 6
-// @hydro-local _process_foreign ns u32 tree.hydro 4528 1 3 0 4 6
-// @hydro-local _process_foreign an *dom.DomNode tree.hydro 4530 1 2 0 8 6
-// @hydro-local _process_foreign el u32 tree.hydro 4535 0 0 0 4 2
-// @hydro-local _process_foreign _ u32 tree.hydro 4537 0 0 8 4 2
-// @hydro-local _process_foreign a u32 tree.hydro 4542 1 4 0 4 6
-// @hydro-local _process_foreign cn u32 tree.hydro 4548 1 1 0 4 6
-// @hydro-local _process_foreign cnn *dom.DomNode tree.hydro 4552 1 2 0 8 6
-// @hydro-local _process_foreign _ u32 tree.hydro 4554 0 0 16 4 2
-// @hydro-local _process_foreign idx i32 tree.hydro 4564 1 2 0 4 6
-// @hydro-local _process_foreign node u32 tree.hydro 4576 1 3 0 4 6
-// @hydro-local _process_foreign popped u32 tree.hydro 4579 1 1 0 4 6
-// @loc tree.hydro:4494
+// @hydro-local _process_foreign p *Parser tree.hydro 4580 1 0 0 8 7
+// @hydro-local _process_foreign k u32 tree.hydro 4581 1 1 0 4 6
+// @hydro-local _process_foreign a u32 tree.hydro 4608 1 2 0 4 6
+// @hydro-local _process_foreign acn u32 tree.hydro 4614 1 2 0 4 6
+// @hydro-local _process_foreign ns u32 tree.hydro 4615 1 3 0 4 6
+// @hydro-local _process_foreign an *dom.DomNode tree.hydro 4617 1 2 0 8 6
+// @hydro-local _process_foreign el u32 tree.hydro 4622 0 0 0 4 2
+// @hydro-local _process_foreign _ u32 tree.hydro 4624 0 0 8 4 2
+// @hydro-local _process_foreign a u32 tree.hydro 4629 1 4 0 4 6
+// @hydro-local _process_foreign cn u32 tree.hydro 4635 1 1 0 4 6
+// @hydro-local _process_foreign cnn *dom.DomNode tree.hydro 4639 1 2 0 8 6
+// @hydro-local _process_foreign _ u32 tree.hydro 4641 0 0 16 4 2
+// @hydro-local _process_foreign idx i32 tree.hydro 4651 1 2 0 4 6
+// @hydro-local _process_foreign node u32 tree.hydro 4663 1 3 0 4 6
+// @hydro-local _process_foreign popped u32 tree.hydro 4666 1 1 0 4 6
+// @loc tree.hydro:4580
 align 4
 _process_foreign:
 	do
@@ -23981,37 +24363,37 @@ _process_foreign:
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
 		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l6: u64, l7: u64, l11: u64, e0: u64, e1: u64, e2: u64), align 16
 			r_s0 := a0
-			// @loc tree.hydro:4495
+			// @loc tree.hydro:4581
 			t0 := r_s0
-			t0 += 480
+			t0 += 504
 			t0 = mem32[t0]
 			r_s1 := t0
-			// @loc tree.hydro:4496
+			// @loc tree.hydro:4582
 			if r_s1 == 5 then
-				// @loc tree.hydro:4497
-				t0 = mem32[r_s0 + 696]
+				// @loc tree.hydro:4583
+				t0 = mem32[r_s0 + 720]
 				if t0 ~= 1 then
-					goto .L935
+					goto .L947
 				end
-				t0 = mem64[r_s0 + 688]
+				t0 = mem64[r_s0 + 712]
 				t0 = mem8[t0]
 				if t0 ~= 0 then
-					goto .L935
+					goto .L947
 				end
-				// @loc tree.hydro:4498
+				// @loc tree.hydro:4584
 				a0 := r_s0
 				a1 = 65533
 				invoke _insert_cp
-				// @loc tree.hydro:4499
-				goto .L934
-				.L935:
-				// @loc tree.hydro:4501
-				t0 = mem32[r_s0 + 696]
+				// @loc tree.hydro:4585
+				goto .L946
+				.L947:
+				// @loc tree.hydro:4587
+				t0 = mem32[r_s0 + 720]
 				if t0 ~= 1 then
 					t0 = 0
-					goto .L936
+					goto .L948
 				end
-				t0 = mem64[r_s0 + 688]
+				t0 = mem64[r_s0 + 712]
 				t0 = mem8[t0]
 				mem64[stack + frame.e0] = t0
 				t1 = 9
@@ -24024,7 +24406,7 @@ _process_foreign:
 					movzx @t0:32, r10b
 				end
 				if t0 ~= 0 then
-					goto .L940
+					goto .L952
 				end
 				t0 = mem64[stack + frame.e0]
 				t1 = 10
@@ -24036,9 +24418,9 @@ _process_foreign:
 					sete r10b
 					movzx @t0:32, r10b
 				end
-				.L940:
+				.L952:
 				if t0 ~= 0 then
-					goto .L939
+					goto .L951
 				end
 				t0 = mem64[stack + frame.e0]
 				t1 = 12
@@ -24050,9 +24432,9 @@ _process_foreign:
 					sete r10b
 					movzx @t0:32, r10b
 				end
-				.L939:
+				.L951:
 				if t0 ~= 0 then
-					goto .L938
+					goto .L950
 				end
 				t0 = mem64[stack + frame.e0]
 				t1 = 13
@@ -24064,9 +24446,9 @@ _process_foreign:
 					sete r10b
 					movzx @t0:32, r10b
 				end
-				.L938:
+				.L950:
 				if t0 ~= 0 then
-					goto .L937
+					goto .L949
 				end
 				t0 = mem64[stack + frame.e0]
 				t1 = 32
@@ -24078,129 +24460,133 @@ _process_foreign:
 					sete r10b
 					movzx @t0:32, r10b
 				end
-				.L937:
-				.L936:
+				.L949:
+				.L948:
 				if t0 ~= 0 then
-					// @loc tree.hydro:4502
-					t0 = mem32[r_s0 + 696]
+					// @loc tree.hydro:4588
+					t0 = mem32[r_s0 + 720]
 					if t0 == 0 then
-						goto .L941
+						goto .L953
 					end
 					a0 := r_s0
-					t0 = mem64[r_s0 + 688]
+					t0 = mem64[r_s0 + 712]
 					a1 := t0
-					t0 = mem32[r_s0 + 696]
+					t0 = mem32[r_s0 + 720]
 					a2 := t0
 					invoke _insert_chars_ptr
-					.L941:
-					// @loc tree.hydro:4503
-					goto .L934
+					.L953:
+					// @loc tree.hydro:4589
+					goto .L946
 				end
-				// @loc tree.hydro:4505
-				t0 = mem32[r_s0 + 696]
+				// @loc tree.hydro:4591
+				t0 = mem32[r_s0 + 720]
 				if t0 == 0 then
-					goto .L942
+					goto .L954
 				end
 				a0 := r_s0
-				t0 = mem64[r_s0 + 688]
+				t0 = mem64[r_s0 + 712]
 				a1 := t0
-				t0 = mem32[r_s0 + 696]
+				t0 = mem32[r_s0 + 720]
 				a2 := t0
 				invoke _insert_chars_ptr
-				.L942:
-				// @loc tree.hydro:4506
+				.L954:
+				// @loc tree.hydro:4592
 				t0 = 0
-				mem8[r_s0 + 672] = t0
-				// @loc tree.hydro:4507
-				goto .L934
+				mem8[r_s0 + 696] = t0
+				// @loc tree.hydro:4593
+				goto .L946
 			end
-			// @loc tree.hydro:4509
+			// @loc tree.hydro:4595
 			if r_s1 == 3 then
-				// @loc tree.hydro:4510
+				// @loc tree.hydro:4596
 				a0 := r_s0
 				invoke _insert_comment
-				// @loc tree.hydro:4511
-				goto .L934
+				// @loc tree.hydro:4597
+				goto .L946
 			end
-			// @loc tree.hydro:4513
+			// @loc tree.hydro:4599
 			if r_s1 == 6 then
-				// @loc tree.hydro:4514
+				// @loc tree.hydro:4600
 				a0 := r_s0
 				invoke _insert_pi
-				// @loc tree.hydro:4515
-				goto .L934
+				// @loc tree.hydro:4601
+				goto .L946
 			end
-			// @loc tree.hydro:4517
+			// @loc tree.hydro:4603
 			if r_s1 == 4 then
-				// @loc tree.hydro:4518
-				goto .L934
+				// @loc tree.hydro:4604
+				a0 := r_s0
+				a1 = 22
+				invoke _tree_err
+				// @loc tree.hydro:4605
+				goto .L946
 			end
-			// @loc tree.hydro:4520
+			// @loc tree.hydro:4607
 			if r_s1 == 1 then
-				// @loc tree.hydro:4521
+				// @loc tree.hydro:4608
 				t0 := r_s0
-				t0 += 480
+				t0 += 504
 				t0 = mem32[t0 + 8]
 				r_s2 := t0
-				// @loc tree.hydro:4522
+				// @loc tree.hydro:4609
 				a0 := r_s0
 				a1 := r_s2
 				invoke _is_foreign_breakout
 				t0 := r0
 				if t0 ~= 0 then
-					// @loc tree.hydro:4523
+					// @loc tree.hydro:4610
 					a0 := r_s0
 					invoke _foreign_breakout
-					// @loc tree.hydro:4524
-					goto .L934
+					// @loc tree.hydro:4611
+					goto .L946
 				end
-				// @loc tree.hydro:4527
-				t0 = mem8[r_s0 + 675]
+				// @loc tree.hydro:4614
+				t0 = mem8[r_s0 + 699]
 				if t0 == 0 then
-					goto .L944
+					goto .L956
 				end
-				t0 = mem32[r_s0 + 576]
+				t0 = mem32[r_s0 + 600]
 				if t0 ~= 1 then
-					goto .L944
+					goto .L956
 				end
-				t0 = mem32[r_s0 + 664]
-				goto .L943
-				.L944:
+				t0 = mem32[r_s0 + 688]
+				goto .L955
+				.L956:
 				a0 := r_s0
 				invoke _current_node
 				t0 := r0
 				t0:32 := t0:32
-				.L943:
+				.L955:
 				r_s2 := t0
-				// @loc tree.hydro:4528
+				// @loc tree.hydro:4615
 				r_s3 = 0
-				// @loc tree.hydro:4529
+				// @loc tree.hydro:4616
 				if r_s2 ~= 0 then
-					// @loc tree.hydro:4530
+					// @loc tree.hydro:4617
 					t0 = mem64[r_s0]
 					mem64[stack + frame.e0] = t0
 					if r_s2 == 0 then
-						goto .L947
+						goto .L959
 					end
 					t0 = mem64[stack + frame.e0]
 					t0 = mem32[t0 + 32]
 					if r_s2 <u t0 then
-						goto .L946
+						goto .L958
 					end
-					.L947:
+					.L959:
 					t0 = 0
-					goto .L945
-					.L946:
+					goto .L957
+					.L958:
 					a0 = mem64[stack + frame.e0]
 					a1 := r_s2
 					invoke dom._node_at
 					t0 := r0
-					.L945:
+					.L957:
 					r_s2 := t0
-					// @loc tree.hydro:4531
+					// @loc tree.hydro:4618
 					t0 := r_s2
 					if t0 ~= 0 then
-						// @loc tree.hydro:4532
+						// @loc tree.hydro:4619
 						t0 = mem16[r_s2]
 						t0 >>= 3
 						t0 &= 7
@@ -24208,39 +24594,39 @@ _process_foreign:
 						r_s3 := t0
 					end
 				end
-				// @loc tree.hydro:4535
+				// @loc tree.hydro:4622
 				a0 := r_s0
 				a1 := r_s3
 				invoke _insert_el_for_token
 				t0 := r0
 				t0:32 := t0:32
 				mem64[stack + frame.l6] = t0
-				// @loc tree.hydro:4536
+				// @loc tree.hydro:4623
 				t0 := r_s0
-				t0 += 480
+				t0 += 504
 				t0 = mem32[t0 + 4]
 				if t0 ~= 0 then
-					// @loc tree.hydro:4537
-					t0 = mem32[r_s0 + 576]
+					// @loc tree.hydro:4624
+					t0 = mem32[r_s0 + 600]
 					if t0 == 0 then
 						t0 = 0
-						goto .L948
+						goto .L960
 					end
-					t0 = mem32[r_s0 + 576]
+					t0 = mem32[r_s0 + 600]
 					t0 -= 1
 					t0:32 := t0:32
-					mem32[r_s0 + 576] = t0
-					t0 = mem64[r_s0 + 568]
+					mem32[r_s0 + 600] = t0
+					t0 = mem64[r_s0 + 592]
 					mem64[stack + frame.e2] = t0
-					t0 = mem32[r_s0 + 576]
+					t0 = mem32[r_s0 + 600]
 					t0 <<= 3
 					t1 = mem64[stack + frame.e2]
 					t0 += t1
 					t0 = mem32[t0]
 					mem64[stack + frame.e0] = t0
-					t0 = mem64[r_s0 + 568]
+					t0 = mem64[r_s0 + 592]
 					mem64[stack + frame.e2] = t0
-					t0 = mem32[r_s0 + 576]
+					t0 = mem32[r_s0 + 600]
 					t0 <<= 3
 					t1 = mem64[stack + frame.e2]
 					t0 += t1
@@ -24250,45 +24636,45 @@ _process_foreign:
 					a1 = mem64[stack + frame.e1]
 					invoke _oe_track_sub
 					t0 = mem64[stack + frame.e0]
-					.L948:
+					.L960:
 					mem64[stack + frame.l7] = t0
 				end
-				// @loc tree.hydro:4539
-				goto .L934
+				// @loc tree.hydro:4626
+				goto .L946
 			end
-			// @loc tree.hydro:4541
+			// @loc tree.hydro:4628
 			if r_s1 == 2 then
-				// @loc tree.hydro:4542
+				// @loc tree.hydro:4629
 				t0 := r_s0
-				t0 += 480
+				t0 += 504
 				t0 = mem32[t0 + 8]
 				r_s4 := t0
-				// @loc tree.hydro:4543
-				t0 = mem32[r_s0 + 576]
+				// @loc tree.hydro:4630
+				t0 = mem32[r_s0 + 600]
 				if t0 == 0 then
-					// @loc tree.hydro:4544
-					goto .L934
+					// @loc tree.hydro:4631
+					goto .L946
 				end
-				// @loc tree.hydro:4547
+				// @loc tree.hydro:4634
 				if r_s4 == 111 then
-					// @loc tree.hydro:4548
-					t0 = mem32[r_s0 + 576]
+					// @loc tree.hydro:4635
+					t0 = mem32[r_s0 + 600]
 					if t0 == 0 then
 						t0 = 0
-						goto .L949
+						goto .L961
 					end
-					t0 = mem64[r_s0 + 568]
+					t0 = mem64[r_s0 + 592]
 					mem64[stack + frame.e0] = t0
-					t0 = mem32[r_s0 + 576]
+					t0 = mem32[r_s0 + 600]
 					t0 -= 1
 					t0:32 := t0:32
 					t0 <<= 3
 					t1 = mem64[stack + frame.e0]
 					t0 += t1
 					t0 = mem32[t0]
-					.L949:
+					.L961:
 					r_s1 := t0
-					// @loc tree.hydro:4549
+					// @loc tree.hydro:4636
 					t0 = mem64[r_s0]
 					a0 := t0
 					a1 := r_s1
@@ -24297,24 +24683,24 @@ _process_foreign:
 					t0 := r0
 					if t0 ~= 0 then
 					else
-						// @loc tree.hydro:4552
+						// @loc tree.hydro:4639
 						t0 = mem64[r_s0]
 						a0 := t0
 						a1 := r_s1
 						invoke dom.node
 						t0 := r0
 						r_s2 := t0
-						// @loc tree.hydro:4553
+						// @loc tree.hydro:4640
 						t0 := r_s2
 						if t0 == 0 then
-							goto .L950
+							goto .L962
 						end
 						t0 = mem16[r_s2]
 						t0 >>= 3
 						t0 &= 7
 						t0 = zext16(t0)
 						if t0 ~= 1 then
-							goto .L950
+							goto .L962
 						end
 						a0 := r_s0
 						a1 := r_s1
@@ -24322,42 +24708,42 @@ _process_foreign:
 						invoke _node_name_ci_eq_atom
 						t0 := r0
 						if t0 == 0 then
-							goto .L950
+							goto .L962
 						end
-						// @loc tree.hydro:4554
+						// @loc tree.hydro:4641
 						a0 := r_s0
 						invoke _oe_pop
 						t0 := r0
 						t0:32 := t0:32
 						mem64[stack + frame.l11] = t0
-						// @loc tree.hydro:4555
-						goto .L934
-						.L950:
+						// @loc tree.hydro:4642
+						goto .L946
+						.L962:
 					end
 				end
-				// @loc tree.hydro:4559
+				// @loc tree.hydro:4646
 				if r_s4 == 20 then
-					goto .L952
+					goto .L964
 				end
 				if r_s4 ~= 97 then
-					goto .L951
+					goto .L963
 				end
-				.L952:
-				// @loc tree.hydro:4560
+				.L964:
+				// @loc tree.hydro:4647
 				a0 := r_s0
 				invoke _foreign_breakout
-				// @loc tree.hydro:4561
-				goto .L934
-				.L951:
-				// @loc tree.hydro:4564
-				t0 = mem32[r_s0 + 576]
+				// @loc tree.hydro:4648
+				goto .L946
+				.L963:
+				// @loc tree.hydro:4651
+				t0 = mem32[r_s0 + 600]
 				t0 = sext32(t0)
 				t0 -= 1
 				t0 = sext32(t0)
 				r_s2 := t0
-				// @loc tree.hydro:4566
+				// @loc tree.hydro:4653
 				a0 := r_s0
-				t0 = mem64[r_s0 + 568]
+				t0 = mem64[r_s0 + 592]
 				mem64[stack + frame.e0] = t0
 				t0 := r_s2
 				t0 <<= 3
@@ -24368,24 +24754,24 @@ _process_foreign:
 				invoke _is_template_node
 				t0 := r0
 				if t0 ~= 0 then
-					// @loc tree.hydro:4567
+					// @loc tree.hydro:4654
 					if r_s4 == 130 then
-						// @loc tree.hydro:4568
+						// @loc tree.hydro:4655
 						a0 := r_s0
 						invoke _mode_in_head
-						// @loc tree.hydro:4569
-						goto .L934
+						// @loc tree.hydro:4656
+						goto .L946
 					end
 				end
-				// @loc tree.hydro:4572
-				.L953:
-				// @loc tree.hydro:4573
+				// @loc tree.hydro:4659
+				.L965:
+				// @loc tree.hydro:4660
 				if r_s2 <=s 0 then
-					// @loc tree.hydro:4574
-					goto .L934
+					// @loc tree.hydro:4661
+					goto .L946
 				end
-				// @loc tree.hydro:4576
-				t0 = mem64[r_s0 + 568]
+				// @loc tree.hydro:4663
+				t0 = mem64[r_s0 + 592]
 				mem64[stack + frame.e0] = t0
 				t0 := r_s2
 				t0 <<= 3
@@ -24393,43 +24779,43 @@ _process_foreign:
 				t0 += t1
 				t0 = mem32[t0]
 				r_s3 := t0
-				// @loc tree.hydro:4577
+				// @loc tree.hydro:4664
 				a0 := r_s0
 				a1 := r_s3
 				a2 := r_s4
 				invoke _node_name_ci_eq_atom
 				t0 := r0
 				if t0 ~= 0 then
-					// @loc tree.hydro:4578
-					.L955:
-					t0 = mem32[r_s0 + 576]
+					// @loc tree.hydro:4665
+					.L967:
+					t0 = mem32[r_s0 + 600]
 					if t0 <=u 0 then
-						goto .L956
+						goto .L968
 					end
-					// @loc tree.hydro:4579
+					// @loc tree.hydro:4666
 					a0 := r_s0
 					invoke _oe_pop
 					t0 := r0
 					t0:32 := t0:32
 					r_s1 := t0
-					// @loc tree.hydro:4580
+					// @loc tree.hydro:4667
 					if r_s1 == r_s3 then
-						// @loc tree.hydro:4581
-						goto .L956
+						// @loc tree.hydro:4668
+						goto .L968
 					end
-					goto .L955
-					.L956:
-					// @loc tree.hydro:4584
-					goto .L934
+					goto .L967
+					.L968:
+					// @loc tree.hydro:4671
+					goto .L946
 				end
-				// @loc tree.hydro:4586
+				// @loc tree.hydro:4673
 				r_s2 -= 1
 				r_s2 = sext32(r_s2)
-				// @loc tree.hydro:4587
+				// @loc tree.hydro:4674
 				t0 := r_s2
 				t0:32 := t0:32
 				mem64[stack + frame.e0] = t0
-				t0 = mem64[r_s0 + 568]
+				t0 = mem64[r_s0 + 592]
 				mem64[stack + frame.e1] = t0
 				t0 = mem64[stack + frame.e0]
 				t0 <<= 3
@@ -24438,12 +24824,12 @@ _process_foreign:
 				t0 = mem32[t0 + 4]
 				t0 >>= 16
 				if t0 ~= 0 then
-					// @loc tree.hydro:4588
-					goto .L953
+					// @loc tree.hydro:4675
+					goto .L965
 				end
-				// @loc tree.hydro:4591
+				// @loc tree.hydro:4678
 				a0 := r_s0
-				t0 = mem64[r_s0 + 568]
+				t0 = mem64[r_s0 + 592]
 				mem64[stack + frame.e0] = t0
 				t0 := r_s2
 				t0 <<= 3
@@ -24454,38 +24840,38 @@ _process_foreign:
 				invoke _is_template_node
 				t0 := r0
 				if t0 ~= 0 then
-					// @loc tree.hydro:4592
+					// @loc tree.hydro:4679
 					if r_s4 == 130 then
-						// @loc tree.hydro:4593
+						// @loc tree.hydro:4680
 						a0 := r_s0
 						invoke _mode_in_head
-						// @loc tree.hydro:4594
-						goto .L934
+						// @loc tree.hydro:4681
+						goto .L946
 					end
 				end
-				// @loc tree.hydro:4597
+				// @loc tree.hydro:4684
 				t0 = 1
-				mem8[r_s0 + 677] = t0
-				// @loc tree.hydro:4598
+				mem8[r_s0 + 701] = t0
+				// @loc tree.hydro:4685
 				t0 = 1
-				mem8[r_s0 + 676] = t0
-				// @loc tree.hydro:4599
-				goto .L934
-				goto .L953
-				.L954:
-				// @loc tree.hydro:4601
+				mem8[r_s0 + 700] = t0
+				// @loc tree.hydro:4686
+				goto .L946
+				goto .L965
+				.L966:
+				// @loc tree.hydro:4688
 			end
-			.L934:
+			.L946:
 		end
 		ret
 	end
 
-// @hydro-local _use_foreign p const*Parser tree.hydro 4606 1 0 0 8 7
-// @hydro-local _use_foreign acn u32 tree.hydro 4613 1 1 0 4 6
-// @hydro-local _use_foreign n *dom.DomNode tree.hydro 4617 1 2 0 8 6
-// @hydro-local _use_foreign ns u32 tree.hydro 4621 1 3 0 4 6
-// @hydro-local _use_foreign a u32 tree.hydro 4625 1 2 0 4 6
-// @loc tree.hydro:4606
+// @hydro-local _use_foreign p const*Parser tree.hydro 4693 1 0 0 8 7
+// @hydro-local _use_foreign acn u32 tree.hydro 4700 1 1 0 4 6
+// @hydro-local _use_foreign n *dom.DomNode tree.hydro 4704 1 2 0 8 6
+// @hydro-local _use_foreign ns u32 tree.hydro 4708 1 3 0 4 6
+// @hydro-local _use_foreign a u32 tree.hydro 4712 1 2 0 4 6
+// @loc tree.hydro:4693
 align 4
 _use_foreign:
 	do
@@ -24495,201 +24881,201 @@ _use_foreign:
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
 		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(e0: u64), align 16
 			r_s0 := a0
-			// @loc tree.hydro:4607
-			t0 = mem16[r_s0 + 628]
+			// @loc tree.hydro:4694
+			t0 = mem16[r_s0 + 652]
 			if t0 ~= 0 then
-				goto .L958
+				goto .L970
 			end
-			t0 = mem8[r_s0 + 682]
+			t0 = mem8[r_s0 + 706]
 			if t0 ~= 0 then
-				goto .L958
+				goto .L970
 			end
-			// @loc tree.hydro:4608
+			// @loc tree.hydro:4695
 			r0 = 0
-			goto .L957
-			.L958:
-			// @loc tree.hydro:4610
-			t0 = mem32[r_s0 + 576]
+			goto .L969
+			.L970:
+			// @loc tree.hydro:4697
+			t0 = mem32[r_s0 + 600]
 			if t0 == 0 then
-				// @loc tree.hydro:4611
+				// @loc tree.hydro:4698
 				r0 = 0
-				goto .L957
+				goto .L969
 			end
-			// @loc tree.hydro:4613
-			t0 = mem8[r_s0 + 675]
+			// @loc tree.hydro:4700
+			t0 = mem8[r_s0 + 699]
 			if t0 == 0 then
-				goto .L960
+				goto .L972
 			end
-			t0 = mem32[r_s0 + 576]
+			t0 = mem32[r_s0 + 600]
 			if t0 ~= 1 then
-				goto .L960
+				goto .L972
 			end
-			t0 = mem32[r_s0 + 664]
-			goto .L959
-			.L960:
+			t0 = mem32[r_s0 + 688]
+			goto .L971
+			.L972:
 			a0 := r_s0
 			invoke _current_node
 			t0 := r0
 			t0:32 := t0:32
-			.L959:
+			.L971:
 			r_s1 := t0
-			// @loc tree.hydro:4614
+			// @loc tree.hydro:4701
 			if r_s1 == 0 then
-				// @loc tree.hydro:4615
+				// @loc tree.hydro:4702
 				r0 = 0
-				goto .L957
+				goto .L969
 			end
-			// @loc tree.hydro:4617
+			// @loc tree.hydro:4704
 			t0 = mem64[r_s0]
 			mem64[stack + frame.e0] = t0
 			if r_s1 == 0 then
-				goto .L963
+				goto .L975
 			end
 			t0 = mem64[stack + frame.e0]
 			t0 = mem32[t0 + 32]
 			if r_s1 <u t0 then
-				goto .L962
+				goto .L974
 			end
-			.L963:
+			.L975:
 			t0 = 0
-			goto .L961
-			.L962:
+			goto .L973
+			.L974:
 			a0 = mem64[stack + frame.e0]
 			a1 := r_s1
 			invoke dom._node_at
 			t0 := r0
-			.L961:
+			.L973:
 			r_s2 := t0
-			// @loc tree.hydro:4618
+			// @loc tree.hydro:4705
 			t0 := r_s2
 			if t0 == 0 then
-				// @loc tree.hydro:4619
+				// @loc tree.hydro:4706
 				r0 = 0
-				goto .L957
+				goto .L969
 			end
-			// @loc tree.hydro:4621
+			// @loc tree.hydro:4708
 			t0 = mem16[r_s2]
 			t0 >>= 3
 			t0 &= 7
 			t0 = zext16(t0)
 			r_s3 := t0
-			// @loc tree.hydro:4622
+			// @loc tree.hydro:4709
 			if r_s3 == 0 then
-				// @loc tree.hydro:4623
+				// @loc tree.hydro:4710
 				r0 = 0
-				goto .L957
+				goto .L969
 			end
-			// @loc tree.hydro:4625
+			// @loc tree.hydro:4712
 			t0 = mem16[r_s2 + 2]
 			r_s2 := t0
-			// @loc tree.hydro:4626
+			// @loc tree.hydro:4713
 			a0 := r_s0
 			a1 := r_s1
 			invoke _is_mathml_text_ip
 			t0 := r0
 			if t0 ~= 0 then
-				// @loc tree.hydro:4627
+				// @loc tree.hydro:4714
 				t0 := r_s0
-				t0 += 480
+				t0 += 504
 				t0 = mem32[t0]
 				if t0 == 1 then
-					// @loc tree.hydro:4628
+					// @loc tree.hydro:4715
 					t0 := r_s0
-					t0 += 480
+					t0 += 504
 					t0 = mem32[t0 + 8]
 					if t0 == 210 then
-						goto .L964
+						goto .L976
 					end
 					t0 := r_s0
-					t0 += 480
+					t0 += 504
 					t0 = mem32[t0 + 8]
 					if t0 == 234 then
-						goto .L964
+						goto .L976
 					end
-					// @loc tree.hydro:4629
+					// @loc tree.hydro:4716
 					r0 = 0
-					goto .L957
-					.L964:
+					goto .L969
+					.L976:
 				end
-				// @loc tree.hydro:4632
+				// @loc tree.hydro:4719
 				t0 := r_s0
-				t0 += 480
+				t0 += 504
 				t0 = mem32[t0]
 				if t0 == 5 then
-					// @loc tree.hydro:4633
+					// @loc tree.hydro:4720
 					r0 = 0
-					goto .L957
+					goto .L969
 				end
 			end
-			// @loc tree.hydro:4636
+			// @loc tree.hydro:4723
 			if r_s3 ~= 2 then
-				goto .L965
+				goto .L977
 			end
 			if r_s2 ~= 204 then
-				goto .L965
+				goto .L977
 			end
-			// @loc tree.hydro:4637
+			// @loc tree.hydro:4724
 			t0 := r_s0
-			t0 += 480
+			t0 += 504
 			t0 = mem32[t0]
 			if t0 ~= 1 then
-				goto .L966
+				goto .L978
 			end
 			t0 := r_s0
-			t0 += 480
+			t0 += 504
 			t0 = mem32[t0 + 8]
 			if t0 ~= 126 then
-				goto .L966
+				goto .L978
 			end
-			// @loc tree.hydro:4638
+			// @loc tree.hydro:4725
 			r0 = 0
-			goto .L957
-			.L966:
-			.L965:
-			// @loc tree.hydro:4641
+			goto .L969
+			.L978:
+			.L977:
+			// @loc tree.hydro:4728
 			a0 := r_s0
 			a1 := r_s1
 			invoke _is_html_ip
 			t0 := r0
 			if t0 ~= 0 then
-				// @loc tree.hydro:4642
+				// @loc tree.hydro:4729
 				t0 := r_s0
-				t0 += 480
+				t0 += 504
 				t0 = mem32[t0]
 				if t0 == 1 then
-					goto .L968
+					goto .L980
 				end
 				t0 := r_s0
-				t0 += 480
+				t0 += 504
 				t0 = mem32[t0]
 				if t0 ~= 5 then
-					goto .L967
+					goto .L979
 				end
-				.L968:
-				// @loc tree.hydro:4643
+				.L980:
+				// @loc tree.hydro:4730
 				r0 = 0
-				goto .L957
-				.L967:
+				goto .L969
+				.L979:
 			end
-			// @loc tree.hydro:4646
+			// @loc tree.hydro:4733
 			t0 := r_s0
-			t0 += 480
+			t0 += 504
 			t0 = mem32[t0]
 			if t0 == 0 then
-				// @loc tree.hydro:4647
+				// @loc tree.hydro:4734
 				r0 = 0
-				goto .L957
+				goto .L969
 			end
-			// @loc tree.hydro:4649
+			// @loc tree.hydro:4736
 			r0 = 1
-			.L957:
+			.L969:
 		end
 		ret
 	end
 
-// @hydro-local _process_html_mode p *Parser tree.hydro 4652 1 0 0 8 7
-// @hydro-local _process_html_mode m u16 tree.hydro 4653 1 1 0 2 6
-// @loc tree.hydro:4652
+// @hydro-local _process_html_mode p *Parser tree.hydro 4739 1 0 0 8 7
+// @hydro-local _process_html_mode m u16 tree.hydro 4740 1 1 0 2 6
+// @loc tree.hydro:4739
 align 4
 _process_html_mode:
 	do
@@ -24699,136 +25085,136 @@ _process_html_mode:
 		let r_s0 @ abi.s0, r_s1 @ abi.s1
 		frame save abi.lr, abi.s0, abi.s1, align 16
 			r_s0 := a0
-			// @loc tree.hydro:4653
-			t0 = mem16[r_s0 + 472]
+			// @loc tree.hydro:4740
+			t0 = mem16[r_s0 + 496]
 			r_s1 := t0
-			// @loc tree.hydro:4654
+			// @loc tree.hydro:4741
 			if r_s1 == 0 then
-				// @loc tree.hydro:4655
+				// @loc tree.hydro:4742
 				a0 := r_s0
 				invoke _mode_initial
 			else
-				// @loc tree.hydro:4656
+				// @loc tree.hydro:4743
 				if r_s1 == 1 then
-					// @loc tree.hydro:4657
+					// @loc tree.hydro:4744
 					a0 := r_s0
 					invoke _mode_before_html
 				else
-					// @loc tree.hydro:4658
+					// @loc tree.hydro:4745
 					if r_s1 == 2 then
-						// @loc tree.hydro:4659
+						// @loc tree.hydro:4746
 						a0 := r_s0
 						invoke _mode_before_head
 					else
-						// @loc tree.hydro:4660
+						// @loc tree.hydro:4747
 						if r_s1 == 3 then
-							// @loc tree.hydro:4661
+							// @loc tree.hydro:4748
 							a0 := r_s0
 							invoke _mode_in_head
 						else
-							// @loc tree.hydro:4662
+							// @loc tree.hydro:4749
 							if r_s1 == 4 then
-								// @loc tree.hydro:4663
+								// @loc tree.hydro:4750
 								a0 := r_s0
 								invoke _mode_in_head_noscript
 							else
-								// @loc tree.hydro:4664
+								// @loc tree.hydro:4751
 								if r_s1 == 5 then
-									// @loc tree.hydro:4665
+									// @loc tree.hydro:4752
 									a0 := r_s0
 									invoke _mode_after_head
 								else
-									// @loc tree.hydro:4666
+									// @loc tree.hydro:4753
 									if r_s1 == 6 then
-										// @loc tree.hydro:4667
+										// @loc tree.hydro:4754
 										a0 := r_s0
 										invoke _mode_in_body
 									else
-										// @loc tree.hydro:4668
+										// @loc tree.hydro:4755
 										if r_s1 == 7 then
-											// @loc tree.hydro:4669
+											// @loc tree.hydro:4756
 											a0 := r_s0
 											invoke _mode_text
 										else
-											// @loc tree.hydro:4670
+											// @loc tree.hydro:4757
 											if r_s1 == 8 then
-												// @loc tree.hydro:4671
+												// @loc tree.hydro:4758
 												a0 := r_s0
 												invoke _mode_in_table
 											else
-												// @loc tree.hydro:4672
+												// @loc tree.hydro:4759
 												if r_s1 == 9 then
-													// @loc tree.hydro:4673
+													// @loc tree.hydro:4760
 													a0 := r_s0
 													invoke _mode_in_table_text
 												else
-													// @loc tree.hydro:4674
+													// @loc tree.hydro:4761
 													if r_s1 == 10 then
-														// @loc tree.hydro:4675
+														// @loc tree.hydro:4762
 														a0 := r_s0
 														invoke _mode_in_caption
 													else
-														// @loc tree.hydro:4676
+														// @loc tree.hydro:4763
 														if r_s1 == 11 then
-															// @loc tree.hydro:4677
+															// @loc tree.hydro:4764
 															a0 := r_s0
 															invoke _mode_in_column_group
 														else
-															// @loc tree.hydro:4678
+															// @loc tree.hydro:4765
 															if r_s1 == 12 then
-																// @loc tree.hydro:4679
+																// @loc tree.hydro:4766
 																a0 := r_s0
 																invoke _mode_in_table_body
 															else
-																// @loc tree.hydro:4680
+																// @loc tree.hydro:4767
 																if r_s1 == 13 then
-																	// @loc tree.hydro:4681
+																	// @loc tree.hydro:4768
 																	a0 := r_s0
 																	invoke _mode_in_row
 																else
-																	// @loc tree.hydro:4682
+																	// @loc tree.hydro:4769
 																	if r_s1 == 14 then
-																		// @loc tree.hydro:4683
+																		// @loc tree.hydro:4770
 																		a0 := r_s0
 																		invoke _mode_in_cell
 																	else
-																		// @loc tree.hydro:4684
+																		// @loc tree.hydro:4771
 																		if r_s1 == 15 then
-																			// @loc tree.hydro:4685
+																			// @loc tree.hydro:4772
 																			a0 := r_s0
 																			invoke _mode_in_template
 																		else
-																			// @loc tree.hydro:4686
+																			// @loc tree.hydro:4773
 																			if r_s1 == 16 then
-																				// @loc tree.hydro:4687
+																				// @loc tree.hydro:4774
 																				a0 := r_s0
 																				invoke _mode_after_body
 																			else
-																				// @loc tree.hydro:4688
+																				// @loc tree.hydro:4775
 																				if r_s1 == 17 then
-																					// @loc tree.hydro:4689
+																					// @loc tree.hydro:4776
 																					a0 := r_s0
 																					invoke _mode_in_frameset
 																				else
-																					// @loc tree.hydro:4690
+																					// @loc tree.hydro:4777
 																					if r_s1 == 18 then
-																						// @loc tree.hydro:4691
+																						// @loc tree.hydro:4778
 																						a0 := r_s0
 																						invoke _mode_after_frameset
 																					else
-																						// @loc tree.hydro:4692
+																						// @loc tree.hydro:4779
 																						if r_s1 == 19 then
-																							// @loc tree.hydro:4693
+																							// @loc tree.hydro:4780
 																							a0 := r_s0
 																							invoke _mode_after_after_body
 																						else
-																							// @loc tree.hydro:4694
+																							// @loc tree.hydro:4781
 																							if r_s1 == 20 then
-																								// @loc tree.hydro:4695
+																								// @loc tree.hydro:4782
 																								a0 := r_s0
 																								invoke _mode_after_after_frameset
 																							else
-																								// @loc tree.hydro:4697
+																								// @loc tree.hydro:4784
 																								a0 := r_s0
 																								invoke _stop_parsing
 																							end
@@ -24852,16 +25238,16 @@ _process_html_mode:
 					end
 				end
 			end
-			.L969:
+			.L981:
 		end
 		ret
 	end
 
-// @hydro-local parser_init p *Parser tree.hydro 4705 1 0 0 8 7
-// @hydro-local parser_init doc *dom.Doc tree.hydro 4705 1 1 0 8 7
-// @hydro-local parser_init scripting u32 tree.hydro 4705 1 2 0 4 7
-// @hydro-local parser_init r u32 tree.hydro 4715 1 3 0 4 6
-// @loc tree.hydro:4705
+// @hydro-local parser_init p *Parser tree.hydro 4792 1 0 0 8 7
+// @hydro-local parser_init doc *dom.Doc tree.hydro 4792 1 1 0 8 7
+// @hydro-local parser_init scripting u32 tree.hydro 4792 1 2 0 4 7
+// @hydro-local parser_init r u32 tree.hydro 4802 1 3 0 4 6
+// @loc tree.hydro:4792
 align 4
 parser_init:
 	do
@@ -24874,17 +25260,17 @@ parser_init:
 			r_s1 := a1
 			r_s2 := a2
 			r_s2:32 := r_s2:32
-			// @loc tree.hydro:4706
+			// @loc tree.hydro:4793
 			t0 := r_s0
 			a0 := t0
-			t0 = 704
+			t0 = 736
 			a1 := t0
 			invoke mem.zero
 			t0 := r0
-			// @loc tree.hydro:4707
+			// @loc tree.hydro:4794
 			t0 := r_s1
 			mem64[r_s0] = t0
-			// @loc tree.hydro:4708
+			// @loc tree.hydro:4795
 			t0 := r_s2
 			t1 = 0
 			if_arch aarch64
@@ -24895,33 +25281,33 @@ parser_init:
 				setne r10b
 				movzx @t0:32, r10b
 			end
-			mem8[r_s0 + 674] = t0
-			// @loc tree.hydro:4709
+			mem8[r_s0 + 698] = t0
+			// @loc tree.hydro:4796
 			t0 = 0
-			mem16[r_s0 + 472] = t0
-			// @loc tree.hydro:4710
+			mem16[r_s0 + 496] = t0
+			// @loc tree.hydro:4797
 			t0 = 0
-			mem16[r_s0 + 474] = t0
-			// @loc tree.hydro:4711
+			mem16[r_s0 + 498] = t0
+			// @loc tree.hydro:4798
 			t0 = 1
-			mem8[r_s0 + 672] = t0
-			// @loc tree.hydro:4712
+			mem8[r_s0 + 696] = t0
+			// @loc tree.hydro:4799
 			t0 = 1
-			mem8[r_s0 + 685] = t0
-			// @loc tree.hydro:4713
+			mem8[r_s0 + 709] = t0
+			// @loc tree.hydro:4800
 			t0 = 0
 			t0 = zext8(t0)
-			mem8[r_s0 + 684] = t0
-			// @loc tree.hydro:4714
+			mem8[r_s0 + 708] = t0
+			// @loc tree.hydro:4801
 			t0 = mem32[r_s1 + 64]
 			if t0 ~= 0 then
-				goto .L971
+				goto .L983
 			end
 			t0 = mem32[r_s1 + 32]
 			if t0 ~= 1 then
-				goto .L971
+				goto .L983
 			end
-			// @loc tree.hydro:4715
+			// @loc tree.hydro:4802
 			a0 := r_s1
 			a1 = 1
 			a2 = 0
@@ -24930,20 +25316,20 @@ parser_init:
 			t0 := r0
 			t0:32 := t0:32
 			r_s3 := t0
-			// @loc tree.hydro:4716
+			// @loc tree.hydro:4803
 			if r_s3 == 0 then
-				// @loc tree.hydro:4717
+				// @loc tree.hydro:4804
 				t0 = 1
-				mem8[r_s0 + 680] = t0
-				// @loc tree.hydro:4718
+				mem8[r_s0 + 704] = t0
+				// @loc tree.hydro:4805
 				r0 = 2
-				goto .L970
+				goto .L982
 			end
-			// @loc tree.hydro:4720
+			// @loc tree.hydro:4807
 			t0 := r_s3
 			mem32[r_s1 + 64] = t0
-			.L971:
-			// @loc tree.hydro:4722
+			.L983:
+			// @loc tree.hydro:4809
 			t0 := r_s0
 			t0 += 8
 			a0 := t0
@@ -24951,31 +25337,31 @@ parser_init:
 			invoke tk.tok_init
 			t0 := r0
 			t0:32 := t0:32
-			// @loc tree.hydro:4723
+			// @loc tree.hydro:4810
 			t0 := r_s0
 			t0 += 8
 			t0 += 56
 			t1 := t0
 			t0 := r_s2
 			mem32[t1] = t0
-			.L972:
-			// @loc tree.hydro:4724
+			.L984:
+			// @loc tree.hydro:4811
 			t0 := r_s0
 			t0 += 8
 			t0 += 63
 			t1 := t0
 			t0 = 1
 			mem8[t1] = t0
-			.L973:
-			// @loc tree.hydro:4725
+			.L985:
+			// @loc tree.hydro:4812
 			r0 = 0
-			.L970:
+			.L982:
 		end
 		ret
 	end
 
-// @hydro-local parser_destroy p *Parser tree.hydro 4728 1 0 0 8 7
-// @loc tree.hydro:4728
+// @hydro-local parser_destroy p *Parser tree.hydro 4815 1 0 0 8 7
+// @loc tree.hydro:4815
 align 4
 parser_destroy:
 	do
@@ -24985,77 +25371,77 @@ parser_destroy:
 		let r_s0 @ abi.s0
 		frame save abi.lr, abi.s0, locals(e0: u64, e1: u64, e2: u64), align 16
 			r_s0 := a0
-			// @loc tree.hydro:4729
-			t0 = mem32[r_s0 + 580]
+			// @loc tree.hydro:4816
+			t0 = mem32[r_s0 + 604]
 			if t0 >u 0 then
-				// @loc tree.hydro:4730
+				// @loc tree.hydro:4817
 				t0 = mem64[r_s0]
 				mem64[stack + frame.e0] = t0
-				t0 = mem64[r_s0 + 568]
+				t0 = mem64[r_s0 + 592]
 				mem64[stack + frame.e1] = t0
-				t0 = mem32[r_s0 + 580]
+				t0 = mem32[r_s0 + 604]
 				t0 <<= 3
 				mem64[stack + frame.e2] = t0
 				a0 = mem64[stack + frame.e0]
 				a1 = mem64[stack + frame.e1]
 				a2 = mem64[stack + frame.e2]
 				invoke dom._doc_free
-				.L975:
+				.L987:
 			end
-			// @loc tree.hydro:4732
-			t0 = mem32[r_s0 + 596]
+			// @loc tree.hydro:4819
+			t0 = mem32[r_s0 + 620]
 			if t0 >u 0 then
-				// @loc tree.hydro:4733
+				// @loc tree.hydro:4820
 				t0 = mem64[r_s0]
 				mem64[stack + frame.e0] = t0
-				t0 = mem64[r_s0 + 584]
+				t0 = mem64[r_s0 + 608]
 				mem64[stack + frame.e1] = t0
-				t0 = mem32[r_s0 + 596]
+				t0 = mem32[r_s0 + 620]
 				t0 <<= 4
 				mem64[stack + frame.e2] = t0
 				a0 = mem64[stack + frame.e0]
 				a1 = mem64[stack + frame.e1]
 				a2 = mem64[stack + frame.e2]
 				invoke dom._doc_free
-				.L976:
+				.L988:
 			end
-			// @loc tree.hydro:4735
-			t0 = mem32[r_s0 + 612]
+			// @loc tree.hydro:4822
+			t0 = mem32[r_s0 + 636]
 			if t0 >u 0 then
-				// @loc tree.hydro:4736
+				// @loc tree.hydro:4823
 				t0 = mem64[r_s0]
 				mem64[stack + frame.e0] = t0
-				t0 = mem64[r_s0 + 600]
+				t0 = mem64[r_s0 + 624]
 				mem64[stack + frame.e1] = t0
-				t0 = mem32[r_s0 + 612]
+				t0 = mem32[r_s0 + 636]
 				t0 <<= 2
 				mem64[stack + frame.e2] = t0
 				a0 = mem64[stack + frame.e0]
 				a1 = mem64[stack + frame.e1]
 				a2 = mem64[stack + frame.e2]
 				invoke dom._doc_free
-				.L977:
+				.L989:
 			end
-			// @loc tree.hydro:4738
-			t0 = mem32[r_s0 + 624]
+			// @loc tree.hydro:4825
+			t0 = mem32[r_s0 + 648]
 			if t0 >u 0 then
-				// @loc tree.hydro:4739
+				// @loc tree.hydro:4826
 				t0 = mem64[r_s0]
 				mem64[stack + frame.e0] = t0
-				t0 = mem64[r_s0 + 616]
+				t0 = mem64[r_s0 + 640]
 				mem64[stack + frame.e1] = t0
-				t0 = mem32[r_s0 + 624]
+				t0 = mem32[r_s0 + 648]
 				t0 <<= 4
 				mem64[stack + frame.e2] = t0
 				a0 = mem64[stack + frame.e0]
 				a1 = mem64[stack + frame.e1]
 				a2 = mem64[stack + frame.e2]
 				invoke dom._doc_free
-				.L978:
+				.L990:
 			end
-			// @loc tree.hydro:4741
+			// @loc tree.hydro:4828
 			t0 := r_s0
-			t0 += 632
+			t0 += 656
 			mem64[stack + frame.e0] = t0
 			t0 = mem64[r_s0]
 			mem64[stack + frame.e1] = t0
@@ -25086,21 +25472,21 @@ parser_destroy:
 			t1 := t0
 			t0 = 0
 			mem64[t1] = t0
-			.L979:
-			// @loc tree.hydro:4742
+			.L991:
+			// @loc tree.hydro:4829
 			t0 := r_s0
 			t0 += 8
 			a0 := t0
 			invoke tk.tok_destroy
-			.L974:
+			.L986:
 		end
 		ret
 	end
 
-// @hydro-local parser_feed p *Parser tree.hydro 4745 1 0 0 8 7
-// @hydro-local parser_feed src const*u8 tree.hydro 4745 1 1 0 8 7
-// @hydro-local parser_feed len u64 tree.hydro 4745 1 2 0 8 7
-// @loc tree.hydro:4745
+// @hydro-local parser_feed p *Parser tree.hydro 4832 1 0 0 8 7
+// @hydro-local parser_feed src const*u8 tree.hydro 4832 1 1 0 8 7
+// @hydro-local parser_feed len u64 tree.hydro 4832 1 2 0 8 7
+// @loc tree.hydro:4832
 align 4
 parser_feed:
 	do
@@ -25112,7 +25498,7 @@ parser_feed:
 			r_s0 := a0
 			r_s1 := a1
 			r_s2 := a2
-			// @loc tree.hydro:4746
+			// @loc tree.hydro:4833
 			t0 := r_s0
 			t0 += 8
 			a0 := t0
@@ -25122,15 +25508,15 @@ parser_feed:
 			t0 := r0
 			t0:32 := t0:32
 			r0 := t0
-			.L980:
+			.L992:
 		end
 		ret
 	end
 
-// @hydro-local parser_feed_borrowed p *Parser tree.hydro 4749 1 0 0 8 7
-// @hydro-local parser_feed_borrowed src const*u8 tree.hydro 4749 1 1 0 8 7
-// @hydro-local parser_feed_borrowed len u64 tree.hydro 4749 1 2 0 8 7
-// @loc tree.hydro:4749
+// @hydro-local parser_feed_borrowed p *Parser tree.hydro 4836 1 0 0 8 7
+// @hydro-local parser_feed_borrowed src const*u8 tree.hydro 4836 1 1 0 8 7
+// @hydro-local parser_feed_borrowed len u64 tree.hydro 4836 1 2 0 8 7
+// @loc tree.hydro:4836
 align 4
 parser_feed_borrowed:
 	do
@@ -25142,7 +25528,7 @@ parser_feed_borrowed:
 			r_s0 := a0
 			r_s1 := a1
 			r_s2 := a2
-			// @loc tree.hydro:4750
+			// @loc tree.hydro:4837
 			t0 := r_s0
 			t0 += 8
 			a0 := t0
@@ -25152,15 +25538,15 @@ parser_feed_borrowed:
 			t0 := r0
 			t0:32 := t0:32
 			r0 := t0
-			.L981:
+			.L993:
 		end
 		ret
 	end
 
-// @hydro-local parser_feed_borrowed_nocr p *Parser tree.hydro 4753 1 0 0 8 7
-// @hydro-local parser_feed_borrowed_nocr src const*u8 tree.hydro 4753 1 1 0 8 7
-// @hydro-local parser_feed_borrowed_nocr len u64 tree.hydro 4753 1 2 0 8 7
-// @loc tree.hydro:4753
+// @hydro-local parser_feed_borrowed_nocr p *Parser tree.hydro 4840 1 0 0 8 7
+// @hydro-local parser_feed_borrowed_nocr src const*u8 tree.hydro 4840 1 1 0 8 7
+// @hydro-local parser_feed_borrowed_nocr len u64 tree.hydro 4840 1 2 0 8 7
+// @loc tree.hydro:4840
 align 4
 parser_feed_borrowed_nocr:
 	do
@@ -25172,7 +25558,7 @@ parser_feed_borrowed_nocr:
 			r_s0 := a0
 			r_s1 := a1
 			r_s2 := a2
-			// @loc tree.hydro:4754
+			// @loc tree.hydro:4841
 			t0 := r_s0
 			t0 += 8
 			a0 := t0
@@ -25182,14 +25568,14 @@ parser_feed_borrowed_nocr:
 			t0 := r0
 			t0:32 := t0:32
 			r0 := t0
-			.L982:
+			.L994:
 		end
 		ret
 	end
 
-// @hydro-local parser_set_max_depth p *Parser tree.hydro 4757 2 0 0 8 7
-// @hydro-local parser_set_max_depth max_depth u32 tree.hydro 4757 2 1 0 4 7
-// @loc tree.hydro:4757
+// @hydro-local parser_set_max_depth p *Parser tree.hydro 4844 2 0 0 8 7
+// @hydro-local parser_set_max_depth max_depth u32 tree.hydro 4844 2 1 0 4 7
+// @loc tree.hydro:4844
 align 4
 parser_set_max_depth:
 	do
@@ -25198,16 +25584,16 @@ parser_set_max_depth:
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s5 @ abi.arg0, r_s6 @ abi.arg1
 		r_s6:32 := r_s6:32
-		// @loc tree.hydro:4758
+		// @loc tree.hydro:4845
 		t0 := r_s6
-		mem32[r_s5 + 700] = t0
-		.L983:
+		mem32[r_s5 + 724] = t0
+		.L995:
 		ret
 	end
 
-// @hydro-local parser_set_allow_declarative_shadow_roots p *Parser tree.hydro 4761 2 0 0 8 7
-// @hydro-local parser_set_allow_declarative_shadow_roots on u32 tree.hydro 4761 2 1 0 4 7
-// @loc tree.hydro:4761
+// @hydro-local parser_set_allow_declarative_shadow_roots p *Parser tree.hydro 4848 2 0 0 8 7
+// @hydro-local parser_set_allow_declarative_shadow_roots on u32 tree.hydro 4848 2 1 0 4 7
+// @loc tree.hydro:4848
 align 4
 parser_set_allow_declarative_shadow_roots:
 	do
@@ -25216,7 +25602,7 @@ parser_set_allow_declarative_shadow_roots:
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s5 @ abi.arg0, r_s6 @ abi.arg1
 		r_s6:32 := r_s6:32
-		// @loc tree.hydro:4762
+		// @loc tree.hydro:4849
 		t0 := r_s6
 		t1 = 0
 		if_arch aarch64
@@ -25227,13 +25613,13 @@ parser_set_allow_declarative_shadow_roots:
 			setne r10b
 			movzx @t0:32, r10b
 		end
-		mem8[r_s5 + 685] = t0
-		.L984:
+		mem8[r_s5 + 709] = t0
+		.L996:
 		ret
 	end
 
-// @hydro-local parser_end p *Parser tree.hydro 4765 1 0 0 8 7
-// @loc tree.hydro:4765
+// @hydro-local parser_end p *Parser tree.hydro 4852 1 0 0 8 7
+// @loc tree.hydro:4852
 align 4
 parser_end:
 	do
@@ -25243,22 +25629,22 @@ parser_end:
 		let r_s0 @ abi.s0
 		frame save abi.lr, abi.s0, locals(e0: u64), align 16
 			r_s0 := a0
-			// @loc tree.hydro:4766
+			// @loc tree.hydro:4853
 			t0 := r_s0
 			t0 += 8
 			t0 += 44
 			t1 := t0
 			t0 = 1
 			mem8[t1] = t0
-			.L986:
-			.L985:
+			.L998:
+			.L997:
 		end
 		ret
 	end
 
-// @hydro-local parser_set_pause_on_script p *Parser tree.hydro 4769 2 0 0 8 7
-// @hydro-local parser_set_pause_on_script on u32 tree.hydro 4769 2 1 0 4 7
-// @loc tree.hydro:4769
+// @hydro-local parser_set_pause_on_script p *Parser tree.hydro 4856 2 0 0 8 7
+// @hydro-local parser_set_pause_on_script on u32 tree.hydro 4856 2 1 0 4 7
+// @loc tree.hydro:4856
 align 4
 parser_set_pause_on_script:
 	do
@@ -25267,7 +25653,7 @@ parser_set_pause_on_script:
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s5 @ abi.arg0, r_s6 @ abi.arg1
 		r_s6:32 := r_s6:32
-		// @loc tree.hydro:4770
+		// @loc tree.hydro:4857
 		t0 := r_s6
 		t1 = 0
 		if_arch aarch64
@@ -25278,13 +25664,13 @@ parser_set_pause_on_script:
 			setne r10b
 			movzx @t0:32, r10b
 		end
-		mem8[r_s5 + 683] = t0
-		.L987:
+		mem8[r_s5 + 707] = t0
+		.L999:
 		ret
 	end
 
-// @hydro-local parser_script_node p const*Parser tree.hydro 4773 2 0 0 8 7
-// @loc tree.hydro:4773
+// @hydro-local parser_script_node p const*Parser tree.hydro 4860 2 0 0 8 7
+// @loc tree.hydro:4860
 align 4
 parser_script_node:
 	do
@@ -25292,17 +25678,17 @@ parser_script_node:
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s5 @ abi.arg0
-		// @loc tree.hydro:4774
-		t0 = mem32[r_s5 + 476]
+		// @loc tree.hydro:4861
+		t0 = mem32[r_s5 + 500]
 		r0 := t0
-		.L988:
+		.L1000:
 		ret
 	end
 
-// @hydro-local parser_insert_input p *Parser tree.hydro 4777 1 0 0 8 7
-// @hydro-local parser_insert_input src const*u8 tree.hydro 4777 1 1 0 8 7
-// @hydro-local parser_insert_input len u64 tree.hydro 4777 1 2 0 8 7
-// @loc tree.hydro:4777
+// @hydro-local parser_insert_input p *Parser tree.hydro 4864 1 0 0 8 7
+// @hydro-local parser_insert_input src const*u8 tree.hydro 4864 1 1 0 8 7
+// @hydro-local parser_insert_input len u64 tree.hydro 4864 1 2 0 8 7
+// @loc tree.hydro:4864
 align 4
 parser_insert_input:
 	do
@@ -25314,7 +25700,7 @@ parser_insert_input:
 			r_s0 := a0
 			r_s1 := a1
 			r_s2 := a2
-			// @loc tree.hydro:4778
+			// @loc tree.hydro:4865
 			t0 := r_s0
 			t0 += 8
 			a0 := t0
@@ -25324,21 +25710,21 @@ parser_insert_input:
 			t0 := r0
 			t0:32 := t0:32
 			r0 := t0
-			.L989:
+			.L1001:
 		end
 		ret
 	end
 
-// @hydro-local parser_fragment_init p *Parser tree.hydro 4781 1 0 0 8 7
-// @hydro-local parser_fragment_init doc *dom.Doc tree.hydro 4781 1 3 0 8 7
-// @hydro-local parser_fragment_init context_ns u32 tree.hydro 4781 1 4 0 4 7
-// @hydro-local parser_fragment_init context_atom u32 tree.hydro 4781 1 1 0 4 7
-// @hydro-local parser_fragment_init scripting u32 tree.hydro 4781 1 2 0 4 7
-// @hydro-local parser_fragment_init ctx u32 tree.hydro 4796 1 2 0 4 6
-// @hydro-local parser_fragment_init st u32 tree.hydro 4803 1 2 0 4 6
-// @hydro-local parser_fragment_init root u32 tree.hydro 4823 1 2 0 4 6
-// @hydro-local parser_fragment_init _ bool tree.hydro 4829 0 0 0 1 2
-// @loc tree.hydro:4781
+// @hydro-local parser_fragment_init p *Parser tree.hydro 4868 1 0 0 8 7
+// @hydro-local parser_fragment_init doc *dom.Doc tree.hydro 4868 1 3 0 8 7
+// @hydro-local parser_fragment_init context_ns u32 tree.hydro 4868 1 4 0 4 7
+// @hydro-local parser_fragment_init context_atom u32 tree.hydro 4868 1 1 0 4 7
+// @hydro-local parser_fragment_init scripting u32 tree.hydro 4868 1 2 0 4 7
+// @hydro-local parser_fragment_init ctx u32 tree.hydro 4883 1 2 0 4 6
+// @hydro-local parser_fragment_init st u32 tree.hydro 4890 1 2 0 4 6
+// @hydro-local parser_fragment_init root u32 tree.hydro 4910 1 2 0 4 6
+// @hydro-local parser_fragment_init _ bool tree.hydro 4916 0 0 0 1 2
+// @loc tree.hydro:4868
 align 4
 parser_fragment_init:
 	do
@@ -25362,17 +25748,17 @@ parser_fragment_init:
 			r_s4:32 := r_s4:32
 			r_s1 := a3
 			r_s1:32 := r_s1:32
-			// @loc tree.hydro:4782
+			// @loc tree.hydro:4869
 			t0 := r_s0
 			a0 := t0
-			t0 = 704
+			t0 = 736
 			a1 := t0
 			invoke mem.zero
 			t0 := r0
-			// @loc tree.hydro:4783
+			// @loc tree.hydro:4870
 			t0 := r_s3
 			mem64[r_s0] = t0
-			// @loc tree.hydro:4784
+			// @loc tree.hydro:4871
 			t0 := r_s2
 			t1 = 0
 			if_arch aarch64
@@ -25383,11 +25769,11 @@ parser_fragment_init:
 				setne r10b
 				movzx @t0:32, r10b
 			end
-			mem8[r_s0 + 674] = t0
-			// @loc tree.hydro:4785
+			mem8[r_s0 + 698] = t0
+			// @loc tree.hydro:4872
 			t0 = 1
-			mem8[r_s0 + 675] = t0
-			// @loc tree.hydro:4786
+			mem8[r_s0 + 699] = t0
+			// @loc tree.hydro:4873
 			t0 := r_s4
 			t1 = 0
 			if_arch aarch64
@@ -25398,24 +25784,24 @@ parser_fragment_init:
 				setne r10b
 				movzx @t0:32, r10b
 			end
-			mem8[r_s0 + 682] = t0
-			// @loc tree.hydro:4787
+			mem8[r_s0 + 706] = t0
+			// @loc tree.hydro:4874
 			t0 = 0
-			mem16[r_s0 + 472] = t0
-			// @loc tree.hydro:4788
+			mem16[r_s0 + 496] = t0
+			// @loc tree.hydro:4875
 			t0 = 0
-			mem16[r_s0 + 474] = t0
-			// @loc tree.hydro:4789
+			mem16[r_s0 + 498] = t0
+			// @loc tree.hydro:4876
 			t0 = 1
-			mem8[r_s0 + 672] = t0
-			// @loc tree.hydro:4790
+			mem8[r_s0 + 696] = t0
+			// @loc tree.hydro:4877
 			t0 = 0
-			mem8[r_s0 + 685] = t0
-			// @loc tree.hydro:4791
+			mem8[r_s0 + 709] = t0
+			// @loc tree.hydro:4878
 			t0 = 0
 			t0 = zext8(t0)
-			mem8[r_s0 + 684] = t0
-			// @loc tree.hydro:4792
+			mem8[r_s0 + 708] = t0
+			// @loc tree.hydro:4879
 			t0 := r_s0
 			t0 += 8
 			a0 := t0
@@ -25423,7 +25809,7 @@ parser_fragment_init:
 			invoke tk.tok_init
 			t0 := r0
 			t0:32 := t0:32
-			// @loc tree.hydro:4793
+			// @loc tree.hydro:4880
 			t0 := r_s0
 			t0 += 8
 			mem64[stack + frame.e0] = t0
@@ -25431,8 +25817,8 @@ parser_fragment_init:
 			t1 := t0
 			t0 := r_s2
 			mem32[t1] = t0
-			.L991:
-			// @loc tree.hydro:4794
+			.L1003:
+			// @loc tree.hydro:4881
 			t0 := r_s0
 			t0 += 8
 			mem64[stack + frame.e0] = t0
@@ -25440,8 +25826,8 @@ parser_fragment_init:
 			t1 := t0
 			t0 = 1
 			mem8[t1] = t0
-			.L992:
-			// @loc tree.hydro:4796
+			.L1004:
+			// @loc tree.hydro:4883
 			a0 := r_s3
 			a1 := r_s4
 			a2 := r_s1
@@ -25449,80 +25835,80 @@ parser_fragment_init:
 			t0 := r0
 			t0:32 := t0:32
 			r_s2 := t0
-			// @loc tree.hydro:4797
+			// @loc tree.hydro:4884
 			if r_s2 == 0 then
-				// @loc tree.hydro:4798
+				// @loc tree.hydro:4885
 				t0 = 1
-				mem8[r_s0 + 680] = t0
-				// @loc tree.hydro:4799
+				mem8[r_s0 + 704] = t0
+				// @loc tree.hydro:4886
 				r0 = 2
-				goto .L990
+				goto .L1002
 			end
-			// @loc tree.hydro:4801
+			// @loc tree.hydro:4888
 			t0 := r_s2
-			mem32[r_s0 + 664] = t0
-			// @loc tree.hydro:4803
+			mem32[r_s0 + 688] = t0
+			// @loc tree.hydro:4890
 			r_s2 = 0
-			// @loc tree.hydro:4804
+			// @loc tree.hydro:4891
 			if r_s4 == 0 then
-				// @loc tree.hydro:4805
+				// @loc tree.hydro:4892
 				if r_s1 == 136 then
-					goto .L994
+					goto .L1006
 				end
 				if r_s1 ~= 131 then
-					goto .L993
+					goto .L1005
 				end
-				.L994:
-				// @loc tree.hydro:4806
+				.L1006:
+				// @loc tree.hydro:4893
 				r_s2 = 1
-				goto .L995
-				.L993:
-				// @loc tree.hydro:4807
+				goto .L1007
+				.L1005:
+				// @loc tree.hydro:4894
 				if r_s1 == 122 then
-					goto .L997
+					goto .L1009
 				end
 				if r_s1 == 145 then
-					goto .L997
+					goto .L1009
 				end
 				if r_s1 == 63 then
-					goto .L997
+					goto .L1009
 				end
 				if r_s1 == 89 then
-					goto .L997
+					goto .L1009
 				end
 				if r_s1 ~= 90 then
-					goto .L996
+					goto .L1008
 				end
-				.L997:
-				// @loc tree.hydro:4810
+				.L1009:
+				// @loc tree.hydro:4897
 				r_s2 = 2
-				goto .L998
-				.L996:
-				// @loc tree.hydro:4811
+				goto .L1010
+				.L1008:
+				// @loc tree.hydro:4898
 				if r_s1 == 111 then
-					// @loc tree.hydro:4812
+					// @loc tree.hydro:4899
 					r_s2 = 3
 				else
-					// @loc tree.hydro:4813
+					// @loc tree.hydro:4900
 					if r_s1 == 91 then
-						// @loc tree.hydro:4814
-						t0 = mem8[r_s0 + 674]
+						// @loc tree.hydro:4901
+						t0 = mem8[r_s0 + 698]
 						if t0 ~= 0 then
-							// @loc tree.hydro:4815
+							// @loc tree.hydro:4902
 							r_s2 = 2
 						end
 					else
-						// @loc tree.hydro:4817
+						// @loc tree.hydro:4904
 						if r_s1 == 100 then
-							// @loc tree.hydro:4818
+							// @loc tree.hydro:4905
 							r_s2 = 4
 						end
 					end
 				end
-				.L998:
-				.L995:
+				.L1010:
+				.L1007:
 			end
-			// @loc tree.hydro:4821
+			// @loc tree.hydro:4908
 			t0 := r_s0
 			t0 += 8
 			mem64[stack + frame.e0] = t0
@@ -25530,8 +25916,8 @@ parser_fragment_init:
 			t1 := t0
 			t0 := r_s2
 			mem32[t1] = t0
-			.L999:
-			// @loc tree.hydro:4823
+			.L1011:
+			// @loc tree.hydro:4910
 			a0 := r_s3
 			a1 = 0
 			a2 = 61
@@ -25539,56 +25925,56 @@ parser_fragment_init:
 			t0 := r0
 			t0:32 := t0:32
 			r_s2 := t0
-			// @loc tree.hydro:4824
+			// @loc tree.hydro:4911
 			if r_s2 == 0 then
-				// @loc tree.hydro:4825
+				// @loc tree.hydro:4912
 				t0 = 1
-				mem8[r_s0 + 680] = t0
-				// @loc tree.hydro:4826
+				mem8[r_s0 + 704] = t0
+				// @loc tree.hydro:4913
 				r0 = 2
-				goto .L990
+				goto .L1002
 			end
-			// @loc tree.hydro:4828
+			// @loc tree.hydro:4915
 			t0 := r_s2
-			mem32[r_s0 + 668] = t0
-			// @loc tree.hydro:4829
+			mem32[r_s0 + 692] = t0
+			// @loc tree.hydro:4916
 			a0 := r_s0
 			a1 := r_s2
 			invoke _oe_push
 			t0 := r0
 			mem64[stack + frame.l8] = t0
-			// @loc tree.hydro:4830
-			t0 = mem8[r_s0 + 680]
+			// @loc tree.hydro:4917
+			t0 = mem8[r_s0 + 704]
 			if t0 ~= 0 then
-				// @loc tree.hydro:4831
+				// @loc tree.hydro:4918
 				r0 = 2
-				goto .L990
+				goto .L1002
 			end
-			// @loc tree.hydro:4833
+			// @loc tree.hydro:4920
 			if r_s4 ~= 0 then
-				goto .L1000
+				goto .L1012
 			end
 			if r_s1 ~= 130 then
-				goto .L1000
+				goto .L1012
 			end
-			// @loc tree.hydro:4834
+			// @loc tree.hydro:4921
 			a0 := r_s0
-			t0 = mem32[r_s0 + 608]
+			t0 = mem32[r_s0 + 632]
 			t0 += 1
 			t0:32 := t0:32
 			a1 := t0
 			invoke _tmpl_reserve
 			t0 := r0
 			if t0 ~= 0 then
-				goto .L1002
+				goto .L1014
 			end
 			t0 = 1
-			mem8[r_s0 + 680] = t0
-			goto .L1001
-			.L1002:
-			t0 = mem64[r_s0 + 600]
+			mem8[r_s0 + 704] = t0
+			goto .L1013
+			.L1014:
+			t0 = mem64[r_s0 + 624]
 			mem64[stack + frame.e0] = t0
-			t0 = mem32[r_s0 + 608]
+			t0 = mem32[r_s0 + 632]
 			t0 <<= 2
 			t1 = mem64[stack + frame.e0]
 			t0 += t1
@@ -25596,34 +25982,34 @@ parser_fragment_init:
 			t0 = 15
 			t1 = mem64[stack + frame.e0]
 			mem32[t1] = t0
-			t0 = mem32[r_s0 + 608]
+			t0 = mem32[r_s0 + 632]
 			t0 += 1
 			t0:32 := t0:32
-			mem32[r_s0 + 608] = t0
-			.L1001:
-			// @loc tree.hydro:4835
-			t0 = mem8[r_s0 + 680]
+			mem32[r_s0 + 632] = t0
+			.L1013:
+			// @loc tree.hydro:4922
+			t0 = mem8[r_s0 + 704]
 			if t0 ~= 0 then
-				// @loc tree.hydro:4836
+				// @loc tree.hydro:4923
 				r0 = 2
-				goto .L990
+				goto .L1002
 			end
-			.L1000:
-			// @loc tree.hydro:4839
+			.L1012:
+			// @loc tree.hydro:4926
 			a0 := r_s0
 			invoke _reset_insertion_mode
-			// @loc tree.hydro:4840
+			// @loc tree.hydro:4927
 			t0 = 0
-			mem32[r_s0 + 660] = t0
-			// @loc tree.hydro:4841
+			mem32[r_s0 + 684] = t0
+			// @loc tree.hydro:4928
 			r0 = 0
-			.L990:
+			.L1002:
 		end
 		ret
 	end
 
-// @hydro-local parser_root_element p const*Parser tree.hydro 4844 2 0 0 8 7
-// @loc tree.hydro:4844
+// @hydro-local parser_root_element p const*Parser tree.hydro 4931 2 0 0 8 7
+// @loc tree.hydro:4931
 align 4
 parser_root_element:
 	do
@@ -25631,19 +26017,110 @@ parser_root_element:
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s5 @ abi.arg0
-		// @loc tree.hydro:4845
-		t0 = mem32[r_s5 + 668]
+		// @loc tree.hydro:4932
+		t0 = mem32[r_s5 + 692]
 		r0 := t0
-		.L1003:
+		.L1015:
 		ret
 	end
 
-// @hydro-local _has_no_nul src const*u8 tree.hydro 4848 2 0 0 8 7
-// @hydro-local _has_no_nul len u64 tree.hydro 4848 2 1 0 8 7
-// @hydro-local _has_no_nul i u64 tree.hydro 4849 2 3 0 8 6
-// @hydro-local _has_no_nul wp const*u64 tree.hydro 4851 2 2 0 8 6
-// @hydro-local _has_no_nul w u64 tree.hydro 4852 2 2 0 8 6
-// @loc tree.hydro:4848
+// @hydro-local parser_set_error_cb p *Parser tree.hydro 4935 1 0 0 8 7
+// @hydro-local parser_set_error_cb fn_ptr u64 tree.hydro 4935 1 1 0 8 7
+// @hydro-local parser_set_error_cb ctx u64 tree.hydro 4935 1 2 0 8 7
+// @loc tree.hydro:4935
+align 4
+parser_set_error_cb:
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(e0: u64), align 16
+			r_s0 := a0
+			r_s1 := a1
+			r_s2 := a2
+			// @loc tree.hydro:4936
+			t0 := r_s0
+			t0 += 8
+			mem64[stack + frame.e0] = t0
+			t0 += 376
+			t1 := t0
+			t0 := r_s1
+			mem64[t1] = t0
+			t0 = mem64[stack + frame.e0]
+			t0 += 384
+			t1 := t0
+			t0 := r_s2
+			mem64[t1] = t0
+			.L1017:
+			.L1016:
+		end
+		ret
+	end
+
+// @hydro-local parser_set_encoding p *Parser tree.hydro 4939 2 0 0 8 7
+// @hydro-local parser_set_encoding enc_id u32 tree.hydro 4939 2 1 0 4 7
+// @hydro-local parser_set_encoding tentative u32 tree.hydro 4939 2 2 0 4 7
+// @loc tree.hydro:4939
+align 4
+parser_set_encoding:
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s5 @ abi.arg0, r_s6 @ abi.arg1, r_s7 @ abi.arg2
+		r_s6:32 := r_s6:32
+		r_s7:32 := r_s7:32
+		// @loc tree.hydro:4940
+		t0 := r_s6
+		t0 &= 255
+		t0:32 := t0:32
+		t0 = zext8(t0)
+		mem8[r_s5 + 728] = t0
+		// @loc tree.hydro:4941
+		t0 := r_s7
+		t1 = 0
+		if_arch aarch64
+			cmp @t0, @t1
+			cset @t0:32, ne
+		elseif_arch x86
+			cmp @t0, @t1
+			setne r10b
+			movzx @t0:32, r10b
+		end
+		mem8[r_s5 + 710] = t0
+		// @loc tree.hydro:4942
+		t0 = 0
+		mem8[r_s5 + 729] = t0
+		// @loc tree.hydro:4943
+		t0 = 0
+		mem8[r_s5 + 730] = t0
+		.L1018:
+		ret
+	end
+
+// @hydro-local parser_detected_encoding p const*Parser tree.hydro 4946 2 0 0 8 7
+// @loc tree.hydro:4946
+align 4
+parser_detected_encoding:
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s5 @ abi.arg0
+		// @loc tree.hydro:4947
+		t0 = mem8[r_s5 + 729]
+		r0 := t0
+		.L1019:
+		ret
+	end
+
+// @hydro-local _has_no_nul src const*u8 tree.hydro 4950 2 0 0 8 7
+// @hydro-local _has_no_nul len u64 tree.hydro 4950 2 1 0 8 7
+// @hydro-local _has_no_nul i u64 tree.hydro 4951 2 3 0 8 6
+// @hydro-local _has_no_nul wp const*u64 tree.hydro 4953 2 2 0 8 6
+// @hydro-local _has_no_nul w u64 tree.hydro 4954 2 2 0 8 6
+// @loc tree.hydro:4950
 align 4
 _has_no_nul:
 	do
@@ -25652,23 +26129,23 @@ _has_no_nul:
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s5 @ abi.arg0, r_s6 @ abi.arg1, r_s7 @ abi.arg2, r_s8 @ abi.arg3
 		frame locals(e0: u64), align 16
-			// @loc tree.hydro:4849
+			// @loc tree.hydro:4951
 			r_s8 = 0
-			// @loc tree.hydro:4850
-			.L1005:
+			// @loc tree.hydro:4952
+			.L1021:
 			t0 := r_s8
 			t0 += 8
 			if t0 >u r_s6 then
-				goto .L1006
+				goto .L1022
 			end
-			// @loc tree.hydro:4851
+			// @loc tree.hydro:4953
 			t0 := r_s5
 			t0 += r_s8
 			r_s7 := t0
-			// @loc tree.hydro:4852
+			// @loc tree.hydro:4954
 			t0 = mem64[r_s7]
 			r_s7 := t0
-			// @loc tree.hydro:4853
+			// @loc tree.hydro:4955
 			t0 := r_s7
 			movi @t1, 72340172838076673
 			t0 -= t1
@@ -25681,39 +26158,39 @@ _has_no_nul:
 			movi @t1, 9259542123273814144
 			t0 &= t1
 			if t0 ~= 0 then
-				// @loc tree.hydro:4854
+				// @loc tree.hydro:4956
 				r0 = 0
-				goto .L1004
+				goto .L1020
 			end
-			// @loc tree.hydro:4856
+			// @loc tree.hydro:4958
 			r_s8 += 8
-			goto .L1005
-			.L1006:
-			// @loc tree.hydro:4858
-			.L1007:
+			goto .L1021
+			.L1022:
+			// @loc tree.hydro:4960
+			.L1023:
 			if r_s8 >=u r_s6 then
-				goto .L1008
+				goto .L1024
 			end
-			// @loc tree.hydro:4859
+			// @loc tree.hydro:4961
 			t0 = mem8[r_s5 + r_s8]
 			if t0 == 0 then
-				// @loc tree.hydro:4860
+				// @loc tree.hydro:4962
 				r0 = 0
-				goto .L1004
+				goto .L1020
 			end
-			// @loc tree.hydro:4862
+			// @loc tree.hydro:4964
 			r_s8 += 1
-			goto .L1007
-			.L1008:
-			// @loc tree.hydro:4864
+			goto .L1023
+			.L1024:
+			// @loc tree.hydro:4966
 			r0 = 1
-			.L1004:
+			.L1020:
 		end
 		ret
 	end
 
-// @hydro-local _process_one_token_pass p *Parser tree.hydro 4867 1 0 0 8 7
-// @loc tree.hydro:4867
+// @hydro-local _process_one_token_pass p *Parser tree.hydro 4969 1 0 0 8 7
+// @loc tree.hydro:4969
 align 4
 _process_one_token_pass:
 	do
@@ -25723,53 +26200,53 @@ _process_one_token_pass:
 		let r_s0 @ abi.s0
 		frame save abi.lr, abi.s0, align 16
 			r_s0 := a0
-			// @loc tree.hydro:4868
-			t0 = mem8[r_s0 + 677]
+			// @loc tree.hydro:4970
+			t0 = mem8[r_s0 + 701]
 			if t0 ~= 0 then
-				// @loc tree.hydro:4869
+				// @loc tree.hydro:4971
 				t0 = 0
-				mem8[r_s0 + 677] = t0
-				// @loc tree.hydro:4870
+				mem8[r_s0 + 701] = t0
+				// @loc tree.hydro:4972
 				a0 := r_s0
 				invoke _process_html_mode
 			else
-				// @loc tree.hydro:4871
+				// @loc tree.hydro:4973
 				a0 := r_s0
 				invoke _use_foreign
 				t0 := r0
 				if t0 ~= 0 then
-					// @loc tree.hydro:4872
+					// @loc tree.hydro:4974
 					a0 := r_s0
 					invoke _process_foreign
 				else
-					// @loc tree.hydro:4874
+					// @loc tree.hydro:4976
 					a0 := r_s0
 					invoke _process_html_mode
 				end
 			end
-			.L1009:
+			.L1025:
 		end
 		ret
 	end
 
-// @hydro-local parser_run p *Parser tree.hydro 4878 1 0 0 8 7
-// @hydro-local parser_run allow u32 tree.hydro 4889 1 2 0 4 6
-// @hydro-local parser_run acn0 u32 tree.hydro 4890 1 1 0 4 6
-// @hydro-local parser_run an0 *dom.DomNode tree.hydro 4892 1 1 0 8 6
-// @hydro-local parser_run ns0 u32 tree.hydro 4895 1 1 0 4 6
-// @hydro-local parser_run st u32 tree.hydro 4906 1 1 0 4 6
-// @hydro-local parser_run total u64 tree.hydro 4916 0 0 0 8 2
-// @hydro-local parser_run ptr const*u8 tree.hydro 4917 1 4 0 8 6
-// @hydro-local parser_run off64 u64 tree.hydro 4920 1 1 0 8 6
-// @hydro-local parser_run pos u64 tree.hydro 4928 1 2 0 8 6
-// @hydro-local parser_run slice const*u8 tree.hydro 4936 1 1 0 8 6
-// @hydro-local parser_run rem u64 tree.hydro 4937 1 3 0 8 6
-// @hydro-local parser_run b u8 tree.hydro 4962 1 3 0 1 6
-// @hydro-local parser_run clen u64 tree.hydro 4963 1 1 0 8 6
-// @hydro-local parser_run nb u8 tree.hydro 4967 1 3 0 1 6
-// @hydro-local parser_run chunk_done bool tree.hydro 4975 1 3 0 1 6
-// @hydro-local parser_run tok_done bool tree.hydro 5002 1 1 0 1 6
-// @loc tree.hydro:4878
+// @hydro-local parser_run p *Parser tree.hydro 4980 1 0 0 8 7
+// @hydro-local parser_run allow u32 tree.hydro 4992 1 2 0 4 6
+// @hydro-local parser_run acn0 u32 tree.hydro 4993 1 1 0 4 6
+// @hydro-local parser_run an0 *dom.DomNode tree.hydro 4995 1 1 0 8 6
+// @hydro-local parser_run ns0 u32 tree.hydro 4998 1 1 0 4 6
+// @hydro-local parser_run st u32 tree.hydro 5009 1 1 0 4 6
+// @hydro-local parser_run total u64 tree.hydro 5019 0 0 0 8 2
+// @hydro-local parser_run ptr const*u8 tree.hydro 5020 1 4 0 8 6
+// @hydro-local parser_run off64 u64 tree.hydro 5023 1 1 0 8 6
+// @hydro-local parser_run pos u64 tree.hydro 5031 1 2 0 8 6
+// @hydro-local parser_run slice const*u8 tree.hydro 5039 1 1 0 8 6
+// @hydro-local parser_run rem u64 tree.hydro 5040 1 3 0 8 6
+// @hydro-local parser_run b u8 tree.hydro 5065 1 3 0 1 6
+// @hydro-local parser_run clen u64 tree.hydro 5066 1 1 0 8 6
+// @hydro-local parser_run nb u8 tree.hydro 5070 1 3 0 1 6
+// @hydro-local parser_run chunk_done bool tree.hydro 5078 1 3 0 1 6
+// @hydro-local parser_run tok_done bool tree.hydro 5108 1 1 0 1 6
+// @loc tree.hydro:4980
 align 4
 parser_run:
 	do
@@ -25779,101 +26256,104 @@ parser_run:
 		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
 		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l6: u64, e0: u64, e1: u64, e2: u64, e3: u64, e4: u64, e5: u64), align 16
 			r_s0 := a0
-			// @loc tree.hydro:4879
+			// @loc tree.hydro:4981
 			t0 = 0
-			mem32[r_s0 + 476] = t0
-			// @loc tree.hydro:4880
-			.L1011:
-			// @loc tree.hydro:4881
-			t0 = mem8[r_s0 + 680]
+			mem32[r_s0 + 500] = t0
+			// @loc tree.hydro:4982
+			t0 = 0
+			mem8[r_s0 + 730] = t0
+			// @loc tree.hydro:4983
+			.L1027:
+			// @loc tree.hydro:4984
+			t0 = mem8[r_s0 + 704]
 			if t0 ~= 0 then
-				// @loc tree.hydro:4882
+				// @loc tree.hydro:4985
 				r0 = 2
-				goto .L1010
+				goto .L1026
 			end
-			// @loc tree.hydro:4884
-			t0 = mem8[r_s0 + 679]
+			// @loc tree.hydro:4987
+			t0 = mem8[r_s0 + 703]
 			if t0 ~= 0 then
-				// @loc tree.hydro:4885
+				// @loc tree.hydro:4988
 				r0 = 1
-				goto .L1010
+				goto .L1026
 			end
-			// @loc tree.hydro:4888
-			t0 = mem16[r_s0 + 628]
+			// @loc tree.hydro:4991
+			t0 = mem16[r_s0 + 652]
 			if t0 >u 0 then
-				goto .L1014
+				goto .L1030
 			end
-			t0 = mem8[r_s0 + 682]
+			t0 = mem8[r_s0 + 706]
 			if t0 == 0 then
-				goto .L1013
+				goto .L1029
 			end
-			.L1014:
-			// @loc tree.hydro:4889
+			.L1030:
+			// @loc tree.hydro:4992
 			r_s2 = 0
-			// @loc tree.hydro:4890
-			t0 = mem8[r_s0 + 675]
+			// @loc tree.hydro:4993
+			t0 = mem8[r_s0 + 699]
 			if t0 == 0 then
-				goto .L1016
+				goto .L1032
 			end
-			t0 = mem32[r_s0 + 576]
+			t0 = mem32[r_s0 + 600]
 			if t0 ~= 1 then
-				goto .L1016
+				goto .L1032
 			end
-			t0 = mem32[r_s0 + 664]
-			goto .L1015
-			.L1016:
+			t0 = mem32[r_s0 + 688]
+			goto .L1031
+			.L1032:
 			a0 := r_s0
 			invoke _current_node
 			t0 := r0
 			t0:32 := t0:32
-			.L1015:
+			.L1031:
 			r_s1 := t0
-			// @loc tree.hydro:4891
+			// @loc tree.hydro:4994
 			if r_s1 ~= 0 then
-				// @loc tree.hydro:4892
+				// @loc tree.hydro:4995
 				t0 = mem64[r_s0]
 				mem64[stack + frame.e0] = t0
 				if r_s1 == 0 then
-					goto .L1019
+					goto .L1035
 				end
 				t0 = mem64[stack + frame.e0]
 				t0 = mem32[t0 + 32]
 				if r_s1 <u t0 then
-					goto .L1018
+					goto .L1034
 				end
-				.L1019:
+				.L1035:
 				t0 = 0
-				goto .L1017
-				.L1018:
+				goto .L1033
+				.L1034:
 				a0 = mem64[stack + frame.e0]
 				a1 := r_s1
 				invoke dom._node_at
 				t0 := r0
-				.L1017:
+				.L1033:
 				r_s1 := t0
-				// @loc tree.hydro:4893
+				// @loc tree.hydro:4996
 				t0 := r_s1
 				if t0 ~= 0 then
-					// @loc tree.hydro:4894
+					// @loc tree.hydro:4997
 					t0 = mem16[r_s1]
 					t0 &= 7
 					t0 = zext16(t0)
 					if t0 == 2 then
-						// @loc tree.hydro:4895
+						// @loc tree.hydro:4998
 						t0 = mem16[r_s1]
 						t0 >>= 3
 						t0 &= 7
 						t0 = zext16(t0)
 						r_s1 := t0
-						// @loc tree.hydro:4896
+						// @loc tree.hydro:4999
 						if r_s1 ~= 0 then
-							// @loc tree.hydro:4897
+							// @loc tree.hydro:5000
 							r_s2 = 1
 						end
 					end
 				end
 			end
-			// @loc tree.hydro:4902
+			// @loc tree.hydro:5005
 			t0 := r_s0
 			t0 += 8
 			mem64[stack + frame.e0] = t0
@@ -25890,15 +26370,15 @@ parser_run:
 				t0 = 0
 				mem8[t1] = t0
 			end
-			.L1020:
-			goto .L1021
-			.L1013:
-			// @loc tree.hydro:4903
+			.L1036:
+			goto .L1037
+			.L1029:
+			// @loc tree.hydro:5006
 			t0 := r_s0
 			t0 += 8
 			t0 = mem8[t0 + 60]
 			if t0 ~= 0 then
-				// @loc tree.hydro:4904
+				// @loc tree.hydro:5007
 				t0 := r_s0
 				t0 += 8
 				mem64[stack + frame.e0] = t0
@@ -25916,73 +26396,73 @@ parser_run:
 					t0 = 0
 					mem8[t1] = t0
 				end
-				.L1022:
+				.L1038:
 			end
-			.L1021:
-			// @loc tree.hydro:4906
+			.L1037:
+			// @loc tree.hydro:5009
 			t0 := r_s0
 			t0 += 8
 			a0 := t0
 			t0 := r_s0
-			t0 += 480
+			t0 += 504
 			a1 := t0
 			invoke tk.tok_next
 			t0 := r0
 			t0:32 := t0:32
 			r_s1 := t0
-			// @loc tree.hydro:4907
+			// @loc tree.hydro:5010
 			if r_s1 == 0 then
-				// @loc tree.hydro:4908
+				// @loc tree.hydro:5011
 				r0 = 0
-				goto .L1010
+				goto .L1026
 			end
-			// @loc tree.hydro:4910
+			// @loc tree.hydro:5013
 			if r_s1 == 2 then
-				// @loc tree.hydro:4911
+				// @loc tree.hydro:5014
 				t0 = 1
-				mem8[r_s0 + 680] = t0
-				// @loc tree.hydro:4912
+				mem8[r_s0 + 704] = t0
+				// @loc tree.hydro:5015
 				r0 = 2
-				goto .L1010
+				goto .L1026
 			end
-			// @loc tree.hydro:4914
+			// @loc tree.hydro:5017
 			t0 = 0
-			mem8[r_s0 + 676] = t0
-			// @loc tree.hydro:4915
+			mem8[r_s0 + 700] = t0
+			// @loc tree.hydro:5018
 			t0 := r_s0
-			t0 += 480
+			t0 += 504
 			t0 = mem32[t0]
 			if t0 == 5 then
-				// @loc tree.hydro:4916
+				// @loc tree.hydro:5019
 				t0 := r_s0
-				t0 += 480
+				t0 += 504
 				t0 = mem32[t0 + 80]
 				mem64[stack + frame.l6] = t0
-				// @loc tree.hydro:4917
+				// @loc tree.hydro:5020
 				t0 = 0
 				r_s4 := t0
-				// @loc tree.hydro:4918
+				// @loc tree.hydro:5021
 				t0 = mem64[stack + frame.l6]
 				if t0 >u 0 then
-					// @loc tree.hydro:4919
+					// @loc tree.hydro:5022
 					t0 := r_s0
-					t0 += 480
+					t0 += 504
 					t0 = mem32[t0 + 28]
 					if t0 == 1 then
-						// @loc tree.hydro:4920
+						// @loc tree.hydro:5023
 						t0 := r_s0
-						t0 += 480
+						t0 += 504
 						t0 = mem32[t0 + 52]
 						mem64[stack + frame.e0] = t0
 						t0 := r_s0
-						t0 += 480
+						t0 += 504
 						t0 = mem32[t0 + 56]
 						t0 <<= 32
 						t1 := t0
 						t0 = mem64[stack + frame.e0]
 						t0 |= t1
 						r_s1 := t0
-						// @loc tree.hydro:4921
+						// @loc tree.hydro:5024
 						t0 := r_s0
 						t0 += 8
 						t0 += 8
@@ -25990,23 +26470,23 @@ parser_run:
 						t0 += r_s1
 						r_s4 := t0
 					else
-						// @loc tree.hydro:4922
+						// @loc tree.hydro:5025
 						t0 := r_s0
-						t0 += 480
+						t0 += 504
 						t0 = mem32[t0 + 28]
 						if t0 == 2 then
-							// @loc tree.hydro:4923
+							// @loc tree.hydro:5026
 							t0 := r_s0
 							t0 += 8
 							t0 += 312
 							t0 = mem64[t0]
 							r_s4 := t0
 						else
-							// @loc tree.hydro:4925
+							// @loc tree.hydro:5028
 							t0 = mem64[r_s0]
 							mem64[stack + frame.e0] = t0
 							t0 := r_s0
-							t0 += 480
+							t0 += 504
 							t0 = mem32[t0 + 76]
 							mem64[stack + frame.e1] = t0
 							t0 >>= 16
@@ -26018,7 +26498,7 @@ parser_run:
 							t0 = mem64[stack + frame.e2]
 							if t0 >=u t1 then
 								t0 = 0
-								goto .L1023
+								goto .L1039
 							end
 							t0 = mem64[stack + frame.e1]
 							t0 &= 65535
@@ -26038,321 +26518,335 @@ parser_run:
 							t1 := t0
 							t0 = mem64[stack + frame.e5]
 							t0 += t1
-							.L1023:
+							.L1039:
 							r_s4 := t0
 						end
 					end
 				end
-				// @loc tree.hydro:4928
+				// @loc tree.hydro:5031
 				r_s2 = 0
-				// @loc tree.hydro:4929
-				t0 = mem8[r_s0 + 678]
+				// @loc tree.hydro:5032
+				t0 = mem8[r_s0 + 702]
 				if t0 ~= 0 then
-					// @loc tree.hydro:4930
+					// @loc tree.hydro:5033
 					t0 = 0
-					mem8[r_s0 + 678] = t0
-					// @loc tree.hydro:4931
+					mem8[r_s0 + 702] = t0
+					// @loc tree.hydro:5034
 					t0 = mem64[stack + frame.l6]
 					if t0 <=u 0 then
-						goto .L1024
+						goto .L1040
 					end
 					t0 = mem8[r_s4]
 					if t0 ~= 10 then
-						goto .L1024
+						goto .L1040
 					end
-					// @loc tree.hydro:4932
+					// @loc tree.hydro:5035
 					r_s2 = 1
-					.L1024:
+					.L1040:
 				end
-				// @loc tree.hydro:4935
+				// @loc tree.hydro:5038
 				t0 = mem64[stack + frame.l6]
 				if r_s2 >=u t0 then
-					goto .L1025
+					goto .L1041
 				end
-				t0 = mem8[r_s0 + 677]
+				t0 = mem8[r_s0 + 701]
 				if t0 ~= 0 then
-					goto .L1025
+					goto .L1041
 				end
 				a0 := r_s0
 				invoke _use_foreign
 				t0 := r0
 				if t0 ~= 0 then
-					goto .L1025
+					goto .L1041
 				end
-				// @loc tree.hydro:4936
+				// @loc tree.hydro:5039
 				t0 := r_s4
 				t0 += r_s2
 				r_s1 := t0
-				// @loc tree.hydro:4937
+				// @loc tree.hydro:5040
 				t0 = mem64[stack + frame.l6]
 				t0 -= r_s2
 				r_s3 := t0
-				// @loc tree.hydro:4938
-				t0 = mem16[r_s0 + 472]
+				// @loc tree.hydro:5041
+				t0 = mem16[r_s0 + 496]
 				if t0 == 7 then
-					// @loc tree.hydro:4939
+					// @loc tree.hydro:5042
 					a0 := r_s0
 					a1 := r_s1
 					t0 := r_s3
 					t0:32 := t0:32
 					a2 := t0
 					invoke _insert_chars_ptr
-					// @loc tree.hydro:4940
-					t0 = mem8[r_s0 + 680]
+					// @loc tree.hydro:5043
+					t0 = mem8[r_s0 + 704]
 					if t0 ~= 0 then
-						// @loc tree.hydro:4941
+						// @loc tree.hydro:5044
 						r0 = 2
-						goto .L1010
+						goto .L1026
 					end
-					// @loc tree.hydro:4943
-					goto .L1011
+					// @loc tree.hydro:5046
+					goto .L1027
 				end
-				// @loc tree.hydro:4945
-				t0 = mem16[r_s0 + 472]
+				// @loc tree.hydro:5048
+				t0 = mem16[r_s0 + 496]
 				if t0 == 6 then
-					// @loc tree.hydro:4946
+					// @loc tree.hydro:5049
 					t0 := r_s0
-					t0 += 480
+					t0 += 504
 					t0 = mem32[t0 + 28]
 					if t0 == 1 then
-						goto .L1027
+						goto .L1043
 					end
 					a0 := r_s1
 					a1 := r_s3
 					invoke _has_no_nul
 					t0 := r0
 					if t0 == 0 then
-						goto .L1026
+						goto .L1042
 					end
-					.L1027:
-					// @loc tree.hydro:4947
+					.L1043:
+					// @loc tree.hydro:5050
 					a0 := r_s0
 					invoke _reconstruct_afe
-					// @loc tree.hydro:4948
-					t0 = mem8[r_s0 + 672]
+					// @loc tree.hydro:5051
+					t0 = mem8[r_s0 + 696]
 					if t0 ~= 0 then
-						// @loc tree.hydro:4949
+						// @loc tree.hydro:5052
 						a0 := r_s1
 						t0 := r_s3
 						a1 := t0
 						invoke scan.is_all_ascii_ws
 						t0 := r0
 						if t0 ~= 0 then
-							goto .L1028
+							goto .L1044
 						end
-						// @loc tree.hydro:4950
+						// @loc tree.hydro:5053
 						t0 = 0
-						mem8[r_s0 + 672] = t0
-						.L1028:
+						mem8[r_s0 + 696] = t0
+						.L1044:
 					end
-					// @loc tree.hydro:4953
+					// @loc tree.hydro:5056
 					a0 := r_s0
 					a1 := r_s1
 					t0 := r_s3
 					t0:32 := t0:32
 					a2 := t0
 					invoke _insert_chars_ptr
-					// @loc tree.hydro:4954
-					t0 = mem8[r_s0 + 680]
+					// @loc tree.hydro:5057
+					t0 = mem8[r_s0 + 704]
 					if t0 ~= 0 then
-						// @loc tree.hydro:4955
+						// @loc tree.hydro:5058
 						r0 = 2
-						goto .L1010
+						goto .L1026
 					end
-					// @loc tree.hydro:4957
-					goto .L1011
-					.L1026:
+					// @loc tree.hydro:5060
+					goto .L1027
+					.L1042:
 				end
-				.L1025:
-				// @loc tree.hydro:4961
-				.L1029:
+				.L1041:
+				// @loc tree.hydro:5064
+				.L1045:
 				t0 = mem64[stack + frame.l6]
 				if r_s2 >=u t0 then
-					goto .L1030
+					goto .L1046
 				end
-				// @loc tree.hydro:4962
+				// @loc tree.hydro:5065
 				t0 = mem8[r_s4 + r_s2]
 				r_s3 := t0
-				// @loc tree.hydro:4963
+				// @loc tree.hydro:5066
 				r_s1 = 1
-				// @loc tree.hydro:4964
+				// @loc tree.hydro:5067
 				if r_s3 == 0 then
-					goto .L1031
+					goto .L1047
 				end
 				if r_s3 == 9 then
-					goto .L1031
+					goto .L1047
 				end
 				if r_s3 == 10 then
-					goto .L1031
+					goto .L1047
 				end
 				if r_s3 == 12 then
-					goto .L1031
+					goto .L1047
 				end
 				if r_s3 == 13 then
-					goto .L1031
+					goto .L1047
 				end
 				if r_s3 == 32 then
-					goto .L1031
+					goto .L1047
 				end
-				// @loc tree.hydro:4965
+				// @loc tree.hydro:5068
 				r_s1 = 1
-				// @loc tree.hydro:4966
-				.L1032:
+				// @loc tree.hydro:5069
+				.L1048:
 				t0 := r_s2
 				t0 += r_s1
 				t1 = mem64[stack + frame.l6]
 				if t0 >=u t1 then
-					goto .L1033
+					goto .L1049
 				end
-				// @loc tree.hydro:4967
+				// @loc tree.hydro:5070
 				t0 := r_s2
 				t0 += r_s1
 				t0 = mem8[r_s4 + t0]
 				r_s3 := t0
-				// @loc tree.hydro:4968
+				// @loc tree.hydro:5071
 				if r_s3 == 0 then
-					goto .L1035
+					goto .L1051
 				end
 				if r_s3 == 9 then
-					goto .L1036
+					goto .L1052
 				end
 				if r_s3 == 10 then
-					goto .L1036
+					goto .L1052
 				end
 				if r_s3 == 12 then
-					goto .L1036
+					goto .L1052
 				end
 				if r_s3 == 13 then
-					goto .L1036
+					goto .L1052
 				end
 				if r_s3 ~= 32 then
-					goto .L1034
+					goto .L1050
 				end
-				.L1036:
-				.L1035:
-				// @loc tree.hydro:4969
-				goto .L1033
-				.L1034:
-				// @loc tree.hydro:4971
+				.L1052:
+				.L1051:
+				// @loc tree.hydro:5072
+				goto .L1049
+				.L1050:
+				// @loc tree.hydro:5074
 				r_s1 += 1
-				goto .L1032
-				.L1033:
-				.L1031:
-				// @loc tree.hydro:4975
+				goto .L1048
+				.L1049:
+				.L1047:
+				// @loc tree.hydro:5078
 				r_s3 = 0
-				// @loc tree.hydro:4976
+				// @loc tree.hydro:5079
 				t0 := r_s4
 				t0 += r_s2
-				mem64[r_s0 + 688] = t0
-				// @loc tree.hydro:4977
+				mem64[r_s0 + 712] = t0
+				// @loc tree.hydro:5080
 				t0 := r_s1
 				t0:32 := t0:32
-				mem32[r_s0 + 696] = t0
-				// @loc tree.hydro:4978
-				.L1037:
+				mem32[r_s0 + 720] = t0
+				// @loc tree.hydro:5081
+				.L1053:
 				if r_s3 ~= 0 then
-					goto .L1038
+					goto .L1054
 				end
-				// @loc tree.hydro:4979
+				// @loc tree.hydro:5082
 				t0 = 0
-				mem8[r_s0 + 676] = t0
-				// @loc tree.hydro:4980
+				mem8[r_s0 + 700] = t0
+				// @loc tree.hydro:5083
 				a0 := r_s0
 				invoke _process_one_token_pass
-				// @loc tree.hydro:4981
-				t0 = mem8[r_s0 + 680]
+				// @loc tree.hydro:5084
+				t0 = mem8[r_s0 + 704]
 				if t0 ~= 0 then
-					// @loc tree.hydro:4982
+					// @loc tree.hydro:5085
 					r0 = 2
-					goto .L1010
+					goto .L1026
 				end
-				// @loc tree.hydro:4984
-				t0 = mem8[r_s0 + 679]
+				// @loc tree.hydro:5087
+				t0 = mem8[r_s0 + 703]
 				if t0 ~= 0 then
-					// @loc tree.hydro:4985
+					// @loc tree.hydro:5088
 					r0 = 1
-					goto .L1010
+					goto .L1026
 				end
-				// @loc tree.hydro:4987
-				t0 = mem32[r_s0 + 476]
+				// @loc tree.hydro:5090
+				t0 = mem32[r_s0 + 500]
 				if t0 ~= 0 then
-					// @loc tree.hydro:4988
+					// @loc tree.hydro:5091
 					r0 = 3
-					goto .L1010
+					goto .L1026
 				end
-				// @loc tree.hydro:4990
-				t0 = mem8[r_s0 + 676]
+				// @loc tree.hydro:5093
+				t0 = mem8[r_s0 + 730]
 				if t0 ~= 0 then
-					goto .L1039
+					// @loc tree.hydro:5094
+					r0 = 4
+					goto .L1026
 				end
-				// @loc tree.hydro:4991
+				// @loc tree.hydro:5096
+				t0 = mem8[r_s0 + 700]
+				if t0 ~= 0 then
+					goto .L1055
+				end
+				// @loc tree.hydro:5097
 				r_s3 = 1
-				.L1039:
-				goto .L1037
-				.L1038:
-				// @loc tree.hydro:4994
+				.L1055:
+				goto .L1053
+				.L1054:
+				// @loc tree.hydro:5100
 				r_s2 += r_s1
-				goto .L1029
-				.L1030:
-				// @loc tree.hydro:4996
-				goto .L1011
+				goto .L1045
+				.L1046:
+				// @loc tree.hydro:5102
+				goto .L1027
 			end
-			// @loc tree.hydro:4998
-			t0 = mem8[r_s0 + 678]
+			// @loc tree.hydro:5104
+			t0 = mem8[r_s0 + 702]
 			if t0 ~= 0 then
-				// @loc tree.hydro:4999
+				// @loc tree.hydro:5105
 				t0 = 0
-				mem8[r_s0 + 678] = t0
+				mem8[r_s0 + 702] = t0
 			end
-			// @loc tree.hydro:5002
+			// @loc tree.hydro:5108
 			r_s1 = 0
-			// @loc tree.hydro:5003
-			.L1040:
+			// @loc tree.hydro:5109
+			.L1056:
 			if r_s1 ~= 0 then
-				goto .L1041
+				goto .L1057
 			end
-			// @loc tree.hydro:5004
+			// @loc tree.hydro:5110
 			t0 = 0
-			mem8[r_s0 + 676] = t0
-			// @loc tree.hydro:5005
+			mem8[r_s0 + 700] = t0
+			// @loc tree.hydro:5111
 			a0 := r_s0
 			invoke _process_one_token_pass
-			// @loc tree.hydro:5006
-			t0 = mem8[r_s0 + 680]
+			// @loc tree.hydro:5112
+			t0 = mem8[r_s0 + 704]
 			if t0 ~= 0 then
-				// @loc tree.hydro:5007
+				// @loc tree.hydro:5113
 				r0 = 2
-				goto .L1010
+				goto .L1026
 			end
-			// @loc tree.hydro:5009
-			t0 = mem8[r_s0 + 679]
+			// @loc tree.hydro:5115
+			t0 = mem8[r_s0 + 703]
 			if t0 ~= 0 then
-				// @loc tree.hydro:5010
+				// @loc tree.hydro:5116
 				r0 = 1
-				goto .L1010
+				goto .L1026
 			end
-			// @loc tree.hydro:5012
-			t0 = mem32[r_s0 + 476]
+			// @loc tree.hydro:5118
+			t0 = mem32[r_s0 + 500]
 			if t0 ~= 0 then
-				// @loc tree.hydro:5013
+				// @loc tree.hydro:5119
 				r0 = 3
-				goto .L1010
+				goto .L1026
 			end
-			// @loc tree.hydro:5015
-			t0 = mem8[r_s0 + 676]
+			// @loc tree.hydro:5121
+			t0 = mem8[r_s0 + 730]
 			if t0 ~= 0 then
-				goto .L1042
+				// @loc tree.hydro:5122
+				r0 = 4
+				goto .L1026
 			end
-			// @loc tree.hydro:5016
+			// @loc tree.hydro:5124
+			t0 = mem8[r_s0 + 700]
+			if t0 ~= 0 then
+				goto .L1058
+			end
+			// @loc tree.hydro:5125
 			r_s1 = 1
-			.L1042:
-			goto .L1040
-			.L1041:
-			goto .L1011
-			.L1012:
-			// @loc tree.hydro:5020
+			.L1058:
+			goto .L1056
+			.L1057:
+			goto .L1027
+			.L1028:
+			// @loc tree.hydro:5129
 			r0 = 1
-			.L1010:
+			.L1026:
 		end
 		ret
 	end
@@ -26360,41 +26854,43 @@ parser_run:
 end
 
 region rodata
-_hstr_4704:
+_hstr_4795:
 	byte "foreignobject", 0
-_hstr_4717:
+_hstr_4808:
 	byte "desc", 0
-_hstr_4730:
+_hstr_4821:
 	byte "title", 0
-_hstr_4803:
+_hstr_4894:
 	byte "foreignobject", 0
-_hstr_4816:
+_hstr_4907:
 	byte "desc", 0
-_hstr_4829:
+_hstr_4920:
 	byte "title", 0
-_hstr_5253:
+_hstr_5344:
 	byte "foreignobject", 0
-_hstr_5266:
+_hstr_5357:
 	byte "desc", 0
-_hstr_5279:
+_hstr_5370:
 	byte "title", 0
-_hstr_5308:
+_hstr_5399:
 	byte "text/html", 0
-_hstr_5324:
+_hstr_5415:
 	byte "application/xhtml+xml", 0
-_hstr_7434:
+_hstr_7554:
 	byte "html", 0
-_hstr_7482:
+_hstr_7602:
 	byte "http://www.ibm.com/data/dtd/v11/ibmxhtml1-transitional.dtd", 0
-_hstr_8436:
+_hstr_8526:
+	byte "content-type", 0
+_hstr_8717:
 	byte "open", 0
-_hstr_8452:
+_hstr_8733:
 	byte "closed", 0
-_hstr_8551:
+_hstr_8832:
 	byte "manual", 0
-_hstr_11928:
+_hstr_12224:
 	byte "hidden", 0
-_hstr_16063:
+_hstr_16394:
 	byte "hidden", 0
 end
 // @hydro-provenance v1
@@ -26404,10 +26900,10 @@ end
 // @hydro-input kind=hydro path=encoding.hydro ver=1.0.0 blake3=4a021bd09984ca5eebc93e72dab0ec4d86da09fc5d43aaa8ea5756c028014b94
 // @hydro-input kind=hydro path=encoding_defs.hydro ver=1.0.0 blake3=5bc805058eea34bf888530c11dd847803b654ea0a67571c22fac8dfc78f77529
 // @hydro-input kind=asm path=hypertext/cjk_tables.asm ver=1.0.0 blake3=17b9f5a72f3b4682bd46a1273bc08c281893bef3b2057ccc753c040dd3d0b8f7
-// @hydro-input kind=asm path=hypertext/rt.asm ver=1.0.0 blake3=ac52fce7aaadd8d91379d064fe37b4bf3b795d28e2b69e98c8184f4ce99ca6d5
+// @hydro-input kind=asm path=hypertext/rt.asm ver=1.0.0 blake3=331b539b06a6b2b88ceaed18727290eb290416a0e186ffade065076f2012cea7
 // @hydro-input kind=asm path=hypertext/scan.asm ver=1.0.0 blake3=f82b3a69b23ebbb1afd5bd4365cf6b7e1246e6e343c6f6674de20e102a8c5e43
 // @hydro-input kind=asm path=hypertext/tables.asm ver=1.0.0 blake3=3d3c1c5c2aae3516f6510c5225637f6980a93319ac4d22f17daa77113cf71c54
 // @hydro-input kind=asm path=std/mem.asm ver=1.0.0 blake3=fd1f6813a4ebc53f61a3d3b344443c6f9a4699fafd712cd1757ffbb641b735e3
-// @hydro-input kind=hydro path=tokenizer.hydro ver=1.0.0 blake3=9057e04bd482637c8f5e281211815a642e03705376c22b53590bca6269a89510
-// @hydro-input kind=hydro path=tree.hydro ver=1.0.0 blake3=2bae408c6dbab2bb92bea470ace0a7a61a55b480de0d8e41543cf97e24321e33
+// @hydro-input kind=hydro path=tokenizer.hydro ver=1.0.0 blake3=c9876fb1d75c7a75dc8c725af4aeeba7661e5feab86de1292d1b37d83bc53f1b
+// @hydro-input kind=hydro path=tree.hydro ver=1.0.0 blake3=f08999ddf191ac012120962fc79c939e70da688568636123de6701a4e19a2e4f
 // @hydro-provenance-end

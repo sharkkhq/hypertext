@@ -361,7 +361,7 @@ end
 contract free_decoded
 	inputs    abi.arg0, abi.arg1
 	outputs   none
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 region text
@@ -2208,7 +2208,7 @@ _http_char:
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s5 @ abi.arg0, r_s8 @ abi.arg3
 		// @loc encoding.hydro:458
-		addr.near @t0, _hstr_1591
+		addr @t0, _hstr_1591
 		r_s8 := t0
 		// @loc encoding.hydro:459
 		t0 = mem8[r_s8 + r_s5]
@@ -2228,7 +2228,7 @@ _content_char:
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s5 @ abi.arg0, r_s8 @ abi.arg3
 		// @loc encoding.hydro:463
-		addr.near @t0, _hstr_1607
+		addr @t0, _hstr_1607
 		r_s8 := t0
 		// @loc encoding.hydro:464
 		t0 = mem8[r_s8 + r_s5]
@@ -2248,7 +2248,7 @@ _charset_char:
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s5 @ abi.arg0, r_s8 @ abi.arg3
 		// @loc encoding.hydro:468
-		addr.near @t0, _hstr_1623
+		addr @t0, _hstr_1623
 		r_s8 := t0
 		// @loc encoding.hydro:469
 		t0 = mem8[r_s8 + r_s5]
@@ -2692,7 +2692,7 @@ prescan_meta:
 						addr_stack @t0, frame.l10
 						t0 = mem64[t0 + 40]
 						a1 := t0
-						addr.near @t0, _hstr_2016
+						addr @t0, _hstr_2016
 						a2 := t0
 						a3 = 12
 						invoke _eq_ci
@@ -6908,7 +6908,7 @@ end
 // @hydro-input kind=hydro path=encoding.hydro ver=1.0.0 blake3=4a021bd09984ca5eebc93e72dab0ec4d86da09fc5d43aaa8ea5756c028014b94
 // @hydro-input kind=hydro path=encoding_defs.hydro ver=1.0.0 blake3=5bc805058eea34bf888530c11dd847803b654ea0a67571c22fac8dfc78f77529
 // @hydro-input kind=asm path=hypertext/cjk_tables.asm ver=1.0.0 blake3=17b9f5a72f3b4682bd46a1273bc08c281893bef3b2057ccc753c040dd3d0b8f7
-// @hydro-input kind=asm path=hypertext/rt.asm ver=1.0.0 blake3=ac52fce7aaadd8d91379d064fe37b4bf3b795d28e2b69e98c8184f4ce99ca6d5
+// @hydro-input kind=asm path=hypertext/rt.asm ver=1.0.0 blake3=331b539b06a6b2b88ceaed18727290eb290416a0e186ffade065076f2012cea7
 // @hydro-input kind=asm path=hypertext/scan.asm ver=1.0.0 blake3=f82b3a69b23ebbb1afd5bd4365cf6b7e1246e6e343c6f6674de20e102a8c5e43
 // @hydro-input kind=asm path=hypertext/tables.asm ver=1.0.0 blake3=3d3c1c5c2aae3516f6510c5225637f6980a93319ac4d22f17daa77113cf71c54
 // @hydro-input kind=asm path=std/mem.asm ver=1.0.0 blake3=fd1f6813a4ebc53f61a3d3b344443c6f9a4699fafd712cd1757ffbb641b735e3

@@ -79,6 +79,7 @@
 // hydro: function tokenizer_set_state(tok: *tok.Tok, st: u32)
 // hydro: function tokenizer_set_scripting(tok: *tok.Tok, on: u32)
 // hydro: function tokenizer_set_borrow_chars(tok: *tok.Tok, on: u32)
+// hydro: function tokenizer_set_error_cb(tok: *tok.Tok, fn_ptr: u64, ctx: u64)
 // hydro: function parser_init(p: *tree.Parser, doc: *dom.Doc, scripting: u32): u32
 // hydro: function parser_fragment_init(p: *tree.Parser, doc: *dom.Doc, context_ns: u32, context_atom: u32, scripting: u32): u32
 // hydro: function parser_feed(p: *tree.Parser, src: *const u8, len: u64): u32
@@ -93,6 +94,9 @@
 // hydro: function parser_set_max_depth(p: *tree.Parser, max_depth: u32)
 // hydro: function parser_set_allow_declarative_shadow_roots(p: *tree.Parser, on: u32)
 // hydro: function parser_feed_borrowed_nocr(p: *tree.Parser, src: *const u8, len: u64): u32
+// hydro: function parser_set_error_cb(p: *tree.Parser, fn_ptr: u64, ctx: u64)
+// hydro: function parser_set_encoding(p: *tree.Parser, enc_id: u32, tentative: u32)
+// hydro: function parser_detected_encoding(p: *const tree.Parser): u32
 
 module_version 1, 0, 0
 
@@ -194,6 +198,7 @@ alias tokenizer_next            = tok.tok_next
 alias tokenizer_set_state       = tok.tok_set_state
 alias tokenizer_set_scripting   = tok.tok_set_scripting
 alias tokenizer_set_borrow_chars = tok.tok_set_borrow_chars
+alias tokenizer_set_error_cb    = tok.tok_set_error_cb
 
 // Tree builder
 alias parser_init               = tree.parser_init
@@ -210,6 +215,9 @@ alias parser_insert_input       = tree.parser_insert_input
 alias parser_set_max_depth      = tree.parser_set_max_depth
 alias parser_set_allow_declarative_shadow_roots = tree.parser_set_allow_declarative_shadow_roots
 alias parser_feed_borrowed_nocr = tree.parser_feed_borrowed_nocr
+alias parser_set_error_cb       = tree.parser_set_error_cb
+alias parser_set_encoding       = tree.parser_set_encoding
+alias parser_detected_encoding  = tree.parser_detected_encoding
 
 region rodata, align=16
 	emit tables.rodata

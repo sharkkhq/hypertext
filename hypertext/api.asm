@@ -252,14 +252,14 @@ end
 contract get_attr_view
 	inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
 	outputs   abi.ret0, abi.ret1
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 // hydro: function node_text(doc: *const dom.Doc, id: u32): (*const u8, u64)
 contract node_text
 	inputs    abi.arg0, abi.arg1
 	outputs   abi.ret0, abi.ret1
-	clobbers  abi.volatile_gp, flags
+	clobbers  abi.volatile, flags
 	stack_net 0
 end
 // hydro: function set_inner_html(doc: *dom.Doc, el_id: u32, src: *const u8, len: u64, scripting: u32): u32
@@ -316,7 +316,7 @@ _parse_utf8_impl:
 			t0:32 := t0:32
 			mem64[stack + frame.l3] = t0
 			// @loc api.hydro:15
-			t0 = 704
+			t0 = 736
 			mem64[stack + frame.e0] = t0
 			a0 := r_s2
 			a1 = mem64[stack + frame.e0]
@@ -393,14 +393,14 @@ _parse_utf8_impl:
 			// @loc api.hydro:34
 			if r_s1 ~= 2 then
 				// @loc api.hydro:35
-				t0 = mem32[r_s0 + 668]
+				t0 = mem32[r_s0 + 692]
 				r_s4 := t0
 			end
 			// @loc api.hydro:37
 			a0 := r_s0
 			invoke tree.parser_destroy
 			// @loc api.hydro:38
-			t0 = 704
+			t0 = 736
 			mem64[stack + frame.e0] = t0
 			a0 := r_s2
 			a1 := r_s3
@@ -606,7 +606,7 @@ parse_fragment_utf8:
 			mem64[stack + frame.l2] = t0
 			mem64[stack + frame.l3] = a3
 			// @loc api.hydro:58
-			t0 = 704
+			t0 = 736
 			mem64[stack + frame.e0] = t0
 			a0 := r_s2
 			a1 = mem64[stack + frame.e0]
@@ -642,7 +642,7 @@ parse_fragment_utf8:
 			t0:32 := t0:32
 			if t0 ~= 0 then
 				// @loc api.hydro:64
-				t0 = 704
+				t0 = 736
 				mem64[stack + frame.e0] = t0
 				a0 := r_s2
 				a1 := r_s3
@@ -691,14 +691,14 @@ parse_fragment_utf8:
 			// @loc api.hydro:76
 			if r_s1 ~= 2 then
 				// @loc api.hydro:77
-				t0 = mem32[r_s0 + 668]
+				t0 = mem32[r_s0 + 692]
 				r_s4 := t0
 			end
 			// @loc api.hydro:79
 			a0 := r_s0
 			invoke tree.parser_destroy
 			// @loc api.hydro:80
-			t0 = 704
+			t0 = 736
 			mem64[stack + frame.e0] = t0
 			a0 := r_s2
 			a1 := r_s3
@@ -1940,11 +1940,11 @@ end
 // @hydro-input kind=hydro path=encoding.hydro ver=1.0.0 blake3=4a021bd09984ca5eebc93e72dab0ec4d86da09fc5d43aaa8ea5756c028014b94
 // @hydro-input kind=hydro path=encoding_defs.hydro ver=1.0.0 blake3=5bc805058eea34bf888530c11dd847803b654ea0a67571c22fac8dfc78f77529
 // @hydro-input kind=asm path=hypertext/cjk_tables.asm ver=1.0.0 blake3=17b9f5a72f3b4682bd46a1273bc08c281893bef3b2057ccc753c040dd3d0b8f7
-// @hydro-input kind=asm path=hypertext/rt.asm ver=1.0.0 blake3=ac52fce7aaadd8d91379d064fe37b4bf3b795d28e2b69e98c8184f4ce99ca6d5
+// @hydro-input kind=asm path=hypertext/rt.asm ver=1.0.0 blake3=331b539b06a6b2b88ceaed18727290eb290416a0e186ffade065076f2012cea7
 // @hydro-input kind=asm path=hypertext/scan.asm ver=1.0.0 blake3=f82b3a69b23ebbb1afd5bd4365cf6b7e1246e6e343c6f6674de20e102a8c5e43
 // @hydro-input kind=asm path=hypertext/tables.asm ver=1.0.0 blake3=3d3c1c5c2aae3516f6510c5225637f6980a93319ac4d22f17daa77113cf71c54
 // @hydro-input kind=hydro path=serialize.hydro ver=1.0.0 blake3=f1e81257e9dae18b3ad417e04eac552f6dfecb90131c905057f46b532473d618
 // @hydro-input kind=asm path=std/mem.asm ver=1.0.0 blake3=fd1f6813a4ebc53f61a3d3b344443c6f9a4699fafd712cd1757ffbb641b735e3
-// @hydro-input kind=hydro path=tokenizer.hydro ver=1.0.0 blake3=9057e04bd482637c8f5e281211815a642e03705376c22b53590bca6269a89510
-// @hydro-input kind=hydro path=tree.hydro ver=1.0.0 blake3=2bae408c6dbab2bb92bea470ace0a7a61a55b480de0d8e41543cf97e24321e33
+// @hydro-input kind=hydro path=tokenizer.hydro ver=1.0.0 blake3=c9876fb1d75c7a75dc8c725af4aeeba7661e5feab86de1292d1b37d83bc53f1b
+// @hydro-input kind=hydro path=tree.hydro ver=1.0.0 blake3=f08999ddf191ac012120962fc79c939e70da688568636123de6701a4e19a2e4f
 // @hydro-provenance-end

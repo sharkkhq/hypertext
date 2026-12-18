@@ -684,9 +684,9 @@ end
 // @hydro-input kind=hydro path=encoding_defs.hydro ver=1.0.0 blake3=5bc805058eea34bf888530c11dd847803b654ea0a67571c22fac8dfc78f77529
 // @hydro-input kind=asm path=hypertext/rt.asm ver=1.0.0 blake3=ac52fce7aaadd8d91379d064fe37b4bf3b795d28e2b69e98c8184f4ce99ca6d5
 // @hydro-input kind=asm path=hypertext/scan.asm ver=1.0.0 blake3=2966660073c3a24d86724305f8e6f9d31ff17520506681432645f406a4c07916
-// @hydro-input kind=asm path=hypertext/tables.asm ver=1.0.0 blake3=9e72d78694fa59b4911bfc01c46e42bff8b273d25f0fe7baf05ff71e0892a72b
+// @hydro-input kind=asm path=hypertext/tables.asm ver=1.0.0 blake3=9de9e6ea2faebf2bd7635e7daaed1be8c901ac20217cc46d83b149860b35a494
 // @hydro-input kind=hydro path=serialize.hydro ver=1.0.0 blake3=438228747b476ac15e43654ec28eec1a7b947b322ee9116a1af6f581d6bf1134
 // @hydro-input kind=asm path=std/mem.asm ver=1.0.0 blake3=fd1f6813a4ebc53f61a3d3b344443c6f9a4699fafd712cd1757ffbb641b735e3
-// @hydro-input kind=hydro path=tokenizer.hydro ver=1.0.0 blake3=596c0b37696ad9b201343624da5ec7c1e7ee130961070c9e10a56edf2e31a1be
+// @hydro-input kind=hydro path=tokenizer.hydro ver=1.0.0 blake3=16b87f4a68c50a3af167edbd6bb7194fce3b07ba4db438d31aea515de41a1fa3
 // @hydro-input kind=hydro path=tree.hydro ver=1.0.0 blake3=880045a5a426badacdf168c95da05db4dc188e342e633f82e308132439353954
 // @hydro-provenance-end

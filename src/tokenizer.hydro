@@ -551,16 +551,16 @@ function _attrs_reserve(tok: *Tok, needed: u32): bool
 	return true
 end
 
-function _finish_attr_name(tok: *Tok)
+function _finish_attr_name_slice(tok: *Tok, ptr: *const u8, len: u64)
 	if tok.tag_is_end then
 		tok.cur_attr_index = ATTR_INVALID
 		return
 	end
-	if tok.attr_name.len == 0 then
+	if len == 0 then
 		tok.cur_attr_index = ATTR_INVALID
 		return
 	end
-	local atom = dom.intern_atom_lower(tok.doc, tok.attr_name.ptr as *const u8, tok.attr_name.len)
+	local atom = dom.intern_atom_lower(tok.doc, ptr, len)
 	if atom == 0 or atom > 0xFFFF then
 		tok.cur_attr_index = ATTR_INVALID
 		return
@@ -585,6 +585,10 @@ function _finish_attr_name(tok: *Tok)
 	tok.attrs[tok.attrs_count as u64].extra = 0
 	tok.cur_attr_index = tok.attrs_count
 	tok.attrs_count += 1
+end
+
+function _finish_attr_name(tok: *Tok)
+	_finish_attr_name_slice(tok, tok.attr_name.ptr as *const u8, tok.attr_name.len)
 end
 
 function _finish_attr_value(tok: *Tok)
@@ -615,10 +619,10 @@ end
 // Token emission helpers
 // ============================================================================
 
-function _emit_tag(tok: *Tok, out: *Token): u32
+function _emit_tag_slice(tok: *Tok, out: *Token, ptr: *const u8, len: u64): u32
 	local cur: Token
 	mem.zero(&cur as *u8, sizeof(Token) as usize)
-	local atom = dom.intern_atom_lower(tok.doc, tok.tag_name.ptr as *const u8, tok.tag_name.len)
+	local atom = dom.intern_atom_lower(tok.doc, ptr, len)
 	if atom == 0 then
 		tok.oom = true
 		return TOK_STATUS_OOM
@@ -640,6 +644,10 @@ function _emit_tag(tok: *Tok, out: *Token): u32
 		tok.last_start_atom = atom
 	end
 	return _deliver(tok, out, &cur)
+end
+
+function _emit_tag(tok: *Tok, out: *Token): u32
+	return _emit_tag_slice(tok, out, tok.tag_name.ptr as *const u8, tok.tag_name.len)
 end
 
 function _emit_comment(tok: *Tok, out: *Token): u32
@@ -1396,6 +1404,14 @@ export function tok_next(tok: *Tok, out: *Token): u32
 			local sp = ((tok.in_buf.ptr as u64) + tok.in_pos) as *const u8
 			local n: u64 = scan.tag_lower(sp, rem as usize) as u64
 			if n > 0 then
+				if tok.tag_name.len == 0 and n < rem then
+					local term: u8 = sp[n]
+					if term == 0x3E then
+						tok.in_pos += n + 1
+						tok.state = TS_DATA
+						return _emit_tag_slice(tok, out, sp, n)
+					end
+				end
 				if not _buf_append(&tok.tag_name, tok.doc, sp, n) then
 					tok.oom = true
 					return TOK_STATUS_OOM
@@ -1457,6 +1473,25 @@ export function tok_next(tok: *Tok, out: *Token): u32
 			local sp = ((tok.in_buf.ptr as u64) + tok.in_pos) as *const u8
 			local n: u64 = scan.tag_lower(sp, rem as usize) as u64
 			if n > 0 then
+				if tok.attr_name.len == 0 and n < rem then
+					local term: u8 = sp[n]
+					if term == 0x3D then
+						_finish_attr_name_slice(tok, sp, n)
+						tok.in_pos += n + 1
+						tok.state = TS_BEFORE_ATTR_VALUE
+						continue
+					elseif term == 0x3E then
+						_finish_attr_name_slice(tok, sp, n)
+						tok.in_pos += n + 1
+						tok.state = TS_DATA
+						return _emit_tag(tok, out)
+					elseif term == 0x20 then
+						_finish_attr_name_slice(tok, sp, n)
+						tok.in_pos += n + 1
+						tok.state = TS_AFTER_ATTR_NAME
+						continue
+					end
+				end
 				if not tok.tag_is_end then
 					if not _buf_append(&tok.attr_name, tok.doc, sp, n) then
 						tok.oom = true
@@ -1643,6 +1678,54 @@ export function tok_next(tok: *Tok, out: *Token): u32
 		end
 
 		if st == TS_ATTR_VALUE_UQ then
+			local rem: u64 = tok.in_buf.len - tok.in_pos
+			local sp = ((tok.in_buf.ptr as u64) + tok.in_pos) as *const u8
+			local n: u64 = 0
+			while n < rem do
+				local c: u8 = sp[n]
+				if c == 0x20 or c == 0x3E or c == 0x26 then
+					break
+				end
+				if c <= 0x0D then
+					if c == 0x00 or c == 0x09 or c == 0x0A or c == 0x0C or c == 0x0D then
+						break
+					end
+				end
+				n += 1
+			end
+			if n > 0 then
+				if tok.attr_val.len == 0 and n < rem then
+					local term: u8 = sp[n]
+					if term == 0x20 or term == 0x3E then
+						if tok.cur_attr_index ~= ATTR_INVALID then
+							local off = dom.str_alloc(tok.doc, sp, n as u32)
+							if off == dom.STR_NONE then
+								tok.oom = true
+								tok.cur_attr_index = ATTR_INVALID
+								return TOK_STATUS_OOM
+							end
+							tok.attrs[tok.cur_attr_index as u64].val_off = off
+							tok.attrs[tok.cur_attr_index as u64].val_len = n as u32
+							tok.cur_attr_index = ATTR_INVALID
+						end
+						tok.in_pos += n + 1
+						if term == 0x3E then
+							tok.state = TS_DATA
+							return _emit_tag(tok, out)
+						end
+						tok.state = TS_BEFORE_ATTR_NAME
+						continue
+					end
+				end
+				if tok.cur_attr_index ~= ATTR_INVALID then
+					if not _buf_append(&tok.attr_val, tok.doc, sp, n) then
+						tok.oom = true
+						return TOK_STATUS_OOM
+					end
+				end
+				tok.in_pos += n
+				continue
+			end
 			local b: i32 = tok.in_buf.ptr[tok.in_pos] as i32
 			tok.in_pos += 1
 			if _is_ws(b) then

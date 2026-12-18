@@ -3807,118 +3807,75 @@ align 4
 static_atom_lookup:
 	do
 		let arg_a @ abi.arg0, arg_b @ abi.arg1
+		let a2 @ abi.arg2, a3 @ abi.arg3
 		let ret_a @ abi.ret0
 		let sv0 @ abi.s0, sv1 @ abi.s1, sv2 @ abi.s2, sv3 @ abi.s3, sv4 @ abi.s4
 		let val @ abi.t0, tmp @ abi.t1
-		frame save abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(p: u64, k: u64, c: u64, aid: u64, alen: u64, idx: u64, ok: u64, aptr: u64, p2: u64, c1: u64, base_ht: u64), align 16
+		frame save abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, align 16
 			sv0 := arg_a
 			sv1 := arg_b
 			if sv1 == 0 then
 				ret_a = 0
 				goto .done
 			end
-			mem64[stack + frame.p] = sv0
-			mem64[stack + frame.k] = sv1
 			movi @sv2, 0x811C9DC5
-			tmp = mem64[stack + frame.k]
-			while tmp >u 0 do
-				val = mem64[stack + frame.p]
-				val = mem8[val]
-				mem64[stack + frame.c] = val
+			movi @sv3, 0x01000193
+			a2 := sv0
+			a3 := sv1
+			while a3 >u 0 do
+				val = mem8[a2]
 				if val >=u 0x41 then
 					if val <=u 0x5A then
 						val += 32
-						mem64[stack + frame.c] = val
 					end
 				end
-				val = mem64[stack + frame.c]
 				sv2 ^= val
-				movi @tmp, 0x01000193
-				sv2 *= tmp
-				val = mem64[stack + frame.p]
-				val += 1
-				mem64[stack + frame.p] = val
-				tmp = mem64[stack + frame.k]
-				tmp -= 1
-				mem64[stack + frame.k] = tmp
-				tmp = mem64[stack + frame.k]
+				sv2 *= sv3
+				a2 += 1
+				a3 -= 1
 			end
-			sv3 = sv2
-			sv3 &= ATOM_HASH_MASK
-			sv4 = 0
-			addr.near @val, atom_hash_slots
-			mem64[stack + frame.base_ht] = val
-			while sv4 <u ATOM_HASH_STEPS do
-				val = mem64[stack + frame.base_ht]
-				tmp = sv3
-				tmp <<= 2
-				val += tmp
-				val = mem32[val]
+			sv2 &= ATOM_HASH_MASK
+			sv3 = 0
+			addr.near @sv4, atom_hash_slots
+			while sv3 <u ATOM_HASH_STEPS do
+				val = mem32[sv4 + sv2 * 4]
 				if val == 0 then
 					ret_a = 0
 					goto .done
 				end
-				mem64[stack + frame.aid] = val
+				a2 := val
 				addr.near @tmp, atom_offsets
 				val -= 1
 				val <<= 1
 				tmp += val
-				val = mem16[tmp]
-				mem64[stack + frame.idx] = val
-				tmp += 2
-				val = mem16[tmp]
-				tmp = val
-				val = mem64[stack + frame.idx]
-				tmp -= val
-				mem64[stack + frame.alen] = tmp
-				if tmp == sv1 then
-					addr.near @val, atom_bytes
-					tmp = mem64[stack + frame.idx]
-					val += tmp
-					mem64[stack + frame.aptr] = val
-					mem64[stack + frame.p2] = sv0
-					val = 0
-					mem64[stack + frame.idx] = val
-					val = 1
-					mem64[stack + frame.ok] = val
-					val = mem64[stack + frame.idx]
-					while val <u sv1 do
-						tmp = mem64[stack + frame.p2]
-						tmp = mem8[tmp]
-						mem64[stack + frame.c1] = tmp
-						if tmp >=u 0x41 then
-							if tmp <=u 0x5A then
-								tmp += 32
-								mem64[stack + frame.c1] = tmp
+				a3 = mem16[tmp]
+				val = mem16[tmp + 2]
+				val -= a3
+				if val == sv1 then
+					addr.near @tmp, atom_bytes
+					tmp += a3
+					a3 := tmp
+					ret_a = 0
+					while ret_a <u sv1 do
+						val = mem8[sv0 + ret_a]
+						if val >=u 0x41 then
+							if val <=u 0x5A then
+								val += 32
 							end
 						end
-						tmp = mem64[stack + frame.aptr]
-						tmp = mem8[tmp]
-						val = mem64[stack + frame.c1]
+						tmp = mem8[a3 + ret_a]
 						if val ~= tmp then
-							val = 0
-							mem64[stack + frame.ok] = val
-							break
+							goto .next_slot
 						end
-						val = mem64[stack + frame.p2]
-						val += 1
-						mem64[stack + frame.p2] = val
-						val = mem64[stack + frame.aptr]
-						val += 1
-						mem64[stack + frame.aptr] = val
-						val = mem64[stack + frame.idx]
-						val += 1
-						mem64[stack + frame.idx] = val
+						ret_a += 1
 					end
-					val = mem64[stack + frame.ok]
-					if val ~= 0 then
-						ret_a = mem64[stack + frame.aid]
-						goto .done
-					end
+					ret_a := a2
+					goto .done
 				end
+				.next_slot:
+				sv2 += 1
+				sv2 &= ATOM_HASH_MASK
 				sv3 += 1
-				sv3 &= ATOM_HASH_MASK
-				sv4 += 1
 			end
 			ret_a = 0
 			.done:

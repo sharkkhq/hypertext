@@ -237,6 +237,127 @@ FOREIGN_ATTRS = {
     "xmlns:xlink": (NS_XMLNS, "xlink"),
 }
 
+# ----------------------------------------------------------------------------
+# Static Atom Metadata Bitmask Flags (u16 per static atom, index 0 = 0)
+# ----------------------------------------------------------------------------
+AF_HTML_SPECIAL     = 1 << 0
+AF_DEFAULT_SCOPE    = 1 << 1
+AF_IMPLIED_END      = 1 << 2
+AF_ALL_IMPLIED_END  = 1 << 3
+AF_VOID             = 1 << 4
+AF_RAW_PARENT       = 1 << 5
+AF_FORMATTING       = 1 << 6
+AF_FOREIGN_BREAKOUT = 1 << 7
+AF_HEADING          = 1 << 8
+AF_BODY_BLOCK       = 1 << 9
+AF_MATHML_SPECIAL   = 1 << 10
+AF_MATHML_TEXT_IP   = 1 << 11
+AF_IN_BODY_PLAIN    = 1 << 12
+
+ATOM_FLAG_DEFS = [
+    ("AF_HTML_SPECIAL", AF_HTML_SPECIAL),
+    ("AF_DEFAULT_SCOPE", AF_DEFAULT_SCOPE),
+    ("AF_IMPLIED_END", AF_IMPLIED_END),
+    ("AF_ALL_IMPLIED_END", AF_ALL_IMPLIED_END),
+    ("AF_VOID", AF_VOID),
+    ("AF_RAW_PARENT", AF_RAW_PARENT),
+    ("AF_FORMATTING", AF_FORMATTING),
+    ("AF_FOREIGN_BREAKOUT", AF_FOREIGN_BREAKOUT),
+    ("AF_HEADING", AF_HEADING),
+    ("AF_BODY_BLOCK", AF_BODY_BLOCK),
+    ("AF_MATHML_SPECIAL", AF_MATHML_SPECIAL),
+    ("AF_MATHML_TEXT_IP", AF_MATHML_TEXT_IP),
+    ("AF_IN_BODY_PLAIN", AF_IN_BODY_PLAIN),
+]
+
+# Exact match with _is_special (NS_HTML) in src/tree.hydro
+SET_HTML_SPECIAL = {
+    "address", "applet", "area", "article", "aside", "base", "basefont",
+    "bgsound", "blockquote", "body", "br", "button", "caption", "center",
+    "col", "colgroup", "dd", "details", "dir", "div", "dl", "dt", "embed",
+    "fieldset", "figcaption", "figure", "footer", "form", "frame", "frameset",
+    "h1", "h2", "h3", "h4", "h5", "h6", "head", "header", "hgroup", "hr",
+    "html", "iframe", "img", "input", "keygen", "li", "link", "listing",
+    "main", "marquee", "menu", "meta", "nav", "noembed", "noframes",
+    "noscript", "object", "ol", "p", "param", "plaintext", "pre", "script",
+    "search", "section", "select", "source", "style", "summary", "table",
+    "tbody", "td", "template", "textarea", "tfoot", "th", "thead", "title",
+    "tr", "track", "ul", "wbr", "xmp",
+}
+
+# Exact match with _is_default_scope_boundary (NS_HTML) in src/tree.hydro
+SET_DEFAULT_SCOPE = {
+    "applet", "caption", "html", "table", "td", "th", "marquee", "object",
+    "select", "template",
+}
+
+# Exact match with _is_implied_end_tag in src/tree.hydro
+SET_IMPLIED_END = {
+    "dd", "dt", "li", "optgroup", "option", "p", "rb", "rp", "rt", "rtc",
+}
+
+# Exact match with _gen_all_implied_end_tags in src/tree.hydro
+SET_ALL_IMPLIED_END = SET_IMPLIED_END | {
+    "caption", "colgroup", "tbody", "td", "tfoot", "th", "thead", "tr",
+}
+
+# Exact match with _is_void in src/serialize.hydro
+SET_VOID = {
+    "area", "base", "basefont", "bgsound", "br", "col", "embed", "frame",
+    "hr", "img", "input", "keygen", "link", "meta", "param", "source",
+    "track", "wbr",
+}
+
+# Exact match with _is_raw_parent (unconditional) in src/serialize.hydro
+SET_RAW_PARENT = {
+    "style", "script", "xmp", "iframe", "noembed", "noframes", "plaintext",
+}
+
+SET_FORMATTING = {
+    "a", "b", "big", "code", "em", "font", "i", "nobr", "s", "small",
+    "strike", "strong", "tt", "u",
+}
+
+# Exact match with _is_foreign_breakout (unconditional) in src/tree.hydro
+SET_FOREIGN_BREAKOUT = {
+    "b", "big", "blockquote", "body", "br", "center", "code", "dd", "div",
+    "dl", "dt", "em", "embed", "h1", "h2", "h3", "h4", "h5", "h6", "head",
+    "hr", "i", "img", "li", "listing", "menu", "meta", "nobr", "ol", "p",
+    "pre", "ruby", "s", "small", "span", "strong", "strike", "sub", "sup",
+    "table", "tt", "u", "ul", "var",
+}
+
+SET_HEADING = {"h1", "h2", "h3", "h4", "h5", "h6"}
+
+# Exact match with block start tags in _mode_in_body in src/tree.hydro
+SET_BODY_BLOCK = {
+    "address", "article", "aside", "blockquote", "center", "details",
+    "dialog", "dir", "div", "dl", "fieldset", "figcaption", "figure",
+    "footer", "header", "hgroup", "main", "menu", "nav", "ol", "p",
+    "search", "section", "summary", "ul",
+}
+
+SET_MATHML_SPECIAL = {"mi", "mo", "mn", "ms", "mtext", "annotation-xml"}
+SET_MATHML_TEXT_IP = {"mi", "mo", "mn", "ms", "mtext"}
+
+# Every HTML start tag with a dedicated branch in _mode_in_body (src/tree.hydro)
+SET_IN_BODY_SPECIAL_START = (
+    {"html", "body", "frameset"}
+    | {"base", "basefont", "bgsound", "link", "meta", "noframes", "script", "style", "template", "title"}
+    | SET_BODY_BLOCK
+    | SET_HEADING
+    | {"pre", "listing", "form", "li", "dd", "dt", "plaintext", "button"}
+    | {"applet", "marquee", "object", "table"}
+    | {"area", "br", "embed", "img", "keygen", "wbr"}
+    | {"input", "param", "source", "track", "hr", "image", "textarea", "xmp", "iframe"}
+    | {"noembed", "noscript", "select", "option", "optgroup", "rb", "rtc", "rp", "rt"}
+    | {"math", "svg"}
+    | {"caption", "col", "colgroup", "frame", "head", "tbody", "td", "tfoot", "th", "thead", "tr"}
+    | SET_FORMATTING
+)
+
+SET_IN_BODY_PLAIN = set(HTML_TAGS) - SET_IN_BODY_SPECIAL_START
+
 WIN1252_C1 = [
     0x20AC, 0x0081, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021,
     0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0x008D, 0x017D, 0x008F,
@@ -356,6 +477,31 @@ def build_atoms():
     for i, s in enumerate(ordered, start=1):
         atom_map[s] = i
     return ordered, atom_map
+
+
+def build_atom_flags(ordered, atom_map):
+    flags = [0] * (len(ordered) + 1)
+    flag_sets = [
+        (AF_HTML_SPECIAL, SET_HTML_SPECIAL),
+        (AF_DEFAULT_SCOPE, SET_DEFAULT_SCOPE),
+        (AF_IMPLIED_END, SET_IMPLIED_END),
+        (AF_ALL_IMPLIED_END, SET_ALL_IMPLIED_END),
+        (AF_VOID, SET_VOID),
+        (AF_RAW_PARENT, SET_RAW_PARENT),
+        (AF_FORMATTING, SET_FORMATTING),
+        (AF_FOREIGN_BREAKOUT, SET_FOREIGN_BREAKOUT),
+        (AF_HEADING, SET_HEADING),
+        (AF_BODY_BLOCK, SET_BODY_BLOCK),
+        (AF_MATHML_SPECIAL, SET_MATHML_SPECIAL),
+        (AF_MATHML_TEXT_IP, SET_MATHML_TEXT_IP),
+        (AF_IN_BODY_PLAIN, SET_IN_BODY_PLAIN),
+    ]
+    assert SET_IN_BODY_PLAIN.isdisjoint(SET_IN_BODY_SPECIAL_START)
+    for bit, names in flag_sets:
+        for name in names:
+            assert name in atom_map, f"Missing atom for flag 0x{bit:04X}: {name}"
+            flags[atom_map[name]] |= bit
+    return flags
 
 
 def hydro_const_name(s):
@@ -686,6 +832,9 @@ def generate_hydro(ordered, atom_map):
     lines.append(f"export const STATIC_ATOM_COUNT: u32 = {len(ordered)}")
     lines.append(f"export const FIRST_DYNAMIC_ATOM: u32 = {len(ordered) + 1}")
     lines.append("")
+    for name, val in ATOM_FLAG_DEFS:
+        lines.append(f"export const {name}: u32 = 0x{val:04X}")
+    lines.append("")
     for i, s in enumerate(ordered, start=1):
         lines.append(f"export const {hydro_const_name(s)}: u32 = {i}")
     lines.append("")
@@ -809,6 +958,11 @@ def generate_asm(ordered, atom_map, dawg):
     svg_attr_ids = [adj_str_id(s) for s in svg_attr_src]
     mathml_attr_ids = [adj_str_id(s) for s in mathml_attr_src]
     foreign_local_ids = [adj_str_id(s) for s in foreign_local]
+    atom_flags_vals = build_atom_flags(ordered, atom_map)
+
+    for name, val in ATOM_FLAG_DEFS:
+        A(f"{name} = 0x{val:04X}")
+    A("")
 
     # ------------------------------------------------------------------------
     # Read-Only Data
@@ -897,6 +1051,11 @@ def generate_asm(ordered, atom_map, dawg):
     A("")
     A("foreign_attr_local_ids:")
     for ln in fmt_u16(foreign_local_ids):
+        A(ln)
+    A("")
+    A("\talign 8")
+    A("atom_flags_table:")
+    for ln in fmt_u16(atom_flags_vals):
         A(ln)
     A("")
 
@@ -1006,6 +1165,16 @@ def generate_asm(ordered, atom_map, dawg):
     emit_contract("encoding_lookup", "encoding_lookup(ptr: *const u8, len: u64): u32", 2, 1)
     emit_contract("encoding_name", "encoding_name(enc_id: u32): (*const u8, u64)", 1, 2)
     emit_contract("single_byte_cp", "single_byte_cp(enc_id: u32, byte: u32): u32", 2, 1)
+
+    A("// hydro: function atom_flags(atom_id: u32): u32")
+    A("contract atom_flags")
+    A("\tinputs    abi.arg0")
+    A("\toutputs   abi.ret0")
+    A("\tclobbers  abi.volatile_gp, flags")
+    A("\tstack_max 0")
+    A("\tstack_net 0")
+    A("end")
+    A("")
 
     A("region text, align=16")
     A("")
@@ -1850,6 +2019,23 @@ single_byte_cp:
         tmp <<= 1
         val += tmp
         ret_a = mem16[val]
+        ret
+    end
+""")
+
+    emit_template(r"""
+align 4
+atom_flags:
+    do
+        let arg_a @ abi.arg0
+        let ret_a @ abi.ret0
+        let val @ abi.t0
+        if arg_a >u STATIC_ATOM_COUNT then
+            ret_a = 0
+            ret
+        end
+        addr.near @val, atom_flags_table
+        ret_a = mem16[val + arg_a * 2]
         ret
     end
 """)

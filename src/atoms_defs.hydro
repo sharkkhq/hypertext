@@ -25,6 +25,20 @@ export const NODE_PROCESSING_INSTRUCTION: u32 = 7
 export const STATIC_ATOM_COUNT: u32 = 467
 export const FIRST_DYNAMIC_ATOM: u32 = 468
 
+export const AF_HTML_SPECIAL: u32 = 0x0001
+export const AF_DEFAULT_SCOPE: u32 = 0x0002
+export const AF_IMPLIED_END: u32 = 0x0004
+export const AF_ALL_IMPLIED_END: u32 = 0x0008
+export const AF_VOID: u32 = 0x0010
+export const AF_RAW_PARENT: u32 = 0x0020
+export const AF_FORMATTING: u32 = 0x0040
+export const AF_FOREIGN_BREAKOUT: u32 = 0x0080
+export const AF_HEADING: u32 = 0x0100
+export const AF_BODY_BLOCK: u32 = 0x0200
+export const AF_MATHML_SPECIAL: u32 = 0x0400
+export const AF_MATHML_TEXT_IP: u32 = 0x0800
+export const AF_IN_BODY_PLAIN: u32 = 0x1000
+
 export const ATOM_A: u32 = 1
 export const ATOM_ABBR: u32 = 2
 export const ATOM_ACRONYM: u32 = 3

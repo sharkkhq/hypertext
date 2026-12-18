@@ -82,6 +82,7 @@ export struct Parser
 	tmpl_cap: u32
 	adj_attrs: *dom.Attr
 	adj_cap: u32
+	foreign_depth: u32
 	pending_chars: PBuf
 	head_el: u32
 	form_el: u32
@@ -97,9 +98,11 @@ export struct Parser
 	done: bool
 	oom: bool
 	has_selectedcontent: bool
+	context_is_foreign: bool
 	quirks: u32
 	cptr: *const u8
 	clen: u32
+	template_depth: u32
 end
 
 const assert(sizeof(Parser) == 704)
@@ -275,6 +278,48 @@ function _oe_ns(p: *const Parser, i: u32): u32
 	return p.oe[i as u64].meta >> 16
 end
 
+function _oe_track_add(p: *Parser, node_id: u32)
+	if node_id == 0 then
+		return
+	end
+	local n = dom.node(p.doc, node_id)
+	if (n as u64) == 0 then
+		return
+	end
+	if dom.node_kind(n) ~= atoms.NODE_ELEMENT then
+		return
+	end
+	local ns = dom.node_ns(n)
+	if ns ~= atoms.NS_HTML then
+		p.foreign_depth += 1
+	elseif dom.node_name_atom(n) == atoms.ATOM_TEMPLATE then
+		p.template_depth += 1
+	end
+end
+
+function _oe_track_sub(p: *Parser, node_id: u32)
+	if node_id == 0 then
+		return
+	end
+	local n = dom.node(p.doc, node_id)
+	if (n as u64) == 0 then
+		return
+	end
+	if dom.node_kind(n) ~= atoms.NODE_ELEMENT then
+		return
+	end
+	local ns = dom.node_ns(n)
+	if ns ~= atoms.NS_HTML then
+		if p.foreign_depth > 0 then
+			p.foreign_depth -= 1
+		end
+	elseif dom.node_name_atom(n) == atoms.ATOM_TEMPLATE then
+		if p.template_depth > 0 then
+			p.template_depth -= 1
+		end
+	end
+end
+
 function _oe_push(p: *Parser, el_id: u32): bool
 	if not _oe_reserve(p, p.oe_len + 1) then
 		p.oom = true
@@ -286,6 +331,7 @@ function _oe_push(p: *Parser, el_id: u32): bool
 	p.oe[p.oe_len as u64].node = el_id
 	p.oe[p.oe_len as u64].meta = (atom & 0xFFFF) | (ns << 16)
 	p.oe_len += 1
+	_oe_track_add(p, el_id)
 	return true
 end
 
@@ -294,7 +340,9 @@ function _oe_pop(p: *Parser): u32
 		return 0
 	end
 	p.oe_len -= 1
-	return p.oe[p.oe_len as u64].node
+	local node = p.oe[p.oe_len as u64].node
+	_oe_track_sub(p, node)
+	return node
 end
 
 function _oe_index(p: *const Parser, node_id: u32): i32
@@ -321,6 +369,7 @@ function _oe_remove_node(p: *Parser, node_id: u32): bool
 		i += 1
 	end
 	p.oe_len -= 1
+	_oe_track_sub(p, node_id)
 	return true
 end
 
@@ -334,6 +383,8 @@ function _oe_replace_node(p: *Parser, old_node: u32, new_node: u32): bool
 	local ns = dom.node_ns(n)
 	p.oe[idx as u64].node = new_node
 	p.oe[idx as u64].meta = (atom & 0xFFFF) | (ns << 16)
+	_oe_track_sub(p, old_node)
+	_oe_track_add(p, new_node)
 	return true
 end
 
@@ -360,6 +411,7 @@ function _oe_insert_below(p: *Parser, node_id: u32, below_node: u32): bool
 	p.oe[pos as u64].node = node_id
 	p.oe[pos as u64].meta = (atom & 0xFFFF) | (ns << 16)
 	p.oe_len += 1
+	_oe_track_add(p, node_id)
 	return true
 end
 
@@ -1074,41 +1126,10 @@ end
 
 function _is_special(p: *const Parser, atom: u32, ns: u32): bool
 	if ns == atoms.NS_HTML then
-		if atom == atoms.ATOM_ADDRESS or atom == atoms.ATOM_APPLET or atom == atoms.ATOM_AREA or
-		   atom == atoms.ATOM_ARTICLE or atom == atoms.ATOM_ASIDE or atom == atoms.ATOM_BASE or
-		   atom == atoms.ATOM_BASEFONT or atom == atoms.ATOM_BGSOUND or atom == atoms.ATOM_BLOCKQUOTE or
-		   atom == atoms.ATOM_BODY or atom == atoms.ATOM_BR or atom == atoms.ATOM_BUTTON or
-		   atom == atoms.ATOM_CAPTION or atom == atoms.ATOM_CENTER or atom == atoms.ATOM_COL or
-		   atom == atoms.ATOM_COLGROUP or atom == atoms.ATOM_DD or atom == atoms.ATOM_DETAILS or
-		   atom == atoms.ATOM_DIR or atom == atoms.ATOM_DIV or atom == atoms.ATOM_DL or
-		   atom == atoms.ATOM_DT or atom == atoms.ATOM_EMBED or atom == atoms.ATOM_FIELDSET or
-		   atom == atoms.ATOM_FIGCAPTION or atom == atoms.ATOM_FIGURE or atom == atoms.ATOM_FOOTER or
-		   atom == atoms.ATOM_FORM or atom == atoms.ATOM_FRAME or atom == atoms.ATOM_FRAMESET or
-		   atom == atoms.ATOM_H1 or atom == atoms.ATOM_H2 or atom == atoms.ATOM_H3 or
-		   atom == atoms.ATOM_H4 or atom == atoms.ATOM_H5 or atom == atoms.ATOM_H6 or
-		   atom == atoms.ATOM_HEAD or atom == atoms.ATOM_HEADER or atom == atoms.ATOM_HGROUP or
-		   atom == atoms.ATOM_HR or atom == atoms.ATOM_HTML or atom == atoms.ATOM_IFRAME or
-		   atom == atoms.ATOM_IMG or atom == atoms.ATOM_INPUT or atom == atoms.ATOM_KEYGEN or
-		   atom == atoms.ATOM_LI or atom == atoms.ATOM_LINK or atom == atoms.ATOM_LISTING or
-		   atom == atoms.ATOM_MAIN or atom == atoms.ATOM_MARQUEE or atom == atoms.ATOM_MENU or
-		   atom == atoms.ATOM_META or atom == atoms.ATOM_NAV or atom == atoms.ATOM_NOEMBED or
-		   atom == atoms.ATOM_NOFRAMES or atom == atoms.ATOM_NOSCRIPT or atom == atoms.ATOM_OBJECT or
-		   atom == atoms.ATOM_OL or atom == atoms.ATOM_P or atom == atoms.ATOM_PARAM or
-		   atom == atoms.ATOM_PLAINTEXT or atom == atoms.ATOM_PRE or atom == atoms.ATOM_SCRIPT or
-		   atom == atoms.ATOM_SEARCH or atom == atoms.ATOM_SECTION or atom == atoms.ATOM_SELECT or
-		   atom == atoms.ATOM_SOURCE or atom == atoms.ATOM_STYLE or atom == atoms.ATOM_SUMMARY or
-		   atom == atoms.ATOM_TABLE or atom == atoms.ATOM_TBODY or atom == atoms.ATOM_TD or
-		   atom == atoms.ATOM_TEMPLATE or atom == atoms.ATOM_TEXTAREA or atom == atoms.ATOM_TFOOT or
-		   atom == atoms.ATOM_TH or atom == atoms.ATOM_THEAD or atom == atoms.ATOM_TITLE or
-		   atom == atoms.ATOM_TR or atom == atoms.ATOM_TRACK or atom == atoms.ATOM_UL or
-		   atom == atoms.ATOM_WBR or atom == atoms.ATOM_XMP then
-			return true
-		end
-		return false
+		return (tables.atom_flags(atom) & atoms.AF_HTML_SPECIAL) ~= 0
 	end
 	if ns == atoms.NS_MATHML then
-		return atom == atoms.ATOM_MI or atom == atoms.ATOM_MO or atom == atoms.ATOM_MN or
-		       atom == atoms.ATOM_MS or atom == atoms.ATOM_MTEXT or atom == atoms.ATOM_ANNOTATION_XML
+		return (tables.atom_flags(atom) & atoms.AF_MATHML_SPECIAL) ~= 0
 	end
 	if ns == atoms.NS_SVG then
 		// foreignObject / desc / title (camelCase dynamic atoms possible)
@@ -1129,17 +1150,10 @@ end
 
 function _is_default_scope_boundary(p: *const Parser, atom: u32, ns: u32): bool
 	if ns == atoms.NS_HTML then
-		if atom == atoms.ATOM_APPLET or atom == atoms.ATOM_CAPTION or atom == atoms.ATOM_HTML or
-		   atom == atoms.ATOM_TABLE or atom == atoms.ATOM_TD or atom == atoms.ATOM_TH or
-		   atom == atoms.ATOM_MARQUEE or atom == atoms.ATOM_OBJECT or atom == atoms.ATOM_SELECT or
-		   atom == atoms.ATOM_TEMPLATE then
-			return true
-		end
-		return false
+		return (tables.atom_flags(atom) & atoms.AF_DEFAULT_SCOPE) ~= 0
 	end
 	if ns == atoms.NS_MATHML then
-		return atom == atoms.ATOM_MI or atom == atoms.ATOM_MO or atom == atoms.ATOM_MN or
-		       atom == atoms.ATOM_MS or atom == atoms.ATOM_MTEXT or atom == atoms.ATOM_ANNOTATION_XML
+		return (tables.atom_flags(atom) & atoms.AF_MATHML_SPECIAL) ~= 0
 	end
 	if ns == atoms.NS_SVG then
 		local sp, sl = dom.atom_str(p.doc, atom)
@@ -1218,7 +1232,7 @@ function _has_oe(p: *const Parser, atom: u32, ns: u32): bool
 end
 
 function _has_template_on_stack(p: *const Parser): bool
-	return _has_oe(p, atoms.ATOM_TEMPLATE, atoms.NS_HTML)
+	return p.template_depth > 0
 end
 
 function _is_parsing_template_contents(p: *const Parser): bool
@@ -1239,9 +1253,7 @@ function _is_mathml_text_ip(p: *const Parser, node_id: u32): bool
 	if dom.node_ns(n) ~= atoms.NS_MATHML then
 		return false
 	end
-	local a = dom.node_name_atom(n)
-	return a == atoms.ATOM_MI or a == atoms.ATOM_MO or a == atoms.ATOM_MN or
-	       a == atoms.ATOM_MS or a == atoms.ATOM_MTEXT
+	return (tables.atom_flags(dom.node_name_atom(n)) & atoms.AF_MATHML_TEXT_IP) ~= 0
 end
 
 function _is_html_ip(p: *const Parser, node_id: u32): bool
@@ -1280,10 +1292,7 @@ end
 // ============================================================================
 
 function _is_implied_end_tag(atom: u32): bool
-	return atom == atoms.ATOM_DD or atom == atoms.ATOM_DT or atom == atoms.ATOM_LI or
-	       atom == atoms.ATOM_OPTGROUP or atom == atoms.ATOM_OPTION or atom == atoms.ATOM_P or
-	       atom == atoms.ATOM_RB or atom == atoms.ATOM_RP or atom == atoms.ATOM_RT or
-	       atom == atoms.ATOM_RTC
+	return (tables.atom_flags(atom) & atoms.AF_IMPLIED_END) ~= 0
 end
 
 function _gen_implied_end_tags(p: *Parser, exclude_atom: u32)
@@ -1293,7 +1302,7 @@ function _gen_implied_end_tags(p: *Parser, exclude_atom: u32)
 		if ns ~= atoms.NS_HTML then
 			break
 		end
-		if not _is_implied_end_tag(a) then
+		if (tables.atom_flags(a) & atoms.AF_IMPLIED_END) == 0 then
 			break
 		end
 		if a == exclude_atom then
@@ -1310,9 +1319,7 @@ function _gen_all_implied_end_tags(p: *Parser)
 		if ns ~= atoms.NS_HTML then
 			break
 		end
-		if not (_is_implied_end_tag(a) or a == atoms.ATOM_CAPTION or a == atoms.ATOM_COLGROUP or
-		        a == atoms.ATOM_TBODY or a == atoms.ATOM_TD or a == atoms.ATOM_TFOOT or
-		        a == atoms.ATOM_TH or a == atoms.ATOM_THEAD or a == atoms.ATOM_TR) then
+		if (tables.atom_flags(a) & atoms.AF_ALL_IMPLIED_END) == 0 then
 			break
 		end
 		local _ = _oe_pop(p)
@@ -3689,8 +3696,7 @@ end
 // ============================================================================
 
 function _is_heading_atom(a: u32): bool
-	return a == atoms.ATOM_H1 or a == atoms.ATOM_H2 or a == atoms.ATOM_H3 or
-	       a == atoms.ATOM_H4 or a == atoms.ATOM_H5 or a == atoms.ATOM_H6
+	return (tables.atom_flags(a) & atoms.AF_HEADING) ~= 0
 end
 
 function _in_scope_heading(p: *const Parser): bool
@@ -3753,6 +3759,23 @@ function _mode_in_body(p: *Parser)
 	end
 	if k == tk.TOK_START_TAG then
 		local a = p.token.name_atom
+		local af = tables.atom_flags(a)
+		if a > atoms.STATIC_ATOM_COUNT or (af & atoms.AF_IN_BODY_PLAIN) ~= 0 then
+			_reconstruct_afe(p)
+			local _el = _insert_el_for_token(p, atoms.NS_HTML)
+			return
+		end
+		if (af & atoms.AF_BODY_BLOCK) ~= 0 then
+			if _in_scope(p, atoms.ATOM_P, atoms.NS_HTML, SCOPE_BUTTON) then
+				_close_p(p)
+			end
+			local _el = _insert_el_for_token(p, atoms.NS_HTML)
+			return
+		end
+		if (af & atoms.AF_FORMATTING) ~= 0 and a ~= atoms.ATOM_A and a ~= atoms.ATOM_NOBR then
+			_in_body_formatting_start(p)
+			return
+		end
 		if a == atoms.ATOM_HTML then
 			if _has_template_on_stack(p) then
 				return
@@ -4138,6 +4161,23 @@ function _mode_in_body(p: *Parser)
 	end
 	if k == tk.TOK_END_TAG then
 		local a = p.token.name_atom
+		local af = tables.atom_flags(a)
+		if a > atoms.STATIC_ATOM_COUNT or (af & atoms.AF_IN_BODY_PLAIN) ~= 0 then
+			_any_other_end_tag(p, a)
+			return
+		end
+		if (af & atoms.AF_FORMATTING) ~= 0 then
+			_aaa(p, a)
+			return
+		end
+		if (af & atoms.AF_BODY_BLOCK) ~= 0 and a ~= atoms.ATOM_P then
+			if not _in_scope(p, a, atoms.NS_HTML, SCOPE_DEFAULT) then
+				return
+			end
+			_gen_implied_end_tags(p, 0)
+			_pop_until_atom(p, a, atoms.NS_HTML)
+			return
+		end
 		if a == atoms.ATOM_TEMPLATE then
 			_mode_in_head(p)
 			return
@@ -4284,21 +4324,7 @@ function _node_name_ci_eq_atom(p: *const Parser, node_id: u32, token_atom: u32):
 end
 
 function _is_foreign_breakout(p: *const Parser, a: u32): bool
-	if a == atoms.ATOM_B or a == atoms.ATOM_BIG or a == atoms.ATOM_BLOCKQUOTE or
-	   a == atoms.ATOM_BODY or a == atoms.ATOM_BR or a == atoms.ATOM_CENTER or
-	   a == atoms.ATOM_CODE or a == atoms.ATOM_DD or a == atoms.ATOM_DIV or
-	   a == atoms.ATOM_DL or a == atoms.ATOM_DT or a == atoms.ATOM_EM or
-	   a == atoms.ATOM_EMBED or a == atoms.ATOM_H1 or a == atoms.ATOM_H2 or
-	   a == atoms.ATOM_H3 or a == atoms.ATOM_H4 or a == atoms.ATOM_H5 or
-	   a == atoms.ATOM_H6 or a == atoms.ATOM_HEAD or a == atoms.ATOM_HR or
-	   a == atoms.ATOM_I or a == atoms.ATOM_IMG or a == atoms.ATOM_LI or
-	   a == atoms.ATOM_LISTING or a == atoms.ATOM_MENU or a == atoms.ATOM_META or
-	   a == atoms.ATOM_NOBR or a == atoms.ATOM_OL or a == atoms.ATOM_P or
-	   a == atoms.ATOM_PRE or a == atoms.ATOM_RUBY or a == atoms.ATOM_S or
-	   a == atoms.ATOM_SMALL or a == atoms.ATOM_SPAN or a == atoms.ATOM_STRONG or
-	   a == atoms.ATOM_STRIKE or a == atoms.ATOM_SUB or a == atoms.ATOM_SUP or
-	   a == atoms.ATOM_TABLE or a == atoms.ATOM_TT or a == atoms.ATOM_U or
-	   a == atoms.ATOM_UL or a == atoms.ATOM_VAR then
+	if (tables.atom_flags(a) & atoms.AF_FOREIGN_BREAKOUT) ~= 0 then
 		return true
 	end
 	if a == atoms.ATOM_FONT then
@@ -4444,6 +4470,9 @@ function _process_foreign(p: *Parser)
 end
 
 function _use_foreign(p: *const Parser): bool
+	if p.foreign_depth == 0 and not p.context_is_foreign then
+		return false
+	end
 	if p.oe_len == 0 then
 		return false
 	end
@@ -4595,6 +4624,7 @@ export function parser_fragment_init(p: *Parser, doc: *dom.Doc, context_ns: u32,
 	p.doc = doc
 	p.scripting = scripting ~= 0
 	p.fragment = true
+	p.context_is_foreign = context_ns ~= atoms.NS_HTML
 	p.mode = MODE_INITIAL
 	p.orig_mode = MODE_INITIAL
 	p.frameset_ok = true
@@ -4694,20 +4724,24 @@ export function parser_run(p: *Parser): u32
 			return PARSE_STATUS_DONE
 		end
 		// Update tokenizer CDATA flag from adjusted current node namespace
-		local allow: u32 = 0
-		local acn0 = _adjusted_current_node(p)
-		if acn0 ~= 0 then
-			local an0 = dom.node(p.doc, acn0)
-			if (an0 as u64) ~= 0 then
-				if dom.node_kind(an0) == atoms.NODE_ELEMENT then
-					local ns0 = dom.node_ns(an0)
-					if ns0 ~= atoms.NS_HTML then
-						allow = 1
+		if p.foreign_depth > 0 or p.context_is_foreign then
+			local allow: u32 = 0
+			local acn0 = _adjusted_current_node(p)
+			if acn0 ~= 0 then
+				local an0 = dom.node(p.doc, acn0)
+				if (an0 as u64) ~= 0 then
+					if dom.node_kind(an0) == atoms.NODE_ELEMENT then
+						local ns0 = dom.node_ns(an0)
+						if ns0 ~= atoms.NS_HTML then
+							allow = 1
+						end
 					end
 				end
 			end
+			tk.tok_set_cdata_allowed(&p.tok, allow)
+		elseif p.tok.cdata_allowed then
+			tk.tok_set_cdata_allowed(&p.tok, 0)
 		end
-		tk.tok_set_cdata_allowed(&p.tok, allow)
 		local st = tk.tok_next(&p.tok, &p.token)
 		if st == tk.TOK_STATUS_NEED_MORE then
 			return PARSE_STATUS_NEED_MORE

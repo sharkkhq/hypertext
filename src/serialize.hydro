@@ -6,6 +6,8 @@ module_version 1, 0, 0
 import "dom.hydro" as dom
 import "atoms_defs.hydro" as atoms
 import "hypertext/rt.asm" as rt
+import "hypertext/tables.asm" as tables
+import "hypertext/scan.asm" as scan
 import "std/mem.asm" as mem
 
 export struct Out
@@ -104,16 +106,31 @@ function _out_escaped(out: *Out, ptr: *const u8, len: u64, attr: bool)
 	local i: u64 = 0
 	local run: u64 = 0
 	while i < len do
-		local b = ptr[i]
-		local special: bool = false
-		if b == 0x26 or b == 0x3C or b == 0x3E then
-			special = true
-		elseif attr and b == 0x22 then
-			special = true
-		elseif b == 0xC2 and (i + 1) < len and ptr[i + 1] == 0xA0 then
-			special = true
+		local cur = ((ptr as u64) + i) as *const u8
+		local rem = (len - i) as usize
+		local skip: u64 = 0
+		if attr then
+			skip = scan.escape_attr(cur, rem) as u64
+		else
+			skip = scan.escape_text(cur, rem) as u64
 		end
-		if special then
+		i += skip
+		if i >= len then
+			break
+		end
+		local b = ptr[i]
+		if b == 0xC2 then
+			if (i + 1) < len and ptr[i + 1] == 0xA0 then
+				if i > run then
+					_out_write(out, ((ptr as u64) + run) as *const u8, i - run)
+				end
+				_out_write(out, "&nbsp;" as *const u8, 6)
+				i += 2
+				run = i
+			else
+				i += 1
+			end
+		else
 			if i > run then
 				_out_write(out, ((ptr as u64) + run) as *const u8, i - run)
 			end
@@ -123,16 +140,11 @@ function _out_escaped(out: *Out, ptr: *const u8, len: u64, attr: bool)
 				_out_write(out, "&lt;" as *const u8, 4)
 			elseif b == 0x3E then
 				_out_write(out, "&gt;" as *const u8, 4)
-			elseif b == 0x22 then
-				_out_write(out, "&quot;" as *const u8, 6)
 			else
-				_out_write(out, "&nbsp;" as *const u8, 6)
-				i += 1
+				_out_write(out, "&quot;" as *const u8, 6)
 			end
 			i += 1
 			run = i
-		else
-			i += 1
 		end
 	end
 	if len > run then
@@ -153,12 +165,7 @@ function _is_void(doc: *const dom.Doc, node_id: u32): bool
 		return false
 	end
 	local a = dom.node_name_atom(n)
-	return a == atoms.ATOM_AREA or a == atoms.ATOM_BASE or a == atoms.ATOM_BASEFONT or
-	       a == atoms.ATOM_BGSOUND or a == atoms.ATOM_BR or a == atoms.ATOM_COL or
-	       a == atoms.ATOM_EMBED or a == atoms.ATOM_FRAME or a == atoms.ATOM_HR or
-	       a == atoms.ATOM_IMG or a == atoms.ATOM_INPUT or a == atoms.ATOM_KEYGEN or
-	       a == atoms.ATOM_LINK or a == atoms.ATOM_META or a == atoms.ATOM_PARAM or
-	       a == atoms.ATOM_SOURCE or a == atoms.ATOM_TRACK or a == atoms.ATOM_WBR
+	return (tables.atom_flags(a) & atoms.AF_VOID) ~= 0
 end
 
 function _is_raw_parent(doc: *const dom.Doc, parent_id: u32, scripting: u64): bool
@@ -173,9 +180,7 @@ function _is_raw_parent(doc: *const dom.Doc, parent_id: u32, scripting: u64): bo
 		return false
 	end
 	local a = dom.node_name_atom(n)
-	if a == atoms.ATOM_STYLE or a == atoms.ATOM_SCRIPT or a == atoms.ATOM_XMP or
-	   a == atoms.ATOM_IFRAME or a == atoms.ATOM_NOEMBED or a == atoms.ATOM_NOFRAMES or
-	   a == atoms.ATOM_PLAINTEXT then
+	if (tables.atom_flags(a) & atoms.AF_RAW_PARENT) ~= 0 then
 		return true
 	end
 	if a == atoms.ATOM_NOSCRIPT and scripting ~= 0 then

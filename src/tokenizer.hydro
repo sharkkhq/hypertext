@@ -394,7 +394,6 @@ function _flush_chars(tok: *Tok, out: *Token): u32
 		return TOK_STATUS_NEED_MORE
 	end
 	if tok.borrow_chars then
-		mem.zero(out as *u8, sizeof(Token) as usize)
 		out.kind = TOK_CHARACTER
 		out.has_name = 2
 		out.data_off = 0
@@ -412,6 +411,7 @@ function _flush_chars(tok: *Tok, out: *Token): u32
 	end
 	mem.zero(out as *u8, sizeof(Token) as usize)
 	out.kind = TOK_CHARACTER
+	out.has_name = 0
 	out.data_off = off
 	out.data_len = tok.char_buf.len as u32
 	tok.char_buf.len = 0
@@ -420,7 +420,6 @@ end
 
 function _emit_borrowed_span(tok: *Tok, out: *Token, start_pos: u64, span_len: u64): u32
 	local _t = tok
-	mem.zero(out as *u8, sizeof(Token) as usize)
 	out.kind = TOK_CHARACTER
 	out.has_name = 1
 	out.pub_off = (start_pos & 0xFFFFFFFF) as u32
@@ -620,13 +619,37 @@ end
 // ============================================================================
 
 function _emit_tag_slice(tok: *Tok, out: *Token, ptr: *const u8, len: u64): u32
-	local cur: Token
-	mem.zero(&cur as *u8, sizeof(Token) as usize)
 	local atom = dom.intern_atom_lower(tok.doc, ptr, len)
 	if atom == 0 then
 		tok.oom = true
 		return TOK_STATUS_OOM
 	end
+	if tok.char_buf.len == 0 then
+		if not tok.borrow_chars then
+			mem.zero(out as *u8, sizeof(Token) as usize)
+		end
+		if tok.tag_is_end then
+			out.kind = TOK_END_TAG
+			out.name_atom = atom
+			out.self_closing = 0
+			out.attrs_ptr = 0 as *dom.Attr
+			out.attrs_count = 0
+		else
+			out.kind = TOK_START_TAG
+			out.name_atom = atom
+			if tok.tag_self_closing then
+				out.self_closing = 1
+			else
+				out.self_closing = 0
+			end
+			out.attrs_ptr = tok.attrs
+			out.attrs_count = tok.attrs_count
+			tok.last_start_atom = atom
+		end
+		return TOK_STATUS_TOKEN
+	end
+	local cur: Token
+	mem.zero(&cur as *u8, sizeof(Token) as usize)
 	if tok.tag_is_end then
 		cur.kind = TOK_END_TAG
 		cur.name_atom = atom
@@ -1069,8 +1092,11 @@ export function tok_feed(tok: *Tok, src: *const u8, len: u64): u32
 			tok.in_buf.len = 0
 		elseif tok.in_pos >= 4096 then
 			local rem: u64 = tok.in_buf.len - tok.in_pos
-			if rem <= tok.in_pos then
-				mem.copy(tok.in_buf.ptr, ((tok.in_buf.ptr as u64) + tok.in_pos) as *const u8, rem as usize)
+			if rem == 0 then
+				tok.in_buf.len = 0
+				tok.in_pos = 0
+			else
+				mem.move(tok.in_buf.ptr, ((tok.in_buf.ptr as u64) + tok.in_pos) as *const u8, rem as usize)
 				tok.in_buf.len = rem
 				tok.in_pos = 0
 			end
@@ -1484,6 +1510,9 @@ export function tok_next(tok: *Tok, out: *Token): u32
 						_finish_attr_name_slice(tok, sp, n)
 						tok.in_pos += n + 1
 						tok.state = TS_DATA
+						if tok.oom then
+							return TOK_STATUS_OOM
+						end
 						return _emit_tag(tok, out)
 					elseif term == 0x20 then
 						_finish_attr_name_slice(tok, sp, n)
@@ -1680,19 +1709,7 @@ export function tok_next(tok: *Tok, out: *Token): u32
 		if st == TS_ATTR_VALUE_UQ then
 			local rem: u64 = tok.in_buf.len - tok.in_pos
 			local sp = ((tok.in_buf.ptr as u64) + tok.in_pos) as *const u8
-			local n: u64 = 0
-			while n < rem do
-				local c: u8 = sp[n]
-				if c == 0x20 or c == 0x3E or c == 0x26 then
-					break
-				end
-				if c <= 0x0D then
-					if c == 0x00 or c == 0x09 or c == 0x0A or c == 0x0C or c == 0x0D then
-						break
-					end
-				end
-				n += 1
-			end
+			local n: u64 = scan.attr_uq(sp, rem as usize) as u64
 			if n > 0 then
 				if tok.attr_val.len == 0 and n < rem then
 					local term: u8 = sp[n]

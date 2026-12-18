@@ -2,18 +2,19 @@
 
 module_version 1, 0, 0
 import "dom.asm" as dom
-import "atoms_defs.asm" as atoms
 import "hypertext/rt.asm" as rt
+import "hypertext/tables.asm" as tables
+import "hypertext/scan.asm" as scan
 import "std/mem.asm" as mem
 struct Out, layout=c
-    fn: u64
-    ctx: u64
-    buf: u64 // hydro: *u8
-    len: u64
-    cap: u64
-    overflow: u64
-    stopped: u64
-    scripting: u64
+	fn: u64
+	ctx: u64
+	buf: u64 // hydro: *u8
+	len: u64
+	cap: u64
+	overflow: u64
+	stopped: u64
+	scripting: u64
 end
 assert Out.SIZE == 64
 assert Out.fn == 0
@@ -26,9 +27,9 @@ assert Out.stopped == 48
 assert Out.scripting == 56
 
 struct SerState, layout=c
-    owners: u64 // hydro: *u32
-    owner_len: u64
-    owner_cap: u64
+	owners: u64 // hydro: *u32
+	owner_len: u64
+	owner_cap: u64
 end
 assert SerState.SIZE == 24
 assert SerState.owners == 0
@@ -36,20 +37,20 @@ assert SerState.owner_len == 8
 assert SerState.owner_cap == 16
 
 struct DumpOwner, layout=c
-    node: u32
-    depth: u32
+	node: u32
+	depth: u32
 end
 assert DumpOwner.SIZE == 8
 assert DumpOwner.node == 0
 assert DumpOwner.depth == 4
 
 struct Utf16Cursor, layout=c
-    p1: u64 // hydro: *const u8
-    l1: u64
-    p2: u64 // hydro: *const u8
-    l2: u64
-    pos: u64
-    pending_low: u32
+	p1: u64 // hydro: *const u8
+	l1: u64
+	p2: u64 // hydro: *const u8
+	l2: u64
+	pos: u64
+	pending_low: u32
 end
 assert Utf16Cursor.SIZE == 48
 assert Utf16Cursor.p1 == 0
@@ -60,4575 +61,4109 @@ assert Utf16Cursor.pos == 32
 assert Utf16Cursor.pending_low == 40
 
 contract _out_write
-    inputs    abi.arg0, abi.arg1, abi.arg2
-    outputs   none
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
+	inputs    abi.arg0, abi.arg1, abi.arg2
+	outputs   none
+	clobbers  abi.volatile_gp, flags
+	stack_net 0
 end
 contract _out_byte
-    inputs    abi.arg0, abi.arg1
-    outputs   none
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
+	inputs    abi.arg0, abi.arg1
+	outputs   none
+	clobbers  abi.volatile_gp, flags
+	stack_net 0
 end
 contract _out_spaces
-    inputs    abi.arg0, abi.arg1
-    outputs   none
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
+	inputs    abi.arg0, abi.arg1
+	outputs   none
+	clobbers  abi.volatile_gp, flags
+	stack_net 0
 end
 contract _out_escaped
-    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
-    outputs   none
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
+	inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+	outputs   none
+	clobbers  abi.volatile, flags
+	stack_net 0
 end
 contract _is_void
-    inputs    abi.arg0, abi.arg1
-    outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
+	inputs    abi.arg0, abi.arg1
+	outputs   abi.ret0
+	clobbers  abi.volatile_gp, flags
+	stack_net 0
 end
 contract _is_raw_parent
-    inputs    abi.arg0, abi.arg1, abi.arg2
-    outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
+	inputs    abi.arg0, abi.arg1, abi.arg2
+	outputs   abi.ret0
+	clobbers  abi.volatile_gp, flags
+	stack_net 0
 end
 contract _emit_attr_name
-    inputs    abi.arg0, abi.arg1, abi.arg2
-    outputs   none
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
+	inputs    abi.arg0, abi.arg1, abi.arg2
+	outputs   none
+	clobbers  abi.volatile_gp, flags
+	stack_net 0
 end
 contract _emit_start_tag
-    inputs    abi.arg0, abi.arg1, abi.arg2
-    outputs   none
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
+	inputs    abi.arg0, abi.arg1, abi.arg2
+	outputs   none
+	clobbers  abi.volatile, flags
+	stack_net 0
 end
 contract _emit_end_tag
-    inputs    abi.arg0, abi.arg1, abi.arg2
-    outputs   none
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
+	inputs    abi.arg0, abi.arg1, abi.arg2
+	outputs   none
+	clobbers  abi.volatile_gp, flags
+	stack_net 0
 end
 contract _emit_leaf
-    inputs    abi.arg0, abi.arg1, abi.arg2
-    outputs   none
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
+	inputs    abi.arg0, abi.arg1, abi.arg2
+	outputs   none
+	clobbers  abi.volatile, flags
+	stack_net 0
 end
 contract _ser_push_owner
-    inputs    abi.arg0, abi.arg1, abi.arg2
-    outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
+	inputs    abi.arg0, abi.arg1, abi.arg2
+	outputs   abi.ret0
+	clobbers  abi.volatile_gp, flags
+	stack_net 0
 end
 contract _ser_children
-    inputs    abi.arg0, abi.arg1, abi.arg2
-    outputs   none
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
+	inputs    abi.arg0, abi.arg1, abi.arg2
+	outputs   none
+	clobbers  abi.volatile, flags
+	stack_net 0
 end
 // hydro: function serialize_node(doc: *dom.Doc, root: u32, out: *Out)
 contract serialize_node
-    inputs    abi.arg0, abi.arg1, abi.arg2
-    outputs   none
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
+	inputs    abi.arg0, abi.arg1, abi.arg2
+	outputs   none
+	clobbers  abi.volatile, flags
+	stack_net 0
 end
 // hydro: function serialize_fragment(doc: *dom.Doc, target: u32, out: *Out)
 contract serialize_fragment
-    inputs    abi.arg0, abi.arg1, abi.arg2
-    outputs   none
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
+	inputs    abi.arg0, abi.arg1, abi.arg2
+	outputs   none
+	clobbers  abi.volatile, flags
+	stack_net 0
 end
-if_abi win64_x64
-    contract _dump_ns_prefix
-        inputs    abi.arg0
-        outputs   abi.ret0, abi.ret1
-        clobbers  abi.volatile_gp, flags
-        stack_net 0
-    end
+if_arch x86
+	contract _dump_ns_prefix
+		inputs    abi.arg0
+		outputs   abi.ret0, abi.ret1
+		clobbers  abi.volatile_gp, flags
+		stack_net 0
+	end
 else
-contract _dump_ns_prefix
-    inputs    abi.arg0
-    outputs   abi.ret0, abi.ret1
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
-    stack_net 0
+	contract _dump_ns_prefix
+		inputs    abi.arg0
+		outputs   abi.ret0, abi.ret1
+		clobbers  x0, x1, x2, x3, x4, x5, x9, x10, flags
+		stack_net 0
+	end
 end
-end
-if_abi win64_x64
-    contract _u16c_byte
-        inputs    abi.arg0, abi.arg1
-        outputs   abi.ret0
-        clobbers  abi.volatile_gp, flags
-        stack_net 0
-    end
+if_arch x86
+	contract _u16c_byte
+		inputs    abi.arg0, abi.arg1
+		outputs   abi.ret0
+		clobbers  abi.volatile_gp, flags
+		stack_net 0
+	end
 else
-contract _u16c_byte
-    inputs    abi.arg0, abi.arg1
-    outputs   abi.ret0
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
-    stack_net 0
+	contract _u16c_byte
+		inputs    abi.arg0, abi.arg1
+		outputs   abi.ret0
+		clobbers  x0, x1, x2, x3, x4, x5, x9, x10, flags
+		stack_net 0
+	end
 end
-end
-if_abi win64_x64
-    contract _next_utf16_unit
-        inputs    abi.arg0
-        outputs   abi.ret0
-        clobbers  abi.volatile_gp, flags
-        stack_net 0
-    end
+if_arch x86
+	contract _next_utf16_unit
+		inputs    abi.arg0
+		outputs   abi.ret0
+		clobbers  abi.volatile_gp, flags
+		stack_net 0
+	end
 else
-contract _next_utf16_unit
-    inputs    abi.arg0
-    outputs   abi.ret0
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
-    stack_net 0
-end
+	contract _next_utf16_unit
+		inputs    abi.arg0
+		outputs   abi.ret0
+		clobbers  x0, x1, x2, x3, x4, x5, x9, x10, flags
+		stack_net 0
+	end
 end
 contract _dump_attr_less
-    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
-    outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
+	inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+	outputs   abi.ret0
+	clobbers  abi.volatile_gp, flags
+	stack_net 0
 end
 contract _dump_line
-    inputs    abi.arg0, abi.arg1
-    outputs   none
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
+	inputs    abi.arg0, abi.arg1
+	outputs   none
+	clobbers  abi.volatile_gp, flags
+	stack_net 0
 end
 contract _dump_inner_line
-    inputs    abi.arg0, abi.arg1
-    outputs   none
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
+	inputs    abi.arg0, abi.arg1
+	outputs   none
+	clobbers  abi.volatile_gp, flags
+	stack_net 0
 end
 contract _dump_attrs
-    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
-    outputs   none
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
+	inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+	outputs   none
+	clobbers  abi.volatile_gp, flags
+	stack_net 0
 end
 contract _dump_leaf
-    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
-    outputs   none
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
+	inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+	outputs   none
+	clobbers  abi.volatile_gp, flags
+	stack_net 0
 end
 // hydro: function dump_tree(doc: *dom.Doc, root_in: u32, out: *Out)
 contract dump_tree
-    inputs    abi.arg0, abi.arg1, abi.arg2
-    outputs   none
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
+	inputs    abi.arg0, abi.arg1, abi.arg2
+	outputs   none
+	clobbers  abi.volatile_gp, flags
+	stack_net 0
 end
 region text
-// @hydro-local _out_write out *Out serialize.hydro 50 1 0 0 8 7
-// @hydro-local _out_write ptr const*u8 serialize.hydro 50 1 3 0 8 7
-// @hydro-local _out_write len u64 serialize.hydro 50 1 1 0 8 7
-// @hydro-local _out_write new_len u64 serialize.hydro 54 1 4 0 8 6
-// @hydro-local _out_write rr u64 serialize.hydro 57 1 2 0 8 6
-// @hydro-local _out_write avail u64 serialize.hydro 67 1 2 0 8 6
-// @hydro-local _out_write ncopy u64 serialize.hydro 71 1 1 0 8 6
-// @loc serialize.hydro:50
+// @hydro-local _out_write out *Out serialize.hydro 52 1 0 0 8 7
+// @hydro-local _out_write ptr const*u8 serialize.hydro 52 1 3 0 8 7
+// @hydro-local _out_write len u64 serialize.hydro 52 1 1 0 8 7
+// @hydro-local _out_write new_len u64 serialize.hydro 56 1 4 0 8 6
+// @hydro-local _out_write rr u64 serialize.hydro 59 1 2 0 8 6
+// @hydro-local _out_write avail u64 serialize.hydro 69 1 2 0 8 6
+// @hydro-local _out_write ncopy u64 serialize.hydro 73 1 1 0 8 6
+// @loc serialize.hydro:52
 align 4
 _out_write:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, align 16
-            r_s0 := a0
-            r_s3 := a1
-            r_s1 := a2
-        // @loc serialize.hydro:51
-            if r_s1 == 0 then
-        // @loc serialize.hydro:52
-            goto .L0
-            end
-        // @loc serialize.hydro:54
-            t0 = mem64[r_s0 + 24]
-            t0 += r_s1
-            r_s4 := t0
-        // @loc serialize.hydro:55
-            t0 = mem64[r_s0]
-            if t0 ~= 0 then
-        // @loc serialize.hydro:56
-            t0 = mem64[r_s0 + 48]
-            if t0 == 0 then
-        // @loc serialize.hydro:57
-            t0 = mem64[r_s0]
-            a0 := t0
-            t0 = mem64[r_s0 + 8]
-            a1 := t0
-            t0 := r_s3
-            a2 := t0
-            a3 := r_s1
-            invoke rt.call3
-            t0 := r0
-            r_s2 := t0
-        // @loc serialize.hydro:58
-            if r_s2 ~= 0 then
-        // @loc serialize.hydro:59
-            t0 = 1
-            mem64[r_s0 + 48] = t0
-            end
-            end
-            else
-        // @loc serialize.hydro:63
-            t0 = mem64[r_s0 + 40]
-            if t0 == 0 then
-        // @loc serialize.hydro:64
-            t0 = mem64[r_s0 + 16]
-            if t0 == 0 then
-        // @loc serialize.hydro:65
-            t0 = 1
-            mem64[r_s0 + 40] = t0
-            else
-        // @loc serialize.hydro:67
-            r_s2 = 0
-        // @loc serialize.hydro:68
-            t0 = mem64[r_s0 + 32]
-            t1 = mem64[r_s0 + 24]
-            if t0 >u t1 then
-        // @loc serialize.hydro:69
-            t0 = mem64[r_s0 + 32]
-            t1 = mem64[r_s0 + 24]
-            t0 -= t1
-            r_s2 := t0
-            end
-        // @loc serialize.hydro:71
-        // @loc serialize.hydro:72
-            if r_s1 >u r_s2 then
-        // @loc serialize.hydro:73
-            r_s1 := r_s2
-        // @loc serialize.hydro:74
-            t0 = 1
-            mem64[r_s0 + 40] = t0
-            end
-        // @loc serialize.hydro:76
-            if r_s1 >u 0 then
-        // @loc serialize.hydro:77
-            t0 = mem64[r_s0 + 16]
-            t1 = mem64[r_s0 + 24]
-            t0 += t1
-            a0 := t0
-            a1 := r_s3
-            t0 := r_s1
-            a2 := t0
-            invoke mem.copy
-            t0 := r0
-            end
-            end
-            end
-            end
-        // @loc serialize.hydro:82
-            t0 := r_s4
-            mem64[r_s0 + 24] = t0
-        .L0:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, align 16
+			r_s0 := a0
+			r_s3 := a1
+			r_s1 := a2
+			// @loc serialize.hydro:53
+			if r_s1 == 0 then
+				// @loc serialize.hydro:54
+				goto .L0
+			end
+			// @loc serialize.hydro:56
+			t0 = mem64[r_s0 + 24]
+			t0 += r_s1
+			r_s4 := t0
+			// @loc serialize.hydro:57
+			t0 = mem64[r_s0]
+			if t0 ~= 0 then
+				// @loc serialize.hydro:58
+				t0 = mem64[r_s0 + 48]
+				if t0 == 0 then
+					// @loc serialize.hydro:59
+					t0 = mem64[r_s0]
+					a0 := t0
+					t0 = mem64[r_s0 + 8]
+					a1 := t0
+					t0 := r_s3
+					a2 := t0
+					a3 := r_s1
+					invoke rt.call3
+					t0 := r0
+					r_s2 := t0
+					// @loc serialize.hydro:60
+					if r_s2 ~= 0 then
+						// @loc serialize.hydro:61
+						t0 = 1
+						mem64[r_s0 + 48] = t0
+					end
+				end
+			else
+				// @loc serialize.hydro:65
+				t0 = mem64[r_s0 + 40]
+				if t0 == 0 then
+					// @loc serialize.hydro:66
+					t0 = mem64[r_s0 + 16]
+					if t0 == 0 then
+						// @loc serialize.hydro:67
+						t0 = 1
+						mem64[r_s0 + 40] = t0
+					else
+						// @loc serialize.hydro:69
+						r_s2 = 0
+						// @loc serialize.hydro:70
+						t0 = mem64[r_s0 + 32]
+						t1 = mem64[r_s0 + 24]
+						if t0 >u t1 then
+							// @loc serialize.hydro:71
+							t0 = mem64[r_s0 + 32]
+							t1 = mem64[r_s0 + 24]
+							t0 -= t1
+							r_s2 := t0
+						end
+						// @loc serialize.hydro:73
+						// @loc serialize.hydro:74
+						if r_s1 >u r_s2 then
+							// @loc serialize.hydro:75
+							r_s1 := r_s2
+							// @loc serialize.hydro:76
+							t0 = 1
+							mem64[r_s0 + 40] = t0
+						end
+						// @loc serialize.hydro:78
+						if r_s1 >u 0 then
+							// @loc serialize.hydro:79
+							t0 = mem64[r_s0 + 16]
+							t1 = mem64[r_s0 + 24]
+							t0 += t1
+							a0 := t0
+							a1 := r_s3
+							t0 := r_s1
+							a2 := t0
+							invoke mem.copy
+							t0 := r0
+						end
+					end
+				end
+			end
+			// @loc serialize.hydro:84
+			t0 := r_s4
+			mem64[r_s0 + 24] = t0
+			.L0:
+		end
+		ret
+	end
 
-// @hydro-local _out_byte out *Out serialize.hydro 85 1 0 0 8 7
-// @hydro-local _out_byte b u8 serialize.hydro 85 1 1 0 1 7
-// @hydro-local _out_byte tmp [1]u8 serialize.hydro 86 0 0 0 1 2
-// @loc serialize.hydro:85
+// @hydro-local _out_byte out *Out serialize.hydro 87 1 0 0 8 7
+// @hydro-local _out_byte b u8 serialize.hydro 87 1 1 0 1 7
+// @hydro-local _out_byte tmp [1]u8 serialize.hydro 88 0 0 0 1 2
+// @loc serialize.hydro:87
 align 4
 _out_byte:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1
-        frame save abi.lr, abi.s0, abi.s1, locals(l2: u64, e0: u64), align 16
-            r_s0 := a0
-            r_s1 := a1
-            r_s1 = zext8(r_s1)
-        // @loc serialize.hydro:86
-        // @loc serialize.hydro:87
-            addr_stack @t0, frame.l2
-            mem64[stack + frame.e0] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t1 := t0
-            t0 := r_s1
-            mem8[t1] = t0
-        // @loc serialize.hydro:88
-            a0 := r_s0
-            addr_stack @t0, frame.l2
-            mem64[stack + frame.e0] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            a1 := t0
-            a2 = 1
-            invoke _out_write
-        .L1:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1
+		frame save abi.lr, abi.s0, abi.s1, locals(l2: u64, e0: u64), align 16
+			r_s0 := a0
+			r_s1 := a1
+			r_s1 = zext8(r_s1)
+			// @loc serialize.hydro:88
+			// @loc serialize.hydro:89
+			addr_stack @t0, frame.l2
+			mem64[stack + frame.e0] = t0
+			t0 = 0
+			t1 = mem64[stack + frame.e0]
+			t0 += t1
+			t1 := t0
+			t0 := r_s1
+			mem8[t1] = t0
+			// @loc serialize.hydro:90
+			a0 := r_s0
+			addr_stack @t0, frame.l2
+			mem64[stack + frame.e0] = t0
+			t0 = 0
+			t1 = mem64[stack + frame.e0]
+			t0 += t1
+			a1 := t0
+			a2 = 1
+			invoke _out_write
+			.L1:
+		end
+		ret
+	end
 
-// @hydro-local _out_spaces out *Out serialize.hydro 91 1 1 0 8 7
-// @hydro-local _out_spaces n u32 serialize.hydro 91 1 2 0 4 7
-// @hydro-local _out_spaces i u32 serialize.hydro 92 1 0 0 4 6
-// @loc serialize.hydro:91
+// @hydro-local _out_spaces out *Out serialize.hydro 93 1 1 0 8 7
+// @hydro-local _out_spaces n u32 serialize.hydro 93 1 2 0 4 7
+// @hydro-local _out_spaces i u32 serialize.hydro 94 1 0 0 4 6
+// @loc serialize.hydro:93
 align 4
 _out_spaces:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, align 16
-            r_s1 := a0
-            r_s2 := a1
-            r_s2:32 := r_s2:32
-        // @loc serialize.hydro:92
-            r_s0 = 0
-        // @loc serialize.hydro:93
-            .L3:
-            t0 := r_s0
-            t0 += 8
-            t0:32 := t0:32
-            if t0 >u r_s2 then
-                goto .L4
-            end
-        // @loc serialize.hydro:94
-            a0 := r_s1
-            addr.near @t0, _hstr_244
-            a1 := t0
-            a2 = 8
-            invoke _out_write
-        // @loc serialize.hydro:95
-            r_s0 += 8
-            r_s0:32 := r_s0:32
-            goto .L3
-            .L4:
-        // @loc serialize.hydro:97
-            .L5:
-            if r_s0 >=u r_s2 then
-                goto .L6
-            end
-        // @loc serialize.hydro:98
-            a0 := r_s1
-            a1 = 32
-            invoke _out_byte
-        // @loc serialize.hydro:99
-            r_s0 += 1
-            r_s0:32 := r_s0:32
-            goto .L5
-            .L6:
-        .L2:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, align 16
+			r_s1 := a0
+			r_s2 := a1
+			r_s2:32 := r_s2:32
+			// @loc serialize.hydro:94
+			r_s0 = 0
+			// @loc serialize.hydro:95
+			.L3:
+			t0 := r_s0
+			t0 += 8
+			t0:32 := t0:32
+			if t0 >u r_s2 then
+				goto .L4
+			end
+			// @loc serialize.hydro:96
+			a0 := r_s1
+			addr.near @t0, _hstr_248
+			a1 := t0
+			a2 = 8
+			invoke _out_write
+			// @loc serialize.hydro:97
+			r_s0 += 8
+			r_s0:32 := r_s0:32
+			goto .L3
+			.L4:
+			// @loc serialize.hydro:99
+			.L5:
+			if r_s0 >=u r_s2 then
+				goto .L6
+			end
+			// @loc serialize.hydro:100
+			a0 := r_s1
+			a1 = 32
+			invoke _out_byte
+			// @loc serialize.hydro:101
+			r_s0 += 1
+			r_s0:32 := r_s0:32
+			goto .L5
+			.L6:
+			.L2:
+		end
+		ret
+	end
 
-// @hydro-local _out_escaped out *Out serialize.hydro 103 1 2 0 8 7
-// @hydro-local _out_escaped ptr const*u8 serialize.hydro 103 0 0 0 8 3
-// @hydro-local _out_escaped len u64 serialize.hydro 103 0 0 8 8 3
-// @hydro-local _out_escaped attr bool serialize.hydro 103 0 0 16 1 3
-// @hydro-local _out_escaped i u64 serialize.hydro 104 1 0 0 8 6
-// @hydro-local _out_escaped run u64 serialize.hydro 105 1 3 0 8 6
-// @hydro-local _out_escaped b u8 serialize.hydro 107 1 1 0 1 6
-// @hydro-local _out_escaped special bool serialize.hydro 108 1 4 0 1 6
-// @loc serialize.hydro:103
+// @hydro-local _out_escaped out *Out serialize.hydro 105 1 2 0 8 7
+// @hydro-local _out_escaped ptr const*u8 serialize.hydro 105 1 3 0 8 7
+// @hydro-local _out_escaped len u64 serialize.hydro 105 0 0 0 8 3
+// @hydro-local _out_escaped attr bool serialize.hydro 105 0 0 8 1 3
+// @hydro-local _out_escaped i u64 serialize.hydro 106 1 0 0 8 6
+// @hydro-local _out_escaped run u64 serialize.hydro 107 1 1 0 8 6
+// @hydro-local _out_escaped cur const*u8 serialize.hydro 109 0 0 16 8 2
+// @hydro-local _out_escaped rem usize serialize.hydro 110 0 0 24 8 2
+// @hydro-local _out_escaped skip u64 serialize.hydro 111 1 4 0 8 6
+// @hydro-local _out_escaped b u8 serialize.hydro 121 1 4 0 1 6
+// @loc serialize.hydro:105
 align 4
 _out_escaped:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, l2: u64, l3: u64), align 16
-            r_s2 := a0
-            mem64[stack + frame.l1] = a1
-            mem64[stack + frame.l2] = a2
-            mem64[stack + frame.l3] = a3
-        // @loc serialize.hydro:104
-            r_s0 = 0
-        // @loc serialize.hydro:105
-            r_s3 = 0
-        // @loc serialize.hydro:106
-            .L8:
-            t0 = mem64[stack + frame.l2]
-            if r_s0 >=u t0 then
-                goto .L9
-            end
-        // @loc serialize.hydro:107
-            t1 = mem64[stack + frame.l1]
-            t0 = mem8[t1 + r_s0]
-            r_s1 := t0
-        // @loc serialize.hydro:108
-            r_s4 = 0
-        // @loc serialize.hydro:109
-            if r_s1 == 38 then
-                goto .L11
-            end
-            if r_s1 == 60 then
-                goto .L11
-            end
-            if r_s1 ~= 62 then
-                goto .L10
-            end
-            .L11:
-        // @loc serialize.hydro:110
-            r_s4 = 1
-            goto .L12
-            .L10:
-        // @loc serialize.hydro:111
-            t0 = mem64[stack + frame.l3]
-            if t0 == 0 then
-                goto .L13
-            end
-            if r_s1 ~= 34 then
-                goto .L13
-            end
-        // @loc serialize.hydro:112
-            r_s4 = 1
-            goto .L14
-            .L13:
-        // @loc serialize.hydro:113
-            if r_s1 ~= 194 then
-                goto .L15
-            end
-            t0 := r_s0
-            t0 += 1
-            t1 = mem64[stack + frame.l2]
-            if t0 >=u t1 then
-                goto .L15
-            end
-            t0 := r_s0
-            t0 += 1
-            t1 = mem64[stack + frame.l1]
-            t0 = mem8[t1 + t0]
-            if t0 ~= 160 then
-                goto .L15
-            end
-        // @loc serialize.hydro:114
-            r_s4 = 1
-            .L15:
-            .L14:
-            .L12:
-        // @loc serialize.hydro:116
-            if r_s4 ~= 0 then
-        // @loc serialize.hydro:117
-            if r_s0 >u r_s3 then
-        // @loc serialize.hydro:118
-            a0 := r_s2
-            t0 = mem64[stack + frame.l1]
-            t0 += r_s3
-            a1 := t0
-            t0 := r_s0
-            t0 -= r_s3
-            a2 := t0
-            invoke _out_write
-            end
-        // @loc serialize.hydro:120
-            if r_s1 == 38 then
-        // @loc serialize.hydro:121
-            a0 := r_s2
-            addr.near @t0, _hstr_373
-            a1 := t0
-            a2 = 5
-            invoke _out_write
-            else
-        // @loc serialize.hydro:122
-            if r_s1 == 60 then
-        // @loc serialize.hydro:123
-            a0 := r_s2
-            addr.near @t0, _hstr_387
-            a1 := t0
-            a2 = 4
-            invoke _out_write
-            else
-        // @loc serialize.hydro:124
-            if r_s1 == 62 then
-        // @loc serialize.hydro:125
-            a0 := r_s2
-            addr.near @t0, _hstr_401
-            a1 := t0
-            a2 = 4
-            invoke _out_write
-            else
-        // @loc serialize.hydro:126
-            if r_s1 == 34 then
-        // @loc serialize.hydro:127
-            a0 := r_s2
-            addr.near @t0, _hstr_415
-            a1 := t0
-            a2 = 6
-            invoke _out_write
-            else
-        // @loc serialize.hydro:129
-            a0 := r_s2
-            addr.near @t0, _hstr_426
-            a1 := t0
-            a2 = 6
-            invoke _out_write
-        // @loc serialize.hydro:130
-            r_s0 += 1
-            end
-            end
-            end
-            end
-        // @loc serialize.hydro:132
-            r_s0 += 1
-        // @loc serialize.hydro:133
-            r_s3 := r_s0
-            else
-        // @loc serialize.hydro:135
-            r_s0 += 1
-            end
-            goto .L8
-            .L9:
-        // @loc serialize.hydro:138
-            t0 = mem64[stack + frame.l2]
-            if t0 >u r_s3 then
-        // @loc serialize.hydro:139
-            a0 := r_s2
-            t0 = mem64[stack + frame.l1]
-            t0 += r_s3
-            a1 := t0
-            t0 = mem64[stack + frame.l2]
-            t0 -= r_s3
-            a2 := t0
-            invoke _out_write
-            end
-        .L7:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u64, l3: u64, l6: u64, l7: u64), align 16
+			r_s2 := a0
+			r_s3 := a1
+			mem64[stack + frame.l2] = a2
+			mem64[stack + frame.l3] = a3
+			// @loc serialize.hydro:106
+			r_s0 = 0
+			// @loc serialize.hydro:107
+			r_s1 = 0
+			// @loc serialize.hydro:108
+			.L8:
+			t0 = mem64[stack + frame.l2]
+			if r_s0 >=u t0 then
+				goto .L9
+			end
+			// @loc serialize.hydro:109
+			t0 := r_s3
+			t0 += r_s0
+			mem64[stack + frame.l6] = t0
+			// @loc serialize.hydro:110
+			t0 = mem64[stack + frame.l2]
+			t0 -= r_s0
+			mem64[stack + frame.l7] = t0
+			// @loc serialize.hydro:111
+			r_s4 = 0
+			// @loc serialize.hydro:112
+			t0 = mem64[stack + frame.l3]
+			if t0 ~= 0 then
+				// @loc serialize.hydro:113
+				a0 = mem64[stack + frame.l6]
+				a1 = mem64[stack + frame.l7]
+				invoke scan.escape_attr
+				t0 := r0
+				r_s4 := t0
+			else
+				// @loc serialize.hydro:115
+				a0 = mem64[stack + frame.l6]
+				a1 = mem64[stack + frame.l7]
+				invoke scan.escape_text
+				t0 := r0
+				r_s4 := t0
+			end
+			// @loc serialize.hydro:117
+			r_s0 += r_s4
+			// @loc serialize.hydro:118
+			t0 = mem64[stack + frame.l2]
+			if r_s0 >=u t0 then
+				// @loc serialize.hydro:119
+				goto .L9
+			end
+			// @loc serialize.hydro:121
+			t0 = mem8[r_s3 + r_s0]
+			r_s4 := t0
+			// @loc serialize.hydro:122
+			if r_s4 == 194 then
+				// @loc serialize.hydro:123
+				t0 := r_s0
+				t0 += 1
+				t1 = mem64[stack + frame.l2]
+				if t0 >=u t1 then
+					goto .L10
+				end
+				t0 := r_s0
+				t0 += 1
+				t0 = mem8[r_s3 + t0]
+				if t0 ~= 160 then
+					goto .L10
+				end
+				// @loc serialize.hydro:124
+				if r_s0 >u r_s1 then
+					// @loc serialize.hydro:125
+					a0 := r_s2
+					t0 := r_s3
+					t0 += r_s1
+					a1 := t0
+					t0 := r_s0
+					t0 -= r_s1
+					a2 := t0
+					invoke _out_write
+				end
+				// @loc serialize.hydro:127
+				a0 := r_s2
+				addr.near @t0, _hstr_387
+				a1 := t0
+				a2 = 6
+				invoke _out_write
+				// @loc serialize.hydro:128
+				r_s0 += 2
+				// @loc serialize.hydro:129
+				r_s1 := r_s0
+				goto .L11
+				.L10:
+				// @loc serialize.hydro:131
+				r_s0 += 1
+				.L11:
+			else
+				// @loc serialize.hydro:134
+				if r_s0 >u r_s1 then
+					// @loc serialize.hydro:135
+					a0 := r_s2
+					t0 := r_s3
+					t0 += r_s1
+					a1 := t0
+					t0 := r_s0
+					t0 -= r_s1
+					a2 := t0
+					invoke _out_write
+				end
+				// @loc serialize.hydro:137
+				if r_s4 == 38 then
+					// @loc serialize.hydro:138
+					a0 := r_s2
+					addr.near @t0, _hstr_433
+					a1 := t0
+					a2 = 5
+					invoke _out_write
+				else
+					// @loc serialize.hydro:139
+					if r_s4 == 60 then
+						// @loc serialize.hydro:140
+						a0 := r_s2
+						addr.near @t0, _hstr_447
+						a1 := t0
+						a2 = 4
+						invoke _out_write
+					else
+						// @loc serialize.hydro:141
+						if r_s4 == 62 then
+							// @loc serialize.hydro:142
+							a0 := r_s2
+							addr.near @t0, _hstr_461
+							a1 := t0
+							a2 = 4
+							invoke _out_write
+						else
+							// @loc serialize.hydro:144
+							a0 := r_s2
+							addr.near @t0, _hstr_472
+							a1 := t0
+							a2 = 6
+							invoke _out_write
+						end
+					end
+				end
+				// @loc serialize.hydro:146
+				r_s0 += 1
+				// @loc serialize.hydro:147
+				r_s1 := r_s0
+			end
+			goto .L8
+			.L9:
+			// @loc serialize.hydro:150
+			t0 = mem64[stack + frame.l2]
+			if t0 >u r_s1 then
+				// @loc serialize.hydro:151
+				a0 := r_s2
+				t0 := r_s3
+				t0 += r_s1
+				a1 := t0
+				t0 = mem64[stack + frame.l2]
+				t0 -= r_s1
+				a2 := t0
+				invoke _out_write
+			end
+			.L7:
+		end
+		ret
+	end
 
-// @hydro-local _is_void doc const*dom.Doc serialize.hydro 147 1 0 0 8 7
-// @hydro-local _is_void node_id u32 serialize.hydro 147 1 1 0 4 7
-// @hydro-local _is_void n *dom.DomNode serialize.hydro 148 1 0 0 8 6
-// @hydro-local _is_void a u32 serialize.hydro 155 1 0 0 4 6
-// @loc serialize.hydro:147
+// @hydro-local _is_void doc const*dom.Doc serialize.hydro 159 1 0 0 8 7
+// @hydro-local _is_void node_id u32 serialize.hydro 159 1 1 0 4 7
+// @hydro-local _is_void n *dom.DomNode serialize.hydro 160 1 0 0 8 6
+// @hydro-local _is_void a u32 serialize.hydro 167 1 0 0 4 6
+// @loc serialize.hydro:159
 align 4
 _is_void:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1
-        frame save abi.lr, abi.s0, abi.s1, align 16
-            r_s0 := a0
-            r_s1 := a1
-            r_s1:32 := r_s1:32
-        // @loc serialize.hydro:148
-            if r_s1 == 0 then
-                goto .L19
-            end
-            t0 = mem32[r_s0 + 32]
-            if r_s1 <u t0 then
-                goto .L18
-            end
-            .L19:
-            t0 = 0
-            goto .L17
-            .L18:
-            a0 := r_s0
-            a1 := r_s1
-            invoke dom._node_at
-            t0 := r0
-            .L17:
-            r_s0 := t0
-        // @loc serialize.hydro:149
-            t0 := r_s0
-            if t0 == 0 then
-                goto .L21
-            end
-            t0 = mem16[r_s0]
-            t0 &= 7
-            t0 = zext16(t0)
-            t0:32 := t0:32
-            if t0 == 2 then
-                goto .L20
-            end
-            .L21:
-        // @loc serialize.hydro:150
-            r0 = 0
-            goto .L16
-            .L20:
-        // @loc serialize.hydro:152
-            t0 = mem16[r_s0]
-            t0 >>= 3
-            t0 &= 7
-            t0 = zext16(t0)
-            t0:32 := t0:32
-            if t0 ~= 0 then
-        // @loc serialize.hydro:153
-            r0 = 0
-            goto .L16
-            end
-        // @loc serialize.hydro:155
-            t0 = mem16[r_s0 + 2]
-            t0:32 := t0:32
-            r_s0 := t0
-        // @loc serialize.hydro:156
-            t0 := r_s0
-            t1 = 6
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, eq
-            elseif_arch x86
-                cmp @t0, @t1
-                sete r10b
-                movzx @t0:32, r10b
-            end
-            if t0 ~= 0 then
-                goto .L38
-            end
-            t0 := r_s0
-            t1 = 11
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, eq
-            elseif_arch x86
-                cmp @t0, @t1
-                sete r10b
-                movzx @t0:32, r10b
-            end
-            .L38:
-            if t0 ~= 0 then
-                goto .L37
-            end
-            t0 := r_s0
-            t1 = 12
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, eq
-            elseif_arch x86
-                cmp @t0, @t1
-                sete r10b
-                movzx @t0:32, r10b
-            end
-            .L37:
-            if t0 ~= 0 then
-                goto .L36
-            end
-            t0 := r_s0
-            t1 = 15
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, eq
-            elseif_arch x86
-                cmp @t0, @t1
-                sete r10b
-                movzx @t0:32, r10b
-            end
-            .L36:
-            if t0 ~= 0 then
-                goto .L35
-            end
-            t0 := r_s0
-            t1 = 20
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, eq
-            elseif_arch x86
-                cmp @t0, @t1
-                sete r10b
-                movzx @t0:32, r10b
-            end
-            .L35:
-            if t0 ~= 0 then
-                goto .L34
-            end
-            t0 := r_s0
-            t1 = 27
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, eq
-            elseif_arch x86
-                cmp @t0, @t1
-                sete r10b
-                movzx @t0:32, r10b
-            end
-            .L34:
-            if t0 ~= 0 then
-                goto .L33
-            end
-            t0 := r_s0
-            t1 = 42
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, eq
-            elseif_arch x86
-                cmp @t0, @t1
-                sete r10b
-                movzx @t0:32, r10b
-            end
-            .L33:
-            if t0 ~= 0 then
-                goto .L32
-            end
-            t0 := r_s0
-            t1 = 49
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, eq
-            elseif_arch x86
-                cmp @t0, @t1
-                sete r10b
-                movzx @t0:32, r10b
-            end
-            .L32:
-            if t0 ~= 0 then
-                goto .L31
-            end
-            t0 := r_s0
-            t1 = 60
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, eq
-            elseif_arch x86
-                cmp @t0, @t1
-                sete r10b
-                movzx @t0:32, r10b
-            end
-            .L31:
-            if t0 ~= 0 then
-                goto .L30
-            end
-            t0 := r_s0
-            t1 = 65
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, eq
-            elseif_arch x86
-                cmp @t0, @t1
-                sete r10b
-                movzx @t0:32, r10b
-            end
-            .L30:
-            if t0 ~= 0 then
-                goto .L29
-            end
-            t0 := r_s0
-            t1 = 66
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, eq
-            elseif_arch x86
-                cmp @t0, @t1
-                sete r10b
-                movzx @t0:32, r10b
-            end
-            .L29:
-            if t0 ~= 0 then
-                goto .L28
-            end
-            t0 := r_s0
-            t1 = 70
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, eq
-            elseif_arch x86
-                cmp @t0, @t1
-                sete r10b
-                movzx @t0:32, r10b
-            end
-            .L28:
-            if t0 ~= 0 then
-                goto .L27
-            end
-            t0 := r_s0
-            t1 = 74
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, eq
-            elseif_arch x86
-                cmp @t0, @t1
-                sete r10b
-                movzx @t0:32, r10b
-            end
-            .L27:
-            if t0 ~= 0 then
-                goto .L26
-            end
-            t0 := r_s0
-            t1 = 83
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, eq
-            elseif_arch x86
-                cmp @t0, @t1
-                sete r10b
-                movzx @t0:32, r10b
-            end
-            .L26:
-            if t0 ~= 0 then
-                goto .L25
-            end
-            t0 := r_s0
-            t1 = 98
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, eq
-            elseif_arch x86
-                cmp @t0, @t1
-                sete r10b
-                movzx @t0:32, r10b
-            end
-            .L25:
-            if t0 ~= 0 then
-                goto .L24
-            end
-            t0 := r_s0
-            t1 = 117
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, eq
-            elseif_arch x86
-                cmp @t0, @t1
-                sete r10b
-                movzx @t0:32, r10b
-            end
-            .L24:
-            if t0 ~= 0 then
-                goto .L23
-            end
-            t0 := r_s0
-            t1 = 138
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, eq
-            elseif_arch x86
-                cmp @t0, @t1
-                sete r10b
-                movzx @t0:32, r10b
-            end
-            .L23:
-            if t0 ~= 0 then
-                goto .L22
-            end
-            t0 := r_s0
-            t1 = 144
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, eq
-            elseif_arch x86
-                cmp @t0, @t1
-                sete r10b
-                movzx @t0:32, r10b
-            end
-            .L22:
-            r0 := t0
-        .L16:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1
+		frame save abi.lr, abi.s0, abi.s1, align 16
+			r_s0 := a0
+			r_s1 := a1
+			r_s1:32 := r_s1:32
+			// @loc serialize.hydro:160
+			if r_s1 == 0 then
+				goto .L15
+			end
+			t0 = mem32[r_s0 + 32]
+			if r_s1 <u t0 then
+				goto .L14
+			end
+			.L15:
+			t0 = 0
+			goto .L13
+			.L14:
+			a0 := r_s0
+			a1 := r_s1
+			invoke dom._node_at
+			t0 := r0
+			.L13:
+			r_s0 := t0
+			// @loc serialize.hydro:161
+			t0 := r_s0
+			if t0 == 0 then
+				goto .L17
+			end
+			t0 = mem16[r_s0]
+			t0 &= 7
+			t0 = zext16(t0)
+			if t0 == 2 then
+				goto .L16
+			end
+			.L17:
+			// @loc serialize.hydro:162
+			r0 = 0
+			goto .L12
+			.L16:
+			// @loc serialize.hydro:164
+			t0 = mem16[r_s0]
+			t0 >>= 3
+			t0 &= 7
+			t0 = zext16(t0)
+			if t0 ~= 0 then
+				// @loc serialize.hydro:165
+				r0 = 0
+				goto .L12
+			end
+			// @loc serialize.hydro:167
+			t0 = mem16[r_s0 + 2]
+			r_s0 := t0
+			// @loc serialize.hydro:168
+			a0 := r_s0
+			invoke tables.atom_flags
+			t0 := r0
+			t0:32 := t0:32
+			t1 = 16
+			t0 &= t1
+			t1 = 0
+			if_arch aarch64
+				cmp @t0, @t1
+				cset @t0:32, ne
+			elseif_arch x86
+				cmp @t0, @t1
+				setne r10b
+				movzx @t0:32, r10b
+			end
+			r0 := t0
+			.L12:
+		end
+		ret
+	end
 
-// @hydro-local _is_raw_parent doc const*dom.Doc serialize.hydro 164 1 1 0 8 7
-// @hydro-local _is_raw_parent parent_id u32 serialize.hydro 164 1 0 0 4 7
-// @hydro-local _is_raw_parent scripting u64 serialize.hydro 164 1 2 0 8 7
-// @hydro-local _is_raw_parent n *dom.DomNode serialize.hydro 168 1 0 0 8 6
-// @hydro-local _is_raw_parent a u32 serialize.hydro 175 1 0 0 4 6
-// @loc serialize.hydro:164
+// @hydro-local _is_raw_parent doc const*dom.Doc serialize.hydro 171 1 1 0 8 7
+// @hydro-local _is_raw_parent parent_id u32 serialize.hydro 171 1 0 0 4 7
+// @hydro-local _is_raw_parent scripting u64 serialize.hydro 171 1 2 0 8 7
+// @hydro-local _is_raw_parent n *dom.DomNode serialize.hydro 175 1 0 0 8 6
+// @hydro-local _is_raw_parent a u32 serialize.hydro 182 1 0 0 4 6
+// @loc serialize.hydro:171
 align 4
 _is_raw_parent:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, align 16
-            r_s1 := a0
-            r_s0 := a1
-            r_s0:32 := r_s0:32
-            r_s2 := a2
-        // @loc serialize.hydro:165
-            if r_s0 == 0 then
-        // @loc serialize.hydro:166
-            r0 = 0
-            goto .L39
-            end
-        // @loc serialize.hydro:168
-            if r_s0 == 0 then
-                goto .L42
-            end
-            t0 = mem32[r_s1 + 32]
-            if r_s0 <u t0 then
-                goto .L41
-            end
-            .L42:
-            t0 = 0
-            goto .L40
-            .L41:
-            a0 := r_s1
-            a1 := r_s0
-            invoke dom._node_at
-            t0 := r0
-            .L40:
-            r_s0 := t0
-        // @loc serialize.hydro:169
-            t0 := r_s0
-            if t0 == 0 then
-                goto .L44
-            end
-            t0 = mem16[r_s0]
-            t0 &= 7
-            t0 = zext16(t0)
-            t0:32 := t0:32
-            if t0 == 2 then
-                goto .L43
-            end
-            .L44:
-        // @loc serialize.hydro:170
-            r0 = 0
-            goto .L39
-            .L43:
-        // @loc serialize.hydro:172
-            t0 = mem16[r_s0]
-            t0 >>= 3
-            t0 &= 7
-            t0 = zext16(t0)
-            t0:32 := t0:32
-            if t0 ~= 0 then
-        // @loc serialize.hydro:173
-            r0 = 0
-            goto .L39
-            end
-        // @loc serialize.hydro:175
-            t0 = mem16[r_s0 + 2]
-            t0:32 := t0:32
-            r_s0 := t0
-        // @loc serialize.hydro:176
-            if r_s0 == 122 then
-                goto .L46
-            end
-            if r_s0 == 111 then
-                goto .L46
-            end
-            if r_s0 == 145 then
-                goto .L46
-            end
-            if r_s0 == 63 then
-                goto .L46
-            end
-            if r_s0 == 89 then
-                goto .L46
-            end
-            if r_s0 == 90 then
-                goto .L46
-            end
-            if r_s0 ~= 100 then
-                goto .L45
-            end
-            .L46:
-        // @loc serialize.hydro:179
-            r0 = 1
-            goto .L39
-            .L45:
-        // @loc serialize.hydro:181
-            if r_s0 ~= 91 then
-                goto .L47
-            end
-            if r_s2 == 0 then
-                goto .L47
-            end
-        // @loc serialize.hydro:182
-            r0 = 1
-            goto .L39
-            .L47:
-        // @loc serialize.hydro:184
-            r0 = 0
-        .L39:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, align 16
+			r_s1 := a0
+			r_s0 := a1
+			r_s0:32 := r_s0:32
+			r_s2 := a2
+			// @loc serialize.hydro:172
+			if r_s0 == 0 then
+				// @loc serialize.hydro:173
+				r0 = 0
+				goto .L18
+			end
+			// @loc serialize.hydro:175
+			if r_s0 == 0 then
+				goto .L21
+			end
+			t0 = mem32[r_s1 + 32]
+			if r_s0 <u t0 then
+				goto .L20
+			end
+			.L21:
+			t0 = 0
+			goto .L19
+			.L20:
+			a0 := r_s1
+			a1 := r_s0
+			invoke dom._node_at
+			t0 := r0
+			.L19:
+			r_s0 := t0
+			// @loc serialize.hydro:176
+			t0 := r_s0
+			if t0 == 0 then
+				goto .L23
+			end
+			t0 = mem16[r_s0]
+			t0 &= 7
+			t0 = zext16(t0)
+			if t0 == 2 then
+				goto .L22
+			end
+			.L23:
+			// @loc serialize.hydro:177
+			r0 = 0
+			goto .L18
+			.L22:
+			// @loc serialize.hydro:179
+			t0 = mem16[r_s0]
+			t0 >>= 3
+			t0 &= 7
+			t0 = zext16(t0)
+			if t0 ~= 0 then
+				// @loc serialize.hydro:180
+				r0 = 0
+				goto .L18
+			end
+			// @loc serialize.hydro:182
+			t0 = mem16[r_s0 + 2]
+			r_s0 := t0
+			// @loc serialize.hydro:183
+			a0 := r_s0
+			invoke tables.atom_flags
+			t0 := r0
+			t0:32 := t0:32
+			t1 = 32
+			t0 &= t1
+			if t0 ~= 0 then
+				// @loc serialize.hydro:184
+				r0 = 1
+				goto .L18
+			end
+			// @loc serialize.hydro:186
+			if r_s0 ~= 91 then
+				goto .L24
+			end
+			if r_s2 == 0 then
+				goto .L24
+			end
+			// @loc serialize.hydro:187
+			r0 = 1
+			goto .L18
+			.L24:
+			// @loc serialize.hydro:189
+			r0 = 0
+			.L18:
+		end
+		ret
+	end
 
-// @hydro-local _emit_attr_name out *Out serialize.hydro 187 1 0 0 8 7
-// @hydro-local _emit_attr_name doc const*dom.Doc serialize.hydro 187 1 3 0 8 7
-// @hydro-local _emit_attr_name a const*dom.Attr serialize.hydro 187 1 1 0 8 7
-// @hydro-local _emit_attr_name ns u32 serialize.hydro 188 1 2 0 4 6
-// @hydro-local _emit_attr_name tp const*u8 serialize.hydro 200 1 1 0 8 6
-// @hydro-local _emit_attr_name tl u64 serialize.hydro 200 1 2 0 8 6
-// @loc serialize.hydro:187
+// @hydro-local _emit_attr_name out *Out serialize.hydro 192 1 0 0 8 7
+// @hydro-local _emit_attr_name doc const*dom.Doc serialize.hydro 192 1 3 0 8 7
+// @hydro-local _emit_attr_name a const*dom.Attr serialize.hydro 192 1 1 0 8 7
+// @hydro-local _emit_attr_name ns u32 serialize.hydro 193 1 2 0 4 6
+// @hydro-local _emit_attr_name tp const*u8 serialize.hydro 205 1 1 0 8 6
+// @hydro-local _emit_attr_name tl u64 serialize.hydro 205 1 2 0 8 6
+// @loc serialize.hydro:192
 align 4
 _emit_attr_name:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, align 16
-            r_s0 := a0
-            r_s3 := a1
-            r_s1 := a2
-        // @loc serialize.hydro:188
-            t0 = mem16[r_s1 + 2]
-            t0:32 := t0:32
-            r_s2 := t0
-        // @loc serialize.hydro:189
-            if r_s2 == 4 then
-        // @loc serialize.hydro:190
-            a0 := r_s0
-            addr.near @t0, _hstr_740
-            a1 := t0
-            a2 = 4
-            invoke _out_write
-            else
-        // @loc serialize.hydro:191
-            if r_s2 == 3 then
-        // @loc serialize.hydro:192
-            a0 := r_s0
-            addr.near @t0, _hstr_755
-            a1 := t0
-            a2 = 6
-            invoke _out_write
-            else
-        // @loc serialize.hydro:193
-            if r_s2 == 5 then
-        // @loc serialize.hydro:194
-            t0 = mem16[r_s1]
-            t0:32 := t0:32
-            if t0 == 397 then
-        // @loc serialize.hydro:195
-            a0 := r_s0
-            addr.near @t0, _hstr_778
-            a1 := t0
-            a2 = 5
-            invoke _out_write
-        // @loc serialize.hydro:196
-            goto .L48
-            end
-        // @loc serialize.hydro:198
-            a0 := r_s0
-            addr.near @t0, _hstr_789
-            a1 := t0
-            a2 = 6
-            invoke _out_write
-            end
-            end
-            end
-        // @loc serialize.hydro:200
-            a0 := r_s3
-            t0 = mem16[r_s1]
-            t0:32 := t0:32
-            a1 := t0
-            invoke dom.atom_str
-            r_s1 := r0
-            r_s2 := r1
-        // @loc serialize.hydro:201
-            a0 := r_s0
-            a1 := r_s1
-            a2 := r_s2
-            invoke _out_write
-        .L48:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, align 16
+			r_s0 := a0
+			r_s3 := a1
+			r_s1 := a2
+			// @loc serialize.hydro:193
+			t0 = mem16[r_s1 + 2]
+			r_s2 := t0
+			// @loc serialize.hydro:194
+			if r_s2 == 4 then
+				// @loc serialize.hydro:195
+				a0 := r_s0
+				addr.near @t0, _hstr_673
+				a1 := t0
+				a2 = 4
+				invoke _out_write
+			else
+				// @loc serialize.hydro:196
+				if r_s2 == 3 then
+					// @loc serialize.hydro:197
+					a0 := r_s0
+					addr.near @t0, _hstr_688
+					a1 := t0
+					a2 = 6
+					invoke _out_write
+				else
+					// @loc serialize.hydro:198
+					if r_s2 == 5 then
+						// @loc serialize.hydro:199
+						t0 = mem16[r_s1]
+						if t0 == 397 then
+							// @loc serialize.hydro:200
+							a0 := r_s0
+							addr.near @t0, _hstr_711
+							a1 := t0
+							a2 = 5
+							invoke _out_write
+							// @loc serialize.hydro:201
+							goto .L25
+						end
+						// @loc serialize.hydro:203
+						a0 := r_s0
+						addr.near @t0, _hstr_722
+						a1 := t0
+						a2 = 6
+						invoke _out_write
+					end
+				end
+			end
+			// @loc serialize.hydro:205
+			a0 := r_s3
+			t0 = mem16[r_s1]
+			a1 := t0
+			invoke dom.atom_str
+			r_s1 := r0
+			r_s2 := r1
+			// @loc serialize.hydro:206
+			a0 := r_s0
+			a1 := r_s1
+			a2 := r_s2
+			invoke _out_write
+			.L25:
+		end
+		ret
+	end
 
-// @hydro-local _emit_start_tag out *Out serialize.hydro 204 1 0 0 8 7
-// @hydro-local _emit_start_tag doc const*dom.Doc serialize.hydro 204 1 3 0 8 7
-// @hydro-local _emit_start_tag node_id u32 serialize.hydro 204 0 0 0 4 3
-// @hydro-local _emit_start_tag n *dom.DomNode serialize.hydro 205 1 1 0 8 6
-// @hydro-local _emit_start_tag tp const*u8 serialize.hydro 207 1 2 0 8 6
-// @hydro-local _emit_start_tag tl u64 serialize.hydro 207 1 4 0 8 6
-// @hydro-local _emit_start_tag ac u32 serialize.hydro 209 0 0 8 4 2
-// @hydro-local _emit_start_tag i u32 serialize.hydro 210 1 2 0 4 6
-// @hydro-local _emit_start_tag a *dom.Attr serialize.hydro 212 1 1 0 8 6
-// @hydro-local _emit_start_tag vp const*u8 serialize.hydro 218 1 4 0 8 6
-// @loc serialize.hydro:204
+// @hydro-local _emit_start_tag out *Out serialize.hydro 209 1 0 0 8 7
+// @hydro-local _emit_start_tag doc const*dom.Doc serialize.hydro 209 1 3 0 8 7
+// @hydro-local _emit_start_tag node_id u32 serialize.hydro 209 0 0 0 4 3
+// @hydro-local _emit_start_tag n *dom.DomNode serialize.hydro 210 1 1 0 8 6
+// @hydro-local _emit_start_tag tp const*u8 serialize.hydro 212 1 2 0 8 6
+// @hydro-local _emit_start_tag tl u64 serialize.hydro 212 1 4 0 8 6
+// @hydro-local _emit_start_tag ac u32 serialize.hydro 214 0 0 8 4 2
+// @hydro-local _emit_start_tag i u32 serialize.hydro 215 1 2 0 4 6
+// @hydro-local _emit_start_tag a *dom.Attr serialize.hydro 217 1 1 0 8 6
+// @hydro-local _emit_start_tag vp const*u8 serialize.hydro 223 1 4 0 8 6
+// @loc serialize.hydro:209
 align 4
 _emit_start_tag:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u64, l6: u64, e0: u64, e1: u64, e2: u64, e3: u64, e4: u64), align 16
-            r_s0 := a0
-            r_s3 := a1
-            t0 := a2
-            t0:32 := t0:32
-            mem64[stack + frame.l2] = t0
-        // @loc serialize.hydro:205
-            t0 = mem64[stack + frame.l2]
-            if t0 == 0 then
-                goto .L52
-            end
-            t0 = mem64[stack + frame.l2]
-            t1 = mem32[r_s3 + 32]
-            if t0 <u t1 then
-                goto .L51
-            end
-            .L52:
-            t0 = 0
-            goto .L50
-            .L51:
-            a0 := r_s3
-            a1 = mem64[stack + frame.l2]
-            invoke dom._node_at
-            t0 := r0
-            .L50:
-            r_s1 := t0
-        // @loc serialize.hydro:206
-            a0 := r_s0
-            addr.near @t0, _hstr_832
-            a1 := t0
-            a2 = 1
-            invoke _out_write
-        // @loc serialize.hydro:207
-            t0 := r_s3
-            mem64[stack + frame.e0] = t0
-            t0 = mem16[r_s1 + 2]
-            t0:32 := t0:32
-            a1 := t0
-            a0 = mem64[stack + frame.e0]
-            invoke dom.atom_str
-            r_s2 := r0
-            r_s4 := r1
-        // @loc serialize.hydro:208
-            a0 := r_s0
-            a1 := r_s2
-            a2 := r_s4
-            invoke _out_write
-        // @loc serialize.hydro:209
-            t0 = mem32[r_s1 + 24]
-            t0 &= 65535
-            t0:32 := t0:32
-            mem64[stack + frame.l6] = t0
-        // @loc serialize.hydro:210
-            r_s2 = 0
-        // @loc serialize.hydro:211
-            .L53:
-            t0 = mem64[stack + frame.l6]
-            if r_s2 >=u t0 then
-                goto .L54
-            end
-        // @loc serialize.hydro:212
-            a0 := r_s3
-            a1 = mem64[stack + frame.l2]
-            a2 := r_s2
-            invoke dom.attr_at
-            t0 := r0
-            r_s1 := t0
-        // @loc serialize.hydro:213
-            t0 := r_s1
-            if t0 ~= 0 then
-        // @loc serialize.hydro:214
-            a0 := r_s0
-            addr.near @t0, _hstr_882
-            a1 := t0
-            a2 = 1
-            invoke _out_write
-        // @loc serialize.hydro:215
-            a0 := r_s0
-            a1 := r_s3
-            a2 := r_s1
-            invoke _emit_attr_name
-        // @loc serialize.hydro:216
-            a0 := r_s0
-            addr.near @t0, _hstr_897
-            a1 := t0
-            a2 = 2
-            invoke _out_write
-        // @loc serialize.hydro:217
-            t0 = mem32[r_s1 + 8]
-            if t0 >u 0 then
-        // @loc serialize.hydro:218
-            t0 = mem32[r_s1 + 4]
-            mem64[stack + frame.e0] = t0
-            t0 >>= 16
-            mem64[stack + frame.e1] = t0
-            mem64[stack + frame.e4] = t0
-            t0 := r_s3
-            t0 += 128
-            t0 = mem32[t0 + 16]
-            t1 := t0
-            t0 = mem64[stack + frame.e4]
-            if t0 >=u t1 then
-            t0 = 0
-            goto .L55
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 &= 65535
-            t0:32 := t0:32
-            mem64[stack + frame.e2] = t0
-            t0 := r_s3
-            t0 += 128
-            t0 = mem64[t0]
-            mem64[stack + frame.e4] = t0
-            t0 = mem64[stack + frame.e1]
-            t0 <<= 3
-            t1 = mem64[stack + frame.e4]
-            t0 += t1
-            t0 = mem64[t0]
-            mem64[stack + frame.e4] = t0
-            t0 = mem64[stack + frame.e2]
-            t1 := t0
-            t0 = mem64[stack + frame.e4]
-            t0 += t1
-            .L55:
-            r_s4 := t0
-        // @loc serialize.hydro:219
-            a0 := r_s0
-            a1 := r_s4
-            t0 = mem32[r_s1 + 8]
-            a2 := t0
-            a3 = 1
-            invoke _out_escaped
-            end
-        // @loc serialize.hydro:221
-            a0 := r_s0
-            addr.near @t0, _hstr_932
-            a1 := t0
-            a2 = 1
-            invoke _out_write
-            end
-        // @loc serialize.hydro:223
-            r_s2 += 1
-            r_s2:32 := r_s2:32
-            goto .L53
-            .L54:
-        // @loc serialize.hydro:225
-            a0 := r_s0
-            addr.near @t0, _hstr_946
-            a1 := t0
-            a2 = 1
-            invoke _out_write
-        .L49:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u64, l6: u64, e0: u64, e1: u64, e2: u64, e3: u64, e4: u64), align 16
+			r_s0 := a0
+			r_s3 := a1
+			t0 := a2
+			t0:32 := t0:32
+			mem64[stack + frame.l2] = t0
+			// @loc serialize.hydro:210
+			if t0 == 0 then
+				goto .L29
+			end
+			t0 = mem64[stack + frame.l2]
+			t1 = mem32[r_s3 + 32]
+			if t0 <u t1 then
+				goto .L28
+			end
+			.L29:
+			t0 = 0
+			goto .L27
+			.L28:
+			a0 := r_s3
+			a1 = mem64[stack + frame.l2]
+			invoke dom._node_at
+			t0 := r0
+			.L27:
+			r_s1 := t0
+			// @loc serialize.hydro:211
+			a0 := r_s0
+			addr.near @t0, _hstr_765
+			a1 := t0
+			a2 = 1
+			invoke _out_write
+			// @loc serialize.hydro:212
+			t0 := r_s3
+			mem64[stack + frame.e0] = t0
+			t0 = mem16[r_s1 + 2]
+			a1 := t0
+			a0 = mem64[stack + frame.e0]
+			invoke dom.atom_str
+			r_s2 := r0
+			r_s4 := r1
+			// @loc serialize.hydro:213
+			a0 := r_s0
+			a1 := r_s2
+			a2 := r_s4
+			invoke _out_write
+			// @loc serialize.hydro:214
+			t0 = mem32[r_s1 + 24]
+			t0 &= 65535
+			t0:32 := t0:32
+			mem64[stack + frame.l6] = t0
+			// @loc serialize.hydro:215
+			r_s2 = 0
+			// @loc serialize.hydro:216
+			.L30:
+			t0 = mem64[stack + frame.l6]
+			if r_s2 >=u t0 then
+				goto .L31
+			end
+			// @loc serialize.hydro:217
+			a0 := r_s3
+			a1 = mem64[stack + frame.l2]
+			a2 := r_s2
+			invoke dom.attr_at
+			t0 := r0
+			r_s1 := t0
+			// @loc serialize.hydro:218
+			t0 := r_s1
+			if t0 ~= 0 then
+				// @loc serialize.hydro:219
+				a0 := r_s0
+				addr.near @t0, _hstr_815
+				a1 := t0
+				a2 = 1
+				invoke _out_write
+				// @loc serialize.hydro:220
+				a0 := r_s0
+				a1 := r_s3
+				a2 := r_s1
+				invoke _emit_attr_name
+				// @loc serialize.hydro:221
+				a0 := r_s0
+				addr.near @t0, _hstr_830
+				a1 := t0
+				a2 = 2
+				invoke _out_write
+				// @loc serialize.hydro:222
+				t0 = mem32[r_s1 + 8]
+				if t0 >u 0 then
+					// @loc serialize.hydro:223
+					t0 = mem32[r_s1 + 4]
+					mem64[stack + frame.e0] = t0
+					t0 >>= 16
+					mem64[stack + frame.e1] = t0
+					t0 := r_s3
+					t0 += 128
+					t0 = mem32[t0 + 16]
+					t1 := t0
+					t0 = mem64[stack + frame.e1]
+					if t0 >=u t1 then
+						t0 = 0
+						goto .L32
+					end
+					t0 = mem64[stack + frame.e0]
+					t0 &= 65535
+					t0:32 := t0:32
+					mem64[stack + frame.e2] = t0
+					t0 := r_s3
+					t0 += 128
+					t0 = mem64[t0]
+					mem64[stack + frame.e4] = t0
+					t0 = mem64[stack + frame.e1]
+					t0 <<= 3
+					t1 = mem64[stack + frame.e4]
+					t0 += t1
+					t0 = mem64[t0]
+					mem64[stack + frame.e4] = t0
+					t0 = mem64[stack + frame.e2]
+					t1 := t0
+					t0 = mem64[stack + frame.e4]
+					t0 += t1
+					.L32:
+					r_s4 := t0
+					// @loc serialize.hydro:224
+					a0 := r_s0
+					a1 := r_s4
+					t0 = mem32[r_s1 + 8]
+					a2 := t0
+					a3 = 1
+					invoke _out_escaped
+				end
+				// @loc serialize.hydro:226
+				a0 := r_s0
+				addr.near @t0, _hstr_865
+				a1 := t0
+				a2 = 1
+				invoke _out_write
+			end
+			// @loc serialize.hydro:228
+			r_s2 += 1
+			r_s2:32 := r_s2:32
+			goto .L30
+			.L31:
+			// @loc serialize.hydro:230
+			a0 := r_s0
+			addr.near @t0, _hstr_879
+			a1 := t0
+			a2 = 1
+			invoke _out_write
+			.L26:
+		end
+		ret
+	end
 
-// @hydro-local _emit_end_tag out *Out serialize.hydro 228 1 0 0 8 7
-// @hydro-local _emit_end_tag doc const*dom.Doc serialize.hydro 228 1 1 0 8 7
-// @hydro-local _emit_end_tag node_id u32 serialize.hydro 228 1 2 0 4 7
-// @hydro-local _emit_end_tag n *dom.DomNode serialize.hydro 229 1 2 0 8 6
-// @hydro-local _emit_end_tag tp const*u8 serialize.hydro 231 1 1 0 8 6
-// @hydro-local _emit_end_tag tl u64 serialize.hydro 231 1 2 0 8 6
-// @loc serialize.hydro:228
+// @hydro-local _emit_end_tag out *Out serialize.hydro 233 1 0 0 8 7
+// @hydro-local _emit_end_tag doc const*dom.Doc serialize.hydro 233 1 1 0 8 7
+// @hydro-local _emit_end_tag node_id u32 serialize.hydro 233 1 2 0 4 7
+// @hydro-local _emit_end_tag n *dom.DomNode serialize.hydro 234 1 2 0 8 6
+// @hydro-local _emit_end_tag tp const*u8 serialize.hydro 236 1 1 0 8 6
+// @hydro-local _emit_end_tag tl u64 serialize.hydro 236 1 2 0 8 6
+// @loc serialize.hydro:233
 align 4
 _emit_end_tag:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(e0: u64), align 16
-            r_s0 := a0
-            r_s1 := a1
-            r_s2 := a2
-            r_s2:32 := r_s2:32
-        // @loc serialize.hydro:229
-            if r_s2 == 0 then
-                goto .L59
-            end
-            t0 = mem32[r_s1 + 32]
-            if r_s2 <u t0 then
-                goto .L58
-            end
-            .L59:
-            t0 = 0
-            goto .L57
-            .L58:
-            a0 := r_s1
-            a1 := r_s2
-            invoke dom._node_at
-            t0 := r0
-            .L57:
-            r_s2 := t0
-        // @loc serialize.hydro:230
-            a0 := r_s0
-            addr.near @t0, _hstr_972
-            a1 := t0
-            a2 = 2
-            invoke _out_write
-        // @loc serialize.hydro:231
-            t0 := r_s1
-            mem64[stack + frame.e0] = t0
-            t0 = mem16[r_s2 + 2]
-            t0:32 := t0:32
-            a1 := t0
-            a0 = mem64[stack + frame.e0]
-            invoke dom.atom_str
-            r_s1 := r0
-            r_s2 := r1
-        // @loc serialize.hydro:232
-            a0 := r_s0
-            a1 := r_s1
-            a2 := r_s2
-            invoke _out_write
-        // @loc serialize.hydro:233
-            a0 := r_s0
-            addr.near @t0, _hstr_997
-            a1 := t0
-            a2 = 1
-            invoke _out_write
-        .L56:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, locals(e0: u64), align 16
+			r_s0 := a0
+			r_s1 := a1
+			r_s2 := a2
+			r_s2:32 := r_s2:32
+			// @loc serialize.hydro:234
+			if r_s2 == 0 then
+				goto .L36
+			end
+			t0 = mem32[r_s1 + 32]
+			if r_s2 <u t0 then
+				goto .L35
+			end
+			.L36:
+			t0 = 0
+			goto .L34
+			.L35:
+			a0 := r_s1
+			a1 := r_s2
+			invoke dom._node_at
+			t0 := r0
+			.L34:
+			r_s2 := t0
+			// @loc serialize.hydro:235
+			a0 := r_s0
+			addr.near @t0, _hstr_905
+			a1 := t0
+			a2 = 2
+			invoke _out_write
+			// @loc serialize.hydro:236
+			t0 := r_s1
+			mem64[stack + frame.e0] = t0
+			t0 = mem16[r_s2 + 2]
+			a1 := t0
+			a0 = mem64[stack + frame.e0]
+			invoke dom.atom_str
+			r_s1 := r0
+			r_s2 := r1
+			// @loc serialize.hydro:237
+			a0 := r_s0
+			a1 := r_s1
+			a2 := r_s2
+			invoke _out_write
+			// @loc serialize.hydro:238
+			a0 := r_s0
+			addr.near @t0, _hstr_930
+			a1 := t0
+			a2 = 1
+			invoke _out_write
+			.L33:
+		end
+		ret
+	end
 
-// @hydro-local _emit_leaf out *Out serialize.hydro 236 1 0 0 8 7
-// @hydro-local _emit_leaf doc const*dom.Doc serialize.hydro 236 1 2 0 8 7
-// @hydro-local _emit_leaf node_id u32 serialize.hydro 236 1 4 0 4 7
-// @hydro-local _emit_leaf n *dom.DomNode serialize.hydro 237 1 1 0 8 6
-// @hydro-local _emit_leaf kind u32 serialize.hydro 238 1 3 0 4 6
-// @hydro-local _emit_leaf ptr const*u8 serialize.hydro 241 0 0 0 8 2
-// @hydro-local _emit_leaf par u32 serialize.hydro 242 1 4 0 4 6
-// @hydro-local _emit_leaf ptr const*u8 serialize.hydro 252 1 4 0 8 6
-// @hydro-local _emit_leaf tp const*u8 serialize.hydro 258 1 4 0 8 6
-// @hydro-local _emit_leaf tl u64 serialize.hydro 258 0 0 8 8 2
-// @hydro-local _emit_leaf ptr const*u8 serialize.hydro 262 1 4 0 8 6
-// @hydro-local _emit_leaf tp const*u8 serialize.hydro 268 1 1 0 8 6
-// @hydro-local _emit_leaf tl u64 serialize.hydro 268 1 2 0 8 6
-// @loc serialize.hydro:236
+// @hydro-local _emit_leaf out *Out serialize.hydro 241 1 0 0 8 7
+// @hydro-local _emit_leaf doc const*dom.Doc serialize.hydro 241 1 2 0 8 7
+// @hydro-local _emit_leaf node_id u32 serialize.hydro 241 1 4 0 4 7
+// @hydro-local _emit_leaf n *dom.DomNode serialize.hydro 242 1 1 0 8 6
+// @hydro-local _emit_leaf kind u32 serialize.hydro 243 1 3 0 4 6
+// @hydro-local _emit_leaf ptr const*u8 serialize.hydro 246 0 0 0 8 2
+// @hydro-local _emit_leaf par u32 serialize.hydro 247 1 4 0 4 6
+// @hydro-local _emit_leaf ptr const*u8 serialize.hydro 257 1 4 0 8 6
+// @hydro-local _emit_leaf tp const*u8 serialize.hydro 263 1 4 0 8 6
+// @hydro-local _emit_leaf tl u64 serialize.hydro 263 0 0 8 8 2
+// @hydro-local _emit_leaf ptr const*u8 serialize.hydro 267 1 4 0 8 6
+// @hydro-local _emit_leaf tp const*u8 serialize.hydro 273 1 1 0 8 6
+// @hydro-local _emit_leaf tl u64 serialize.hydro 273 1 2 0 8 6
+// @loc serialize.hydro:241
 align 4
 _emit_leaf:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l5: u64, l9: u64, e0: u64, e1: u64, e2: u64, e3: u64, e4: u64), align 16
-            r_s0 := a0
-            r_s2 := a1
-            r_s4 := a2
-            r_s4:32 := r_s4:32
-        // @loc serialize.hydro:237
-            if r_s4 == 0 then
-                goto .L63
-            end
-            t0 = mem32[r_s2 + 32]
-            if r_s4 <u t0 then
-                goto .L62
-            end
-            .L63:
-            t0 = 0
-            goto .L61
-            .L62:
-            a0 := r_s2
-            a1 := r_s4
-            invoke dom._node_at
-            t0 := r0
-            .L61:
-            r_s1 := t0
-        // @loc serialize.hydro:238
-            t0 = mem16[r_s1]
-            t0 &= 7
-            t0 = zext16(t0)
-            t0:32 := t0:32
-            r_s3 := t0
-        // @loc serialize.hydro:239
-            if r_s3 == 3 then
-        // @loc serialize.hydro:240
-            t0 = mem32[r_s1 + 24]
-            if t0 >u 0 then
-        // @loc serialize.hydro:241
-            t0 = mem32[r_s1 + 20]
-            mem64[stack + frame.e0] = t0
-            t0 >>= 16
-            mem64[stack + frame.e1] = t0
-            mem64[stack + frame.e4] = t0
-            t0 := r_s2
-            t0 += 128
-            t0 = mem32[t0 + 16]
-            t1 := t0
-            t0 = mem64[stack + frame.e4]
-            if t0 >=u t1 then
-            t0 = 0
-            goto .L64
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 &= 65535
-            t0:32 := t0:32
-            mem64[stack + frame.e2] = t0
-            t0 := r_s2
-            t0 += 128
-            t0 = mem64[t0]
-            mem64[stack + frame.e4] = t0
-            t0 = mem64[stack + frame.e1]
-            t0 <<= 3
-            t1 = mem64[stack + frame.e4]
-            t0 += t1
-            t0 = mem64[t0]
-            mem64[stack + frame.e4] = t0
-            t0 = mem64[stack + frame.e2]
-            t1 := t0
-            t0 = mem64[stack + frame.e4]
-            t0 += t1
-            .L64:
-            mem64[stack + frame.l5] = t0
-        // @loc serialize.hydro:242
-            a0 := r_s2
-            a1 := r_s4
-            invoke dom.node
-            t0 := r0
-            mem64[stack + frame.e0] = t0
-            if t0 == 0 then
-            t0 = 0
-            goto .L65
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 = mem32[t0 + 4]
-            .L65:
-            r_s4 := t0
-        // @loc serialize.hydro:243
-            a0 := r_s2
-            a1 := r_s4
-            t0 = mem64[r_s0 + 56]
-            a2 := t0
-            invoke _is_raw_parent
-            t0 := r0
-            if t0 ~= 0 then
-        // @loc serialize.hydro:244
-            a0 := r_s0
-            a1 = mem64[stack + frame.l5]
-            t0 = mem32[r_s1 + 24]
-            a2 := t0
-            invoke _out_write
-            else
-        // @loc serialize.hydro:246
-            a0 := r_s0
-            a1 = mem64[stack + frame.l5]
-            t0 = mem32[r_s1 + 24]
-            a2 := t0
-            a3 = 0
-            invoke _out_escaped
-            end
-            end
-            else
-        // @loc serialize.hydro:249
-            if r_s3 == 4 then
-        // @loc serialize.hydro:250
-            a0 := r_s0
-            addr.near @t0, _hstr_1089
-            a1 := t0
-            a2 = 4
-            invoke _out_write
-        // @loc serialize.hydro:251
-            t0 = mem32[r_s1 + 24]
-            if t0 >u 0 then
-        // @loc serialize.hydro:252
-            t0 = mem32[r_s1 + 20]
-            mem64[stack + frame.e0] = t0
-            t0 >>= 16
-            mem64[stack + frame.e1] = t0
-            mem64[stack + frame.e4] = t0
-            t0 := r_s2
-            t0 += 128
-            t0 = mem32[t0 + 16]
-            t1 := t0
-            t0 = mem64[stack + frame.e4]
-            if t0 >=u t1 then
-            t0 = 0
-            goto .L66
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 &= 65535
-            t0:32 := t0:32
-            mem64[stack + frame.e2] = t0
-            t0 := r_s2
-            t0 += 128
-            t0 = mem64[t0]
-            mem64[stack + frame.e4] = t0
-            t0 = mem64[stack + frame.e1]
-            t0 <<= 3
-            t1 = mem64[stack + frame.e4]
-            t0 += t1
-            t0 = mem64[t0]
-            mem64[stack + frame.e4] = t0
-            t0 = mem64[stack + frame.e2]
-            t1 := t0
-            t0 = mem64[stack + frame.e4]
-            t0 += t1
-            .L66:
-            r_s4 := t0
-        // @loc serialize.hydro:253
-            a0 := r_s0
-            a1 := r_s4
-            t0 = mem32[r_s1 + 24]
-            a2 := t0
-            invoke _out_write
-            end
-        // @loc serialize.hydro:255
-            a0 := r_s0
-            addr.near @t0, _hstr_1123
-            a1 := t0
-            a2 = 3
-            invoke _out_write
-            else
-        // @loc serialize.hydro:256
-            if r_s3 == 7 then
-        // @loc serialize.hydro:257
-            a0 := r_s0
-            addr.near @t0, _hstr_1138
-            a1 := t0
-            a2 = 2
-            invoke _out_write
-        // @loc serialize.hydro:258
-            t0 := r_s2
-            mem64[stack + frame.e0] = t0
-            t0 = mem16[r_s1 + 2]
-            t0:32 := t0:32
-            a1 := t0
-            a0 = mem64[stack + frame.e0]
-            invoke dom.atom_str
-            r_s4 := r0
-            mem64[stack + frame.l9] = r1
-        // @loc serialize.hydro:259
-            a0 := r_s0
-            a1 := r_s4
-            a2 = mem64[stack + frame.l9]
-            invoke _out_write
-        // @loc serialize.hydro:260
-            a0 := r_s0
-            addr.near @t0, _hstr_1163
-            a1 := t0
-            a2 = 1
-            invoke _out_write
-        // @loc serialize.hydro:261
-            t0 = mem32[r_s1 + 24]
-            if t0 >u 0 then
-        // @loc serialize.hydro:262
-            t0 = mem32[r_s1 + 20]
-            mem64[stack + frame.e0] = t0
-            t0 >>= 16
-            mem64[stack + frame.e1] = t0
-            mem64[stack + frame.e4] = t0
-            t0 := r_s2
-            t0 += 128
-            t0 = mem32[t0 + 16]
-            t1 := t0
-            t0 = mem64[stack + frame.e4]
-            if t0 >=u t1 then
-            t0 = 0
-            goto .L67
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 &= 65535
-            t0:32 := t0:32
-            mem64[stack + frame.e2] = t0
-            t0 := r_s2
-            t0 += 128
-            t0 = mem64[t0]
-            mem64[stack + frame.e4] = t0
-            t0 = mem64[stack + frame.e1]
-            t0 <<= 3
-            t1 = mem64[stack + frame.e4]
-            t0 += t1
-            t0 = mem64[t0]
-            mem64[stack + frame.e4] = t0
-            t0 = mem64[stack + frame.e2]
-            t1 := t0
-            t0 = mem64[stack + frame.e4]
-            t0 += t1
-            .L67:
-            r_s4 := t0
-        // @loc serialize.hydro:263
-            a0 := r_s0
-            a1 := r_s4
-            t0 = mem32[r_s1 + 24]
-            a2 := t0
-            invoke _out_write
-            end
-        // @loc serialize.hydro:265
-            a0 := r_s0
-            addr.near @t0, _hstr_1197
-            a1 := t0
-            a2 = 2
-            invoke _out_write
-            else
-        // @loc serialize.hydro:266
-            if r_s3 == 5 then
-        // @loc serialize.hydro:267
-            a0 := r_s0
-            addr.near @t0, _hstr_1212
-            a1 := t0
-            a2 = 10
-            invoke _out_write
-        // @loc serialize.hydro:268
-            t0 := r_s2
-            mem64[stack + frame.e0] = t0
-            t0 = mem16[r_s1 + 2]
-            t0:32 := t0:32
-            a1 := t0
-            a0 = mem64[stack + frame.e0]
-            invoke dom.atom_str
-            r_s1 := r0
-            r_s2 := r1
-        // @loc serialize.hydro:269
-            a0 := r_s0
-            a1 := r_s1
-            a2 := r_s2
-            invoke _out_write
-        // @loc serialize.hydro:270
-            a0 := r_s0
-            addr.near @t0, _hstr_1237
-            a1 := t0
-            a2 = 1
-            invoke _out_write
-            end
-            end
-            end
-            end
-        .L60:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l5: u64, l9: u64, e0: u64, e1: u64, e2: u64, e3: u64, e4: u64), align 16
+			r_s0 := a0
+			r_s2 := a1
+			r_s4 := a2
+			r_s4:32 := r_s4:32
+			// @loc serialize.hydro:242
+			if r_s4 == 0 then
+				goto .L40
+			end
+			t0 = mem32[r_s2 + 32]
+			if r_s4 <u t0 then
+				goto .L39
+			end
+			.L40:
+			t0 = 0
+			goto .L38
+			.L39:
+			a0 := r_s2
+			a1 := r_s4
+			invoke dom._node_at
+			t0 := r0
+			.L38:
+			r_s1 := t0
+			// @loc serialize.hydro:243
+			t0 = mem16[r_s1]
+			t0 &= 7
+			t0 = zext16(t0)
+			r_s3 := t0
+			// @loc serialize.hydro:244
+			if r_s3 == 3 then
+				// @loc serialize.hydro:245
+				t0 = mem32[r_s1 + 24]
+				if t0 >u 0 then
+					// @loc serialize.hydro:246
+					t0 = mem32[r_s1 + 20]
+					mem64[stack + frame.e0] = t0
+					t0 >>= 16
+					mem64[stack + frame.e1] = t0
+					t0 := r_s2
+					t0 += 128
+					t0 = mem32[t0 + 16]
+					t1 := t0
+					t0 = mem64[stack + frame.e1]
+					if t0 >=u t1 then
+						t0 = 0
+						goto .L41
+					end
+					t0 = mem64[stack + frame.e0]
+					t0 &= 65535
+					t0:32 := t0:32
+					mem64[stack + frame.e2] = t0
+					t0 := r_s2
+					t0 += 128
+					t0 = mem64[t0]
+					mem64[stack + frame.e4] = t0
+					t0 = mem64[stack + frame.e1]
+					t0 <<= 3
+					t1 = mem64[stack + frame.e4]
+					t0 += t1
+					t0 = mem64[t0]
+					mem64[stack + frame.e4] = t0
+					t0 = mem64[stack + frame.e2]
+					t1 := t0
+					t0 = mem64[stack + frame.e4]
+					t0 += t1
+					.L41:
+					mem64[stack + frame.l5] = t0
+					// @loc serialize.hydro:247
+					a0 := r_s2
+					a1 := r_s4
+					invoke dom.node
+					t0 := r0
+					mem64[stack + frame.e0] = t0
+					if t0 == 0 then
+						t0 = 0
+						goto .L42
+					end
+					t0 = mem64[stack + frame.e0]
+					t0 = mem32[t0 + 4]
+					.L42:
+					r_s4 := t0
+					// @loc serialize.hydro:248
+					a0 := r_s2
+					a1 := r_s4
+					t0 = mem64[r_s0 + 56]
+					a2 := t0
+					invoke _is_raw_parent
+					t0 := r0
+					if t0 ~= 0 then
+						// @loc serialize.hydro:249
+						a0 := r_s0
+						a1 = mem64[stack + frame.l5]
+						t0 = mem32[r_s1 + 24]
+						a2 := t0
+						invoke _out_write
+					else
+						// @loc serialize.hydro:251
+						a0 := r_s0
+						a1 = mem64[stack + frame.l5]
+						t0 = mem32[r_s1 + 24]
+						a2 := t0
+						a3 = 0
+						invoke _out_escaped
+					end
+				end
+			else
+				// @loc serialize.hydro:254
+				if r_s3 == 4 then
+					// @loc serialize.hydro:255
+					a0 := r_s0
+					addr.near @t0, _hstr_1022
+					a1 := t0
+					a2 = 4
+					invoke _out_write
+					// @loc serialize.hydro:256
+					t0 = mem32[r_s1 + 24]
+					if t0 >u 0 then
+						// @loc serialize.hydro:257
+						t0 = mem32[r_s1 + 20]
+						mem64[stack + frame.e0] = t0
+						t0 >>= 16
+						mem64[stack + frame.e1] = t0
+						t0 := r_s2
+						t0 += 128
+						t0 = mem32[t0 + 16]
+						t1 := t0
+						t0 = mem64[stack + frame.e1]
+						if t0 >=u t1 then
+							t0 = 0
+							goto .L43
+						end
+						t0 = mem64[stack + frame.e0]
+						t0 &= 65535
+						t0:32 := t0:32
+						mem64[stack + frame.e2] = t0
+						t0 := r_s2
+						t0 += 128
+						t0 = mem64[t0]
+						mem64[stack + frame.e4] = t0
+						t0 = mem64[stack + frame.e1]
+						t0 <<= 3
+						t1 = mem64[stack + frame.e4]
+						t0 += t1
+						t0 = mem64[t0]
+						mem64[stack + frame.e4] = t0
+						t0 = mem64[stack + frame.e2]
+						t1 := t0
+						t0 = mem64[stack + frame.e4]
+						t0 += t1
+						.L43:
+						r_s4 := t0
+						// @loc serialize.hydro:258
+						a0 := r_s0
+						a1 := r_s4
+						t0 = mem32[r_s1 + 24]
+						a2 := t0
+						invoke _out_write
+					end
+					// @loc serialize.hydro:260
+					a0 := r_s0
+					addr.near @t0, _hstr_1056
+					a1 := t0
+					a2 = 3
+					invoke _out_write
+				else
+					// @loc serialize.hydro:261
+					if r_s3 == 7 then
+						// @loc serialize.hydro:262
+						a0 := r_s0
+						addr.near @t0, _hstr_1071
+						a1 := t0
+						a2 = 2
+						invoke _out_write
+						// @loc serialize.hydro:263
+						t0 := r_s2
+						mem64[stack + frame.e0] = t0
+						t0 = mem16[r_s1 + 2]
+						a1 := t0
+						a0 = mem64[stack + frame.e0]
+						invoke dom.atom_str
+						r_s4 := r0
+						mem64[stack + frame.l9] = r1
+						// @loc serialize.hydro:264
+						a0 := r_s0
+						a1 := r_s4
+						a2 = mem64[stack + frame.l9]
+						invoke _out_write
+						// @loc serialize.hydro:265
+						a0 := r_s0
+						addr.near @t0, _hstr_1096
+						a1 := t0
+						a2 = 1
+						invoke _out_write
+						// @loc serialize.hydro:266
+						t0 = mem32[r_s1 + 24]
+						if t0 >u 0 then
+							// @loc serialize.hydro:267
+							t0 = mem32[r_s1 + 20]
+							mem64[stack + frame.e0] = t0
+							t0 >>= 16
+							mem64[stack + frame.e1] = t0
+							t0 := r_s2
+							t0 += 128
+							t0 = mem32[t0 + 16]
+							t1 := t0
+							t0 = mem64[stack + frame.e1]
+							if t0 >=u t1 then
+								t0 = 0
+								goto .L44
+							end
+							t0 = mem64[stack + frame.e0]
+							t0 &= 65535
+							t0:32 := t0:32
+							mem64[stack + frame.e2] = t0
+							t0 := r_s2
+							t0 += 128
+							t0 = mem64[t0]
+							mem64[stack + frame.e4] = t0
+							t0 = mem64[stack + frame.e1]
+							t0 <<= 3
+							t1 = mem64[stack + frame.e4]
+							t0 += t1
+							t0 = mem64[t0]
+							mem64[stack + frame.e4] = t0
+							t0 = mem64[stack + frame.e2]
+							t1 := t0
+							t0 = mem64[stack + frame.e4]
+							t0 += t1
+							.L44:
+							r_s4 := t0
+							// @loc serialize.hydro:268
+							a0 := r_s0
+							a1 := r_s4
+							t0 = mem32[r_s1 + 24]
+							a2 := t0
+							invoke _out_write
+						end
+						// @loc serialize.hydro:270
+						a0 := r_s0
+						addr.near @t0, _hstr_1130
+						a1 := t0
+						a2 = 2
+						invoke _out_write
+					else
+						// @loc serialize.hydro:271
+						if r_s3 == 5 then
+							// @loc serialize.hydro:272
+							a0 := r_s0
+							addr.near @t0, _hstr_1145
+							a1 := t0
+							a2 = 10
+							invoke _out_write
+							// @loc serialize.hydro:273
+							t0 := r_s2
+							mem64[stack + frame.e0] = t0
+							t0 = mem16[r_s1 + 2]
+							a1 := t0
+							a0 = mem64[stack + frame.e0]
+							invoke dom.atom_str
+							r_s1 := r0
+							r_s2 := r1
+							// @loc serialize.hydro:274
+							a0 := r_s0
+							a1 := r_s1
+							a2 := r_s2
+							invoke _out_write
+							// @loc serialize.hydro:275
+							a0 := r_s0
+							addr.near @t0, _hstr_1170
+							a1 := t0
+							a2 = 1
+							invoke _out_write
+						end
+					end
+				end
+			end
+			.L37:
+		end
+		ret
+	end
 
-// @hydro-local _ser_push_owner doc *dom.Doc serialize.hydro 274 1 3 0 8 7
-// @hydro-local _ser_push_owner st *SerState serialize.hydro 274 1 0 0 8 7
-// @hydro-local _ser_push_owner owner u32 serialize.hydro 274 1 4 0 4 7
-// @hydro-local _ser_push_owner ncap u64 serialize.hydro 276 1 1 0 8 6
-// @hydro-local _ser_push_owner np *u8 serialize.hydro 280 1 2 0 8 6
-// @loc serialize.hydro:274
+// @hydro-local _ser_push_owner doc *dom.Doc serialize.hydro 279 1 3 0 8 7
+// @hydro-local _ser_push_owner st *SerState serialize.hydro 279 1 0 0 8 7
+// @hydro-local _ser_push_owner owner u32 serialize.hydro 279 1 4 0 4 7
+// @hydro-local _ser_push_owner ncap u64 serialize.hydro 281 1 1 0 8 6
+// @hydro-local _ser_push_owner np *u8 serialize.hydro 285 1 2 0 8 6
+// @loc serialize.hydro:279
 align 4
 _ser_push_owner:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64), align 16
-            r_s3 := a0
-            r_s0 := a1
-            r_s4 := a2
-            r_s4:32 := r_s4:32
-        // @loc serialize.hydro:275
-            t0 = mem64[r_s0 + 8]
-            t1 = mem64[r_s0 + 16]
-            if t0 >=u t1 then
-        // @loc serialize.hydro:276
-            r_s1 = 8
-        // @loc serialize.hydro:277
-            t0 = mem64[r_s0 + 16]
-            if t0 >u 0 then
-        // @loc serialize.hydro:278
-            t0 = mem64[r_s0 + 16]
-            t0 <<= 1
-            r_s1 := t0
-            end
-        // @loc serialize.hydro:280
-            t0 := r_s1
-            t0 <<= 2
-            mem64[stack + frame.e0] = t0
-            a0 := r_s3
-            a1 = mem64[stack + frame.e0]
-            invoke dom._doc_alloc
-            t0 := r0
-            .L69:
-            r_s2 := t0
-        // @loc serialize.hydro:281
-            t0 := r_s2
-            if t0 == 0 then
-        // @loc serialize.hydro:282
-            r0 = 0
-            goto .L68
-            end
-        // @loc serialize.hydro:284
-            t0 = mem64[r_s0 + 8]
-            if t0 >u 0 then
-        // @loc serialize.hydro:285
-            a0 := r_s2
-            t0 = mem64[r_s0]
-            a1 := t0
-            t0 = mem64[r_s0 + 8]
-            t0 <<= 2
-            a2 := t0
-            invoke mem.copy
-            t0 := r0
-            end
-        // @loc serialize.hydro:287
-            t0 = mem64[r_s0 + 16]
-            if t0 >u 0 then
-        // @loc serialize.hydro:288
-            t0 = mem64[r_s0]
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[r_s0 + 16]
-            t0 <<= 2
-            mem64[stack + frame.e1] = t0
-            a0 := r_s3
-            a1 = mem64[stack + frame.e0]
-            a2 = mem64[stack + frame.e1]
-            invoke dom._doc_free
-            .L70:
-            end
-        // @loc serialize.hydro:290
-            t0 := r_s2
-            mem64[r_s0] = t0
-        // @loc serialize.hydro:291
-            t0 := r_s1
-            mem64[r_s0 + 16] = t0
-            end
-        // @loc serialize.hydro:293
-            t0 = mem64[r_s0]
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[r_s0 + 8]
-            t0 <<= 2
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t1 := t0
-            t0 := r_s4
-            mem32[t1] = t0
-        // @loc serialize.hydro:294
-            t0 = mem64[r_s0 + 8]
-            t0 += 1
-            mem64[r_s0 + 8] = t0
-        // @loc serialize.hydro:295
-            r0 = 1
-        .L68:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64, e1: u64), align 16
+			r_s3 := a0
+			r_s0 := a1
+			r_s4 := a2
+			r_s4:32 := r_s4:32
+			// @loc serialize.hydro:280
+			t0 = mem64[r_s0 + 8]
+			t1 = mem64[r_s0 + 16]
+			if t0 >=u t1 then
+				// @loc serialize.hydro:281
+				r_s1 = 8
+				// @loc serialize.hydro:282
+				t0 = mem64[r_s0 + 16]
+				if t0 >u 0 then
+					// @loc serialize.hydro:283
+					t0 = mem64[r_s0 + 16]
+					t0 <<= 1
+					r_s1 := t0
+				end
+				// @loc serialize.hydro:285
+				t0 := r_s1
+				t0 <<= 2
+				mem64[stack + frame.e0] = t0
+				a0 := r_s3
+				a1 = mem64[stack + frame.e0]
+				invoke dom._doc_alloc
+				t0 := r0
+				.L46:
+				r_s2 := t0
+				// @loc serialize.hydro:286
+				t0 := r_s2
+				if t0 == 0 then
+					// @loc serialize.hydro:287
+					r0 = 0
+					goto .L45
+				end
+				// @loc serialize.hydro:289
+				t0 = mem64[r_s0 + 8]
+				if t0 >u 0 then
+					// @loc serialize.hydro:290
+					a0 := r_s2
+					t0 = mem64[r_s0]
+					a1 := t0
+					t0 = mem64[r_s0 + 8]
+					t0 <<= 2
+					a2 := t0
+					invoke mem.copy
+					t0 := r0
+				end
+				// @loc serialize.hydro:292
+				t0 = mem64[r_s0 + 16]
+				if t0 >u 0 then
+					// @loc serialize.hydro:293
+					t0 = mem64[r_s0]
+					mem64[stack + frame.e0] = t0
+					t0 = mem64[r_s0 + 16]
+					t0 <<= 2
+					mem64[stack + frame.e1] = t0
+					a0 := r_s3
+					a1 = mem64[stack + frame.e0]
+					a2 = mem64[stack + frame.e1]
+					invoke dom._doc_free
+					.L47:
+				end
+				// @loc serialize.hydro:295
+				t0 := r_s2
+				mem64[r_s0] = t0
+				// @loc serialize.hydro:296
+				t0 := r_s1
+				mem64[r_s0 + 16] = t0
+			end
+			// @loc serialize.hydro:298
+			t0 = mem64[r_s0]
+			mem64[stack + frame.e0] = t0
+			t0 = mem64[r_s0 + 8]
+			t0 <<= 2
+			t1 = mem64[stack + frame.e0]
+			t0 += t1
+			t1 := t0
+			t0 := r_s4
+			mem32[t1] = t0
+			// @loc serialize.hydro:299
+			t0 = mem64[r_s0 + 8]
+			t0 += 1
+			mem64[r_s0 + 8] = t0
+			// @loc serialize.hydro:300
+			r0 = 1
+			.L45:
+		end
+		ret
+	end
 
-// @hydro-local _ser_children doc *dom.Doc serialize.hydro 299 1 1 0 8 7
-// @hydro-local _ser_children root u32 serialize.hydro 299 0 0 0 4 3
-// @hydro-local _ser_children out *Out serialize.hydro 299 1 3 0 8 7
-// @hydro-local _ser_children st SerState serialize.hydro 300 0 0 8 24 2
-// @hydro-local _ser_children cur u32 serialize.hydro 301 1 0 0 4 6
-// @hydro-local _ser_children n *dom.DomNode serialize.hydro 303 1 2 0 8 6
-// @hydro-local _ser_children kind u32 serialize.hydro 307 1 4 0 4 6
-// @hydro-local _ser_children tc u32 serialize.hydro 313 0 0 32 4 2
-// @hydro-local _ser_children first u32 serialize.hydro 314 1 2 0 4 6
-// @hydro-local _ser_children c u32 serialize.hydro 326 1 2 0 4 6
-// @hydro-local _ser_children c u32 serialize.hydro 334 1 2 0 4 6
-// @hydro-local _ser_children sib u32 serialize.hydro 343 1 2 0 4 6
-// @hydro-local _ser_children par u32 serialize.hydro 348 1 2 0 4 6
-// @hydro-local _ser_children pn *dom.DomNode serialize.hydro 353 1 4 0 8 6
-// @hydro-local _ser_children owner u32 serialize.hydro 357 1 4 0 4 6
-// @loc serialize.hydro:299
+// @hydro-local _ser_children doc *dom.Doc serialize.hydro 304 1 1 0 8 7
+// @hydro-local _ser_children root u32 serialize.hydro 304 0 0 0 4 3
+// @hydro-local _ser_children out *Out serialize.hydro 304 1 3 0 8 7
+// @hydro-local _ser_children st SerState serialize.hydro 305 0 0 8 24 2
+// @hydro-local _ser_children cur u32 serialize.hydro 306 1 0 0 4 6
+// @hydro-local _ser_children n *dom.DomNode serialize.hydro 308 1 2 0 8 6
+// @hydro-local _ser_children kind u32 serialize.hydro 312 1 4 0 4 6
+// @hydro-local _ser_children tc u32 serialize.hydro 318 0 0 32 4 2
+// @hydro-local _ser_children first u32 serialize.hydro 319 1 2 0 4 6
+// @hydro-local _ser_children c u32 serialize.hydro 331 1 2 0 4 6
+// @hydro-local _ser_children c u32 serialize.hydro 339 1 2 0 4 6
+// @hydro-local _ser_children sib u32 serialize.hydro 348 1 2 0 4 6
+// @hydro-local _ser_children par u32 serialize.hydro 353 1 2 0 4 6
+// @hydro-local _ser_children pn *dom.DomNode serialize.hydro 358 1 4 0 8 6
+// @hydro-local _ser_children owner u32 serialize.hydro 362 1 4 0 4 6
+// @loc serialize.hydro:304
 align 4
 _ser_children:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, l3: u8[24], l7: u64, e0: u64, e1: u64), align 16
-            r_s1 := a0
-            t0 := a1
-            t0:32 := t0:32
-            mem64[stack + frame.l1] = t0
-            r_s3 := a2
-        // @loc serialize.hydro:300
-            addr_stack @t0, frame.l3
-            mem64[stack + frame.e0] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e0]
-            mem64[t1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e0]
-            t1 += 8
-            mem64[t1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e0]
-            t1 += 16
-            mem64[t1] = t0
-        // @loc serialize.hydro:301
-            a0 := r_s1
-            a1 = mem64[stack + frame.l1]
-            invoke dom.node
-            t0 := r0
-            mem64[stack + frame.e0] = t0
-            if t0 == 0 then
-            t0 = 0
-            goto .L72
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 = mem32[t0 + 8]
-            .L72:
-            r_s0 := t0
-        // @loc serialize.hydro:302
-            .L73:
-            if r_s0 == 0 then
-                goto .L74
-            end
-        // @loc serialize.hydro:303
-            if r_s0 == 0 then
-                goto .L77
-            end
-            t0 = mem32[r_s1 + 32]
-            if r_s0 <u t0 then
-                goto .L76
-            end
-            .L77:
-            t0 = 0
-            goto .L75
-            .L76:
-            a0 := r_s1
-            a1 := r_s0
-            invoke dom._node_at
-            t0 := r0
-            .L75:
-            r_s2 := t0
-        // @loc serialize.hydro:304
-            t0 := r_s2
-            if t0 == 0 then
-        // @loc serialize.hydro:305
-            goto .L74
-            end
-        // @loc serialize.hydro:307
-            t0 = mem16[r_s2]
-            t0 &= 7
-            t0 = zext16(t0)
-            t0:32 := t0:32
-            r_s4 := t0
-        // @loc serialize.hydro:308
-            if r_s4 == 2 then
-        // @loc serialize.hydro:309
-            a0 := r_s3
-            a1 := r_s1
-            a2 := r_s0
-            invoke _emit_start_tag
-        // @loc serialize.hydro:310
-            a0 := r_s1
-            a1 := r_s0
-            invoke _is_void
-            t0 := r0
-            if t0 ~= 0 then
-            else
-        // @loc serialize.hydro:312
-            t0 = mem16[r_s2]
-            t0 >>= 3
-            t0 &= 7
-            t0 = zext16(t0)
-            t0:32 := t0:32
-            if t0 ~= 0 then
-                goto .L78
-            end
-            t0 = mem16[r_s2 + 2]
-            t0:32 := t0:32
-            if t0 ~= 130 then
-                goto .L78
-            end
-        // @loc serialize.hydro:313
-            a0 := r_s1
-            a1 := r_s0
-            invoke dom.node
-            t0 := r0
-            mem64[stack + frame.e0] = t0
-            if t0 == 0 then
-            t0 = 0
-            goto .L79
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 = mem16[t0]
-            t1 = 256
-            t0 &= t1
-            if t0 == 0 then
-            t0 = 0
-            goto .L79
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 = mem32[t0 + 28]
-            .L79:
-            mem64[stack + frame.l7] = t0
-        // @loc serialize.hydro:314
-            r_s2 = 0
-        // @loc serialize.hydro:315
-            t0 = mem64[stack + frame.l7]
-            if t0 ~= 0 then
-        // @loc serialize.hydro:316
-            a0 := r_s1
-            a1 = mem64[stack + frame.l7]
-            invoke dom.node
-            t0 := r0
-            mem64[stack + frame.e0] = t0
-            if t0 == 0 then
-            t0 = 0
-            goto .L80
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 = mem32[t0 + 8]
-            .L80:
-            r_s2 := t0
-            end
-        // @loc serialize.hydro:318
-            if r_s2 ~= 0 then
-        // @loc serialize.hydro:319
-            a0 := r_s1
-            addr_stack @t0, frame.l3
-            a1 := t0
-            a2 := r_s0
-            invoke _ser_push_owner
-            t0 := r0
-            if t0 ~= 0 then
-        // @loc serialize.hydro:320
-            r_s0 := r_s2
-        // @loc serialize.hydro:321
-            goto .L73
-            end
-            end
-        // @loc serialize.hydro:324
-            a0 := r_s3
-            a1 := r_s1
-            a2 := r_s0
-            invoke _emit_end_tag
-            goto .L81
-            .L78:
-        // @loc serialize.hydro:326
-            a0 := r_s1
-            a1 := r_s0
-            invoke dom.node
-            t0 := r0
-            mem64[stack + frame.e0] = t0
-            if t0 == 0 then
-            t0 = 0
-            goto .L82
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 = mem32[t0 + 8]
-            .L82:
-            r_s2 := t0
-        // @loc serialize.hydro:327
-            if r_s2 ~= 0 then
-        // @loc serialize.hydro:328
-            r_s0 := r_s2
-        // @loc serialize.hydro:329
-            goto .L73
-            end
-        // @loc serialize.hydro:331
-            a0 := r_s3
-            a1 := r_s1
-            a2 := r_s0
-            invoke _emit_end_tag
-            .L81:
-            end
-            else
-        // @loc serialize.hydro:333
-            if r_s4 == 1 then
-                goto .L84
-            end
-            if r_s4 ~= 6 then
-                goto .L83
-            end
-            .L84:
-        // @loc serialize.hydro:334
-            a0 := r_s1
-            a1 := r_s0
-            invoke dom.node
-            t0 := r0
-            mem64[stack + frame.e0] = t0
-            if t0 == 0 then
-            t0 = 0
-            goto .L85
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 = mem32[t0 + 8]
-            .L85:
-            r_s2 := t0
-        // @loc serialize.hydro:335
-            if r_s2 ~= 0 then
-        // @loc serialize.hydro:336
-            r_s0 := r_s2
-        // @loc serialize.hydro:337
-            goto .L73
-            end
-            goto .L86
-            .L83:
-        // @loc serialize.hydro:340
-            a0 := r_s3
-            a1 := r_s1
-            a2 := r_s0
-            invoke _emit_leaf
-            .L86:
-            end
-        // @loc serialize.hydro:342
-            .L87:
-        // @loc serialize.hydro:343
-            a0 := r_s1
-            a1 := r_s0
-            invoke dom.node
-            t0 := r0
-            mem64[stack + frame.e0] = t0
-            if t0 == 0 then
-            t0 = 0
-            goto .L89
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 = mem32[t0 + 16]
-            .L89:
-            r_s2 := t0
-        // @loc serialize.hydro:344
-            if r_s2 ~= 0 then
-        // @loc serialize.hydro:345
-            r_s0 := r_s2
-        // @loc serialize.hydro:346
-            goto .L88
-            end
-        // @loc serialize.hydro:348
-            a0 := r_s1
-            a1 := r_s0
-            invoke dom.node
-            t0 := r0
-            mem64[stack + frame.e0] = t0
-            if t0 == 0 then
-            t0 = 0
-            goto .L90
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 = mem32[t0 + 4]
-            .L90:
-            r_s2 := t0
-        // @loc serialize.hydro:349
-            t0 = mem64[stack + frame.l1]
-            if r_s2 == t0 then
-                goto .L92
-            end
-            if r_s2 ~= 0 then
-                goto .L91
-            end
-            .L92:
-        // @loc serialize.hydro:350
-            r_s0 = 0
-        // @loc serialize.hydro:351
-            goto .L88
-            .L91:
-        // @loc serialize.hydro:353
-            if r_s2 == 0 then
-                goto .L95
-            end
-            t0 = mem32[r_s1 + 32]
-            if r_s2 <u t0 then
-                goto .L94
-            end
-            .L95:
-            t0 = 0
-            goto .L93
-            .L94:
-            a0 := r_s1
-            a1 := r_s2
-            invoke dom._node_at
-            t0 := r0
-            .L93:
-            r_s4 := t0
-        // @loc serialize.hydro:354
-            t0 := r_s4
-            if t0 == 0 then
-                goto .L96
-            end
-            t0 = mem16[r_s4]
-            t0 &= 7
-            t0 = zext16(t0)
-            t0:32 := t0:32
-            if t0 ~= 6 then
-                goto .L96
-            end
-        // @loc serialize.hydro:355
-            addr_stack @t0, frame.l3
-            t0 = mem64[t0 + 8]
-            if t0 >u 0 then
-        // @loc serialize.hydro:356
-            addr_stack @t0, frame.l3
-            t0 += 8
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[t0]
-            t0 -= 1
-            t1 = mem64[stack + frame.e0]
-            mem64[t1] = t0
-        // @loc serialize.hydro:357
-            addr_stack @t0, frame.l3
-            t0 = mem64[t0]
-            mem64[stack + frame.e0] = t0
-            addr_stack @t0, frame.l3
-            t0 = mem64[t0 + 8]
-            t0 <<= 2
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem32[t0]
-            r_s4 := t0
-        // @loc serialize.hydro:358
-            a0 := r_s3
-            a1 := r_s1
-            a2 := r_s4
-            invoke _emit_end_tag
-        // @loc serialize.hydro:359
-            r_s0 := r_s4
-        // @loc serialize.hydro:360
-            goto .L87
-            end
-        // @loc serialize.hydro:362
-            r_s0 = 0
-        // @loc serialize.hydro:363
-            goto .L88
-            .L96:
-        // @loc serialize.hydro:365
-            a0 := r_s3
-            a1 := r_s1
-            a2 := r_s2
-            invoke _emit_end_tag
-        // @loc serialize.hydro:366
-            r_s0 := r_s2
-            goto .L87
-            .L88:
-            goto .L73
-            .L74:
-        // @loc serialize.hydro:369
-            addr_stack @t0, frame.l3
-            t0 = mem64[t0 + 16]
-            if t0 >u 0 then
-        // @loc serialize.hydro:370
-            addr_stack @t0, frame.l3
-            t0 = mem64[t0]
-            mem64[stack + frame.e0] = t0
-            addr_stack @t0, frame.l3
-            t0 = mem64[t0 + 16]
-            t0 <<= 2
-            mem64[stack + frame.e1] = t0
-            a0 := r_s1
-            a1 = mem64[stack + frame.e0]
-            a2 = mem64[stack + frame.e1]
-            invoke dom._doc_free
-            .L97:
-            end
-        .L71:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l1: u64, l3: u8[24], l7: u64, e0: u64), align 16
+			r_s1 := a0
+			t0 := a1
+			t0:32 := t0:32
+			mem64[stack + frame.l1] = t0
+			r_s3 := a2
+			// @loc serialize.hydro:305
+			addr_stack @t0, frame.l3
+			mem64[stack + frame.e0] = t0
+			t0 = 0
+			t1 = mem64[stack + frame.e0]
+			mem64[t1] = t0
+			t0 = 0
+			t1 = mem64[stack + frame.e0]
+			t1 += 8
+			mem64[t1] = t0
+			t0 = 0
+			t1 = mem64[stack + frame.e0]
+			t1 += 16
+			mem64[t1] = t0
+			// @loc serialize.hydro:306
+			a0 := r_s1
+			a1 = mem64[stack + frame.l1]
+			invoke dom.node
+			t0 := r0
+			mem64[stack + frame.e0] = t0
+			if t0 == 0 then
+				t0 = 0
+				goto .L49
+			end
+			t0 = mem64[stack + frame.e0]
+			t0 = mem32[t0 + 8]
+			.L49:
+			r_s0 := t0
+			// @loc serialize.hydro:307
+			.L50:
+			if r_s0 == 0 then
+				goto .L51
+			end
+			// @loc serialize.hydro:308
+			if r_s0 == 0 then
+				goto .L54
+			end
+			t0 = mem32[r_s1 + 32]
+			if r_s0 <u t0 then
+				goto .L53
+			end
+			.L54:
+			t0 = 0
+			goto .L52
+			.L53:
+			a0 := r_s1
+			a1 := r_s0
+			invoke dom._node_at
+			t0 := r0
+			.L52:
+			r_s2 := t0
+			// @loc serialize.hydro:309
+			t0 := r_s2
+			if t0 == 0 then
+				// @loc serialize.hydro:310
+				goto .L51
+			end
+			// @loc serialize.hydro:312
+			t0 = mem16[r_s2]
+			t0 &= 7
+			t0 = zext16(t0)
+			r_s4 := t0
+			// @loc serialize.hydro:313
+			if r_s4 == 2 then
+				// @loc serialize.hydro:314
+				a0 := r_s3
+				a1 := r_s1
+				a2 := r_s0
+				invoke _emit_start_tag
+				// @loc serialize.hydro:315
+				a0 := r_s1
+				a1 := r_s0
+				invoke _is_void
+				t0 := r0
+				if t0 ~= 0 then
+				else
+					// @loc serialize.hydro:317
+					t0 = mem16[r_s2]
+					t0 >>= 3
+					t0 &= 7
+					t0 = zext16(t0)
+					if t0 ~= 0 then
+						goto .L55
+					end
+					t0 = mem16[r_s2 + 2]
+					if t0 ~= 130 then
+						goto .L55
+					end
+					// @loc serialize.hydro:318
+					a0 := r_s1
+					a1 := r_s0
+					invoke dom.node
+					t0 := r0
+					mem64[stack + frame.e0] = t0
+					if t0 == 0 then
+						t0 = 0
+						goto .L56
+					end
+					t0 = mem64[stack + frame.e0]
+					t0 = mem16[t0]
+					t1 = 256
+					t0 &= t1
+					if t0 == 0 then
+						t0 = 0
+						goto .L56
+					end
+					t0 = mem64[stack + frame.e0]
+					t0 = mem32[t0 + 28]
+					.L56:
+					mem64[stack + frame.l7] = t0
+					// @loc serialize.hydro:319
+					r_s2 = 0
+					// @loc serialize.hydro:320
+					t0 = mem64[stack + frame.l7]
+					if t0 ~= 0 then
+						// @loc serialize.hydro:321
+						a0 := r_s1
+						a1 = mem64[stack + frame.l7]
+						invoke dom.node
+						t0 := r0
+						mem64[stack + frame.e0] = t0
+						if t0 == 0 then
+							t0 = 0
+							goto .L57
+						end
+						t0 = mem64[stack + frame.e0]
+						t0 = mem32[t0 + 8]
+						.L57:
+						r_s2 := t0
+					end
+					// @loc serialize.hydro:323
+					if r_s2 ~= 0 then
+						// @loc serialize.hydro:324
+						a0 := r_s1
+						addr_stack @t0, frame.l3
+						a1 := t0
+						a2 := r_s0
+						invoke _ser_push_owner
+						t0 := r0
+						if t0 ~= 0 then
+							// @loc serialize.hydro:325
+							r_s0 := r_s2
+							// @loc serialize.hydro:326
+							goto .L50
+						end
+					end
+					// @loc serialize.hydro:329
+					a0 := r_s3
+					a1 := r_s1
+					a2 := r_s0
+					invoke _emit_end_tag
+					goto .L58
+					.L55:
+					// @loc serialize.hydro:331
+					a0 := r_s1
+					a1 := r_s0
+					invoke dom.node
+					t0 := r0
+					mem64[stack + frame.e0] = t0
+					if t0 == 0 then
+						t0 = 0
+						goto .L59
+					end
+					t0 = mem64[stack + frame.e0]
+					t0 = mem32[t0 + 8]
+					.L59:
+					r_s2 := t0
+					// @loc serialize.hydro:332
+					if r_s2 ~= 0 then
+						// @loc serialize.hydro:333
+						r_s0 := r_s2
+						// @loc serialize.hydro:334
+						goto .L50
+					end
+					// @loc serialize.hydro:336
+					a0 := r_s3
+					a1 := r_s1
+					a2 := r_s0
+					invoke _emit_end_tag
+					.L58:
+				end
+			else
+				// @loc serialize.hydro:338
+				if r_s4 == 1 then
+					goto .L61
+				end
+				if r_s4 ~= 6 then
+					goto .L60
+				end
+				.L61:
+				// @loc serialize.hydro:339
+				a0 := r_s1
+				a1 := r_s0
+				invoke dom.node
+				t0 := r0
+				mem64[stack + frame.e0] = t0
+				if t0 == 0 then
+					t0 = 0
+					goto .L62
+				end
+				t0 = mem64[stack + frame.e0]
+				t0 = mem32[t0 + 8]
+				.L62:
+				r_s2 := t0
+				// @loc serialize.hydro:340
+				if r_s2 ~= 0 then
+					// @loc serialize.hydro:341
+					r_s0 := r_s2
+					// @loc serialize.hydro:342
+					goto .L50
+				end
+				goto .L63
+				.L60:
+				// @loc serialize.hydro:345
+				a0 := r_s3
+				a1 := r_s1
+				a2 := r_s0
+				invoke _emit_leaf
+				.L63:
+			end
+			// @loc serialize.hydro:347
+			.L64:
+			// @loc serialize.hydro:348
+			a0 := r_s1
+			a1 := r_s0
+			invoke dom.node
+			t0 := r0
+			mem64[stack + frame.e0] = t0
+			if t0 == 0 then
+				t0 = 0
+				goto .L66
+			end
+			t0 = mem64[stack + frame.e0]
+			t0 = mem32[t0 + 16]
+			.L66:
+			r_s2 := t0
+			// @loc serialize.hydro:349
+			if r_s2 ~= 0 then
+				// @loc serialize.hydro:350
+				r_s0 := r_s2
+				// @loc serialize.hydro:351
+				goto .L65
+			end
+			// @loc serialize.hydro:353
+			a0 := r_s1
+			a1 := r_s0
+			invoke dom.node
+			t0 := r0
+			mem64[stack + frame.e0] = t0
+			if t0 == 0 then
+				t0 = 0
+				goto .L67
+			end
+			t0 = mem64[stack + frame.e0]
+			t0 = mem32[t0 + 4]
+			.L67:
+			r_s2 := t0
+			// @loc serialize.hydro:354
+			t0 = mem64[stack + frame.l1]
+			if r_s2 == t0 then
+				goto .L69
+			end
+			if r_s2 ~= 0 then
+				goto .L68
+			end
+			.L69:
+			// @loc serialize.hydro:355
+			r_s0 = 0
+			// @loc serialize.hydro:356
+			goto .L65
+			.L68:
+			// @loc serialize.hydro:358
+			if r_s2 == 0 then
+				goto .L72
+			end
+			t0 = mem32[r_s1 + 32]
+			if r_s2 <u t0 then
+				goto .L71
+			end
+			.L72:
+			t0 = 0
+			goto .L70
+			.L71:
+			a0 := r_s1
+			a1 := r_s2
+			invoke dom._node_at
+			t0 := r0
+			.L70:
+			r_s4 := t0
+			// @loc serialize.hydro:359
+			t0 := r_s4
+			if t0 == 0 then
+				goto .L73
+			end
+			t0 = mem16[r_s4]
+			t0 &= 7
+			t0 = zext16(t0)
+			if t0 ~= 6 then
+				goto .L73
+			end
+			// @loc serialize.hydro:360
+			addr_stack @t0, frame.l3
+			t0 = mem64[t0 + 8]
+			if t0 >u 0 then
+				// @loc serialize.hydro:361
+				addr_stack @t0, frame.l3
+				t0 += 8
+				mem64[stack + frame.e0] = t0
+				t0 = mem64[t0]
+				t0 -= 1
+				t1 = mem64[stack + frame.e0]
+				mem64[t1] = t0
+				// @loc serialize.hydro:362
+				addr_stack @t0, frame.l3
+				t0 = mem64[t0]
+				mem64[stack + frame.e0] = t0
+				addr_stack @t0, frame.l3
+				t0 = mem64[t0 + 8]
+				t0 <<= 2
+				t1 = mem64[stack + frame.e0]
+				t0 += t1
+				t0 = mem32[t0]
+				r_s4 := t0
+				// @loc serialize.hydro:363
+				a0 := r_s3
+				a1 := r_s1
+				a2 := r_s4
+				invoke _emit_end_tag
+				// @loc serialize.hydro:364
+				r_s0 := r_s4
+				// @loc serialize.hydro:365
+				goto .L64
+			end
+			// @loc serialize.hydro:367
+			r_s0 = 0
+			// @loc serialize.hydro:368
+			goto .L65
+			.L73:
+			// @loc serialize.hydro:370
+			a0 := r_s3
+			a1 := r_s1
+			a2 := r_s2
+			invoke _emit_end_tag
+			// @loc serialize.hydro:371
+			r_s0 := r_s2
+			goto .L64
+			.L65:
+			goto .L50
+			.L51:
+			// @loc serialize.hydro:374
+			addr_stack @t0, frame.l3
+			t0 = mem64[t0 + 16]
+			if t0 >u 0 then
+				// @loc serialize.hydro:375
+				a0 := r_s1
+				addr_stack @t0, frame.l3
+				t0 = mem64[t0]
+				a1 := t0
+				addr_stack @t0, frame.l3
+				t0 = mem64[t0 + 16]
+				t0 <<= 2
+				a2 := t0
+				invoke dom.free_raw
+			end
+			.L48:
+		end
+		ret
+	end
 
-// @hydro-local serialize_node doc *dom.Doc serialize.hydro 375 1 0 0 8 7
-// @hydro-local serialize_node root u32 serialize.hydro 375 1 1 0 4 7
-// @hydro-local serialize_node out *Out serialize.hydro 375 1 2 0 8 7
-// @hydro-local serialize_node n *dom.DomNode serialize.hydro 379 1 3 0 8 6
-// @hydro-local serialize_node kind u32 serialize.hydro 383 1 4 0 4 6
-// @hydro-local serialize_node tc u32 serialize.hydro 388 1 3 0 4 6
-// @loc serialize.hydro:375
+// @hydro-local serialize_node doc *dom.Doc serialize.hydro 380 1 0 0 8 7
+// @hydro-local serialize_node root u32 serialize.hydro 380 1 1 0 4 7
+// @hydro-local serialize_node out *Out serialize.hydro 380 1 2 0 8 7
+// @hydro-local serialize_node n *dom.DomNode serialize.hydro 384 1 3 0 8 6
+// @hydro-local serialize_node kind u32 serialize.hydro 388 1 4 0 4 6
+// @hydro-local serialize_node tc u32 serialize.hydro 393 1 3 0 4 6
+// @loc serialize.hydro:380
 align 4
 serialize_node:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64), align 16
-            r_s0 := a0
-            r_s1 := a1
-            r_s1:32 := r_s1:32
-            r_s2 := a2
-        // @loc serialize.hydro:376
-            if r_s1 == 0 then
-        // @loc serialize.hydro:377
-            goto .L98
-            end
-        // @loc serialize.hydro:379
-            if r_s1 == 0 then
-                goto .L101
-            end
-            t0 = mem32[r_s0 + 32]
-            if r_s1 <u t0 then
-                goto .L100
-            end
-            .L101:
-            t0 = 0
-            goto .L99
-            .L100:
-            a0 := r_s0
-            a1 := r_s1
-            invoke dom._node_at
-            t0 := r0
-            .L99:
-            r_s3 := t0
-        // @loc serialize.hydro:380
-            t0 := r_s3
-            if t0 == 0 then
-        // @loc serialize.hydro:381
-            goto .L98
-            end
-        // @loc serialize.hydro:383
-            t0 = mem16[r_s3]
-            t0 &= 7
-            t0 = zext16(t0)
-            t0:32 := t0:32
-            r_s4 := t0
-        // @loc serialize.hydro:384
-            if r_s4 == 2 then
-        // @loc serialize.hydro:385
-            a0 := r_s2
-            a1 := r_s0
-            a2 := r_s1
-            invoke _emit_start_tag
-        // @loc serialize.hydro:386
-            a0 := r_s0
-            a1 := r_s1
-            invoke _is_void
-            t0 := r0
-            if t0 ~= 0 then
-                goto .L102
-            end
-        // @loc serialize.hydro:387
-            t0 = mem16[r_s3]
-            t0 >>= 3
-            t0 &= 7
-            t0 = zext16(t0)
-            t0:32 := t0:32
-            if t0 ~= 0 then
-                goto .L103
-            end
-            t0 = mem16[r_s3 + 2]
-            t0:32 := t0:32
-            if t0 ~= 130 then
-                goto .L103
-            end
-        // @loc serialize.hydro:388
-            a0 := r_s0
-            a1 := r_s1
-            invoke dom.node
-            t0 := r0
-            mem64[stack + frame.e0] = t0
-            if t0 == 0 then
-            t0 = 0
-            goto .L104
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 = mem16[t0]
-            t1 = 256
-            t0 &= t1
-            if t0 == 0 then
-            t0 = 0
-            goto .L104
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 = mem32[t0 + 28]
-            .L104:
-            r_s3 := t0
-        // @loc serialize.hydro:389
-            if r_s3 ~= 0 then
-        // @loc serialize.hydro:390
-            a0 := r_s0
-            a1 := r_s3
-            a2 := r_s2
-            invoke _ser_children
-            end
-            goto .L105
-            .L103:
-        // @loc serialize.hydro:393
-            a0 := r_s0
-            a1 := r_s1
-            a2 := r_s2
-            invoke _ser_children
-            .L105:
-        // @loc serialize.hydro:395
-            a0 := r_s2
-            a1 := r_s0
-            a2 := r_s1
-            invoke _emit_end_tag
-            .L102:
-            else
-        // @loc serialize.hydro:397
-            if r_s4 == 1 then
-                goto .L107
-            end
-            if r_s4 ~= 6 then
-                goto .L106
-            end
-            .L107:
-        // @loc serialize.hydro:398
-            a0 := r_s0
-            a1 := r_s1
-            a2 := r_s2
-            invoke _ser_children
-            goto .L108
-            .L106:
-        // @loc serialize.hydro:400
-            a0 := r_s2
-            a1 := r_s0
-            a2 := r_s1
-            invoke _emit_leaf
-            .L108:
-            end
-        .L98:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64), align 16
+			r_s0 := a0
+			r_s1 := a1
+			r_s1:32 := r_s1:32
+			r_s2 := a2
+			// @loc serialize.hydro:381
+			if r_s1 == 0 then
+				// @loc serialize.hydro:382
+				goto .L74
+			end
+			// @loc serialize.hydro:384
+			if r_s1 == 0 then
+				goto .L77
+			end
+			t0 = mem32[r_s0 + 32]
+			if r_s1 <u t0 then
+				goto .L76
+			end
+			.L77:
+			t0 = 0
+			goto .L75
+			.L76:
+			a0 := r_s0
+			a1 := r_s1
+			invoke dom._node_at
+			t0 := r0
+			.L75:
+			r_s3 := t0
+			// @loc serialize.hydro:385
+			t0 := r_s3
+			if t0 == 0 then
+				// @loc serialize.hydro:386
+				goto .L74
+			end
+			// @loc serialize.hydro:388
+			t0 = mem16[r_s3]
+			t0 &= 7
+			t0 = zext16(t0)
+			r_s4 := t0
+			// @loc serialize.hydro:389
+			if r_s4 == 2 then
+				// @loc serialize.hydro:390
+				a0 := r_s2
+				a1 := r_s0
+				a2 := r_s1
+				invoke _emit_start_tag
+				// @loc serialize.hydro:391
+				a0 := r_s0
+				a1 := r_s1
+				invoke _is_void
+				t0 := r0
+				if t0 ~= 0 then
+					goto .L78
+				end
+				// @loc serialize.hydro:392
+				t0 = mem16[r_s3]
+				t0 >>= 3
+				t0 &= 7
+				t0 = zext16(t0)
+				if t0 ~= 0 then
+					goto .L79
+				end
+				t0 = mem16[r_s3 + 2]
+				if t0 ~= 130 then
+					goto .L79
+				end
+				// @loc serialize.hydro:393
+				a0 := r_s0
+				a1 := r_s1
+				invoke dom.node
+				t0 := r0
+				mem64[stack + frame.e0] = t0
+				if t0 == 0 then
+					t0 = 0
+					goto .L80
+				end
+				t0 = mem64[stack + frame.e0]
+				t0 = mem16[t0]
+				t1 = 256
+				t0 &= t1
+				if t0 == 0 then
+					t0 = 0
+					goto .L80
+				end
+				t0 = mem64[stack + frame.e0]
+				t0 = mem32[t0 + 28]
+				.L80:
+				r_s3 := t0
+				// @loc serialize.hydro:394
+				if r_s3 ~= 0 then
+					// @loc serialize.hydro:395
+					a0 := r_s0
+					a1 := r_s3
+					a2 := r_s2
+					invoke _ser_children
+				end
+				goto .L81
+				.L79:
+				// @loc serialize.hydro:398
+				a0 := r_s0
+				a1 := r_s1
+				a2 := r_s2
+				invoke _ser_children
+				.L81:
+				// @loc serialize.hydro:400
+				a0 := r_s2
+				a1 := r_s0
+				a2 := r_s1
+				invoke _emit_end_tag
+				.L78:
+			else
+				// @loc serialize.hydro:402
+				if r_s4 == 1 then
+					goto .L83
+				end
+				if r_s4 ~= 6 then
+					goto .L82
+				end
+				.L83:
+				// @loc serialize.hydro:403
+				a0 := r_s0
+				a1 := r_s1
+				a2 := r_s2
+				invoke _ser_children
+				goto .L84
+				.L82:
+				// @loc serialize.hydro:405
+				a0 := r_s2
+				a1 := r_s0
+				a2 := r_s1
+				invoke _emit_leaf
+				.L84:
+			end
+			.L74:
+		end
+		ret
+	end
 
-// @hydro-local serialize_fragment doc *dom.Doc serialize.hydro 405 1 0 0 8 7
-// @hydro-local serialize_fragment target u32 serialize.hydro 405 1 1 0 4 7
-// @hydro-local serialize_fragment out *Out serialize.hydro 405 1 3 0 8 7
-// @hydro-local serialize_fragment n *dom.DomNode serialize.hydro 409 1 2 0 8 6
-// @hydro-local serialize_fragment kind u32 serialize.hydro 413 1 4 0 4 6
-// @hydro-local serialize_fragment tc u32 serialize.hydro 419 1 2 0 4 6
-// @loc serialize.hydro:405
+// @hydro-local serialize_fragment doc *dom.Doc serialize.hydro 410 1 0 0 8 7
+// @hydro-local serialize_fragment target u32 serialize.hydro 410 1 1 0 4 7
+// @hydro-local serialize_fragment out *Out serialize.hydro 410 1 3 0 8 7
+// @hydro-local serialize_fragment n *dom.DomNode serialize.hydro 414 1 2 0 8 6
+// @hydro-local serialize_fragment kind u32 serialize.hydro 418 1 4 0 4 6
+// @hydro-local serialize_fragment tc u32 serialize.hydro 424 1 2 0 4 6
+// @loc serialize.hydro:410
 align 4
 serialize_fragment:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64), align 16
-            r_s0 := a0
-            r_s1 := a1
-            r_s1:32 := r_s1:32
-            r_s3 := a2
-        // @loc serialize.hydro:406
-            if r_s1 == 0 then
-        // @loc serialize.hydro:407
-            goto .L109
-            end
-        // @loc serialize.hydro:409
-            if r_s1 == 0 then
-                goto .L112
-            end
-            t0 = mem32[r_s0 + 32]
-            if r_s1 <u t0 then
-                goto .L111
-            end
-            .L112:
-            t0 = 0
-            goto .L110
-            .L111:
-            a0 := r_s0
-            a1 := r_s1
-            invoke dom._node_at
-            t0 := r0
-            .L110:
-            r_s2 := t0
-        // @loc serialize.hydro:410
-            t0 := r_s2
-            if t0 == 0 then
-        // @loc serialize.hydro:411
-            goto .L109
-            end
-        // @loc serialize.hydro:413
-            t0 = mem16[r_s2]
-            t0 &= 7
-            t0 = zext16(t0)
-            t0:32 := t0:32
-            r_s4 := t0
-        // @loc serialize.hydro:414
-            if r_s4 == 2 then
-        // @loc serialize.hydro:415
-            a0 := r_s0
-            a1 := r_s1
-            invoke _is_void
-            t0 := r0
-            if t0 ~= 0 then
-        // @loc serialize.hydro:416
-            goto .L109
-            end
-        // @loc serialize.hydro:418
-            t0 = mem16[r_s2]
-            t0 >>= 3
-            t0 &= 7
-            t0 = zext16(t0)
-            t0:32 := t0:32
-            if t0 ~= 0 then
-                goto .L113
-            end
-            t0 = mem16[r_s2 + 2]
-            t0:32 := t0:32
-            if t0 ~= 130 then
-                goto .L113
-            end
-        // @loc serialize.hydro:419
-            a0 := r_s0
-            a1 := r_s1
-            invoke dom.node
-            t0 := r0
-            mem64[stack + frame.e0] = t0
-            if t0 == 0 then
-            t0 = 0
-            goto .L114
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 = mem16[t0]
-            t1 = 256
-            t0 &= t1
-            if t0 == 0 then
-            t0 = 0
-            goto .L114
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 = mem32[t0 + 28]
-            .L114:
-            r_s2 := t0
-        // @loc serialize.hydro:420
-            if r_s2 ~= 0 then
-        // @loc serialize.hydro:421
-            a0 := r_s0
-            a1 := r_s2
-            a2 := r_s3
-            invoke _ser_children
-            end
-        // @loc serialize.hydro:423
-            goto .L109
-            .L113:
-        // @loc serialize.hydro:425
-            a0 := r_s0
-            a1 := r_s1
-            a2 := r_s3
-            invoke _ser_children
-            else
-        // @loc serialize.hydro:426
-            if r_s4 == 1 then
-                goto .L116
-            end
-            if r_s4 ~= 6 then
-                goto .L115
-            end
-            .L116:
-        // @loc serialize.hydro:427
-            a0 := r_s0
-            a1 := r_s1
-            a2 := r_s3
-            invoke _ser_children
-            .L115:
-            end
-        .L109:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(e0: u64), align 16
+			r_s0 := a0
+			r_s1 := a1
+			r_s1:32 := r_s1:32
+			r_s3 := a2
+			// @loc serialize.hydro:411
+			if r_s1 == 0 then
+				// @loc serialize.hydro:412
+				goto .L85
+			end
+			// @loc serialize.hydro:414
+			if r_s1 == 0 then
+				goto .L88
+			end
+			t0 = mem32[r_s0 + 32]
+			if r_s1 <u t0 then
+				goto .L87
+			end
+			.L88:
+			t0 = 0
+			goto .L86
+			.L87:
+			a0 := r_s0
+			a1 := r_s1
+			invoke dom._node_at
+			t0 := r0
+			.L86:
+			r_s2 := t0
+			// @loc serialize.hydro:415
+			t0 := r_s2
+			if t0 == 0 then
+				// @loc serialize.hydro:416
+				goto .L85
+			end
+			// @loc serialize.hydro:418
+			t0 = mem16[r_s2]
+			t0 &= 7
+			t0 = zext16(t0)
+			r_s4 := t0
+			// @loc serialize.hydro:419
+			if r_s4 == 2 then
+				// @loc serialize.hydro:420
+				a0 := r_s0
+				a1 := r_s1
+				invoke _is_void
+				t0 := r0
+				if t0 ~= 0 then
+					// @loc serialize.hydro:421
+					goto .L85
+				end
+				// @loc serialize.hydro:423
+				t0 = mem16[r_s2]
+				t0 >>= 3
+				t0 &= 7
+				t0 = zext16(t0)
+				if t0 ~= 0 then
+					goto .L89
+				end
+				t0 = mem16[r_s2 + 2]
+				if t0 ~= 130 then
+					goto .L89
+				end
+				// @loc serialize.hydro:424
+				a0 := r_s0
+				a1 := r_s1
+				invoke dom.node
+				t0 := r0
+				mem64[stack + frame.e0] = t0
+				if t0 == 0 then
+					t0 = 0
+					goto .L90
+				end
+				t0 = mem64[stack + frame.e0]
+				t0 = mem16[t0]
+				t1 = 256
+				t0 &= t1
+				if t0 == 0 then
+					t0 = 0
+					goto .L90
+				end
+				t0 = mem64[stack + frame.e0]
+				t0 = mem32[t0 + 28]
+				.L90:
+				r_s2 := t0
+				// @loc serialize.hydro:425
+				if r_s2 ~= 0 then
+					// @loc serialize.hydro:426
+					a0 := r_s0
+					a1 := r_s2
+					a2 := r_s3
+					invoke _ser_children
+				end
+				// @loc serialize.hydro:428
+				goto .L85
+				.L89:
+				// @loc serialize.hydro:430
+				a0 := r_s0
+				a1 := r_s1
+				a2 := r_s3
+				invoke _ser_children
+			else
+				// @loc serialize.hydro:431
+				if r_s4 == 1 then
+					goto .L92
+				end
+				if r_s4 ~= 6 then
+					goto .L91
+				end
+				.L92:
+				// @loc serialize.hydro:432
+				a0 := r_s0
+				a1 := r_s1
+				a2 := r_s3
+				invoke _ser_children
+				.L91:
+			end
+			.L85:
+		end
+		ret
+	end
 
-// @hydro-local _dump_ns_prefix ns u32 serialize.hydro 435 1 0 0 4 7
-// @loc serialize.hydro:435
+// @hydro-local _dump_ns_prefix ns u32 serialize.hydro 440 2 0 0 4 7
+// @loc serialize.hydro:440
 align 4
 _dump_ns_prefix:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0
-        frame save abi.s0, locals(e0: u64), align 16
-            r_s0 := a0
-            r_s0:32 := r_s0:32
-        // @loc serialize.hydro:436
-            if r_s0 == 1 then
-        // @loc serialize.hydro:437
-            addr.near @t0, _hstr_1910
-            mem64[stack + frame.e0] = t0
-            t0 = 4
-            r1 := t0
-            r0 = mem64[stack + frame.e0]
-            goto .L117
-            else
-        // @loc serialize.hydro:438
-            if r_s0 == 2 then
-        // @loc serialize.hydro:439
-            addr.near @t0, _hstr_1921
-            mem64[stack + frame.e0] = t0
-            t0 = 5
-            r1 := t0
-            r0 = mem64[stack + frame.e0]
-            goto .L117
-            else
-        // @loc serialize.hydro:440
-            if r_s0 == 3 then
-        // @loc serialize.hydro:441
-            addr.near @t0, _hstr_1932
-            mem64[stack + frame.e0] = t0
-            t0 = 6
-            r1 := t0
-            r0 = mem64[stack + frame.e0]
-            goto .L117
-            else
-        // @loc serialize.hydro:442
-            if r_s0 == 4 then
-        // @loc serialize.hydro:443
-            addr.near @t0, _hstr_1943
-            mem64[stack + frame.e0] = t0
-            t0 = 4
-            r1 := t0
-            r0 = mem64[stack + frame.e0]
-            goto .L117
-            else
-        // @loc serialize.hydro:444
-            if r_s0 == 5 then
-        // @loc serialize.hydro:445
-            addr.near @t0, _hstr_1954
-            mem64[stack + frame.e0] = t0
-            t0 = 6
-            r1 := t0
-            r0 = mem64[stack + frame.e0]
-            goto .L117
-            end
-            end
-            end
-            end
-            end
-        // @loc serialize.hydro:447
-            t0 = 0
-            mem64[stack + frame.e0] = t0
-            t0 = 0
-            r1 := t0
-            r0 = mem64[stack + frame.e0]
-        .L117:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s5 @ abi.arg0
+		frame locals(e0: u64), align 16
+			r_s5:32 := r_s5:32
+			// @loc serialize.hydro:441
+			if r_s5 == 1 then
+				// @loc serialize.hydro:442
+				addr.near @t0, _hstr_1843
+				mem64[stack + frame.e0] = t0
+				t0 = 4
+				r1 := t0
+				r0 = mem64[stack + frame.e0]
+				goto .L93
+			else
+				// @loc serialize.hydro:443
+				if r_s5 == 2 then
+					// @loc serialize.hydro:444
+					addr.near @t0, _hstr_1854
+					mem64[stack + frame.e0] = t0
+					t0 = 5
+					r1 := t0
+					r0 = mem64[stack + frame.e0]
+					goto .L93
+				else
+					// @loc serialize.hydro:445
+					if r_s5 == 3 then
+						// @loc serialize.hydro:446
+						addr.near @t0, _hstr_1865
+						mem64[stack + frame.e0] = t0
+						t0 = 6
+						r1 := t0
+						r0 = mem64[stack + frame.e0]
+						goto .L93
+					else
+						// @loc serialize.hydro:447
+						if r_s5 == 4 then
+							// @loc serialize.hydro:448
+							addr.near @t0, _hstr_1876
+							mem64[stack + frame.e0] = t0
+							t0 = 4
+							r1 := t0
+							r0 = mem64[stack + frame.e0]
+							goto .L93
+						else
+							// @loc serialize.hydro:449
+							if r_s5 == 5 then
+								// @loc serialize.hydro:450
+								addr.near @t0, _hstr_1887
+								mem64[stack + frame.e0] = t0
+								t0 = 6
+								r1 := t0
+								r0 = mem64[stack + frame.e0]
+								goto .L93
+							end
+						end
+					end
+				end
+			end
+			// @loc serialize.hydro:452
+			t0 = 0
+			mem64[stack + frame.e0] = t0
+			t0 = 0
+			r1 := t0
+			r0 = mem64[stack + frame.e0]
+			.L93:
+		end
+		ret
+	end
 
-// @hydro-local _u16c_byte c const*Utf16Cursor serialize.hydro 450 1 0 0 8 7
-// @hydro-local _u16c_byte idx u64 serialize.hydro 450 1 1 0 8 7
-// @loc serialize.hydro:450
+// @hydro-local _u16c_byte c const*Utf16Cursor serialize.hydro 455 2 0 0 8 7
+// @hydro-local _u16c_byte idx u64 serialize.hydro 455 2 1 0 8 7
+// @loc serialize.hydro:455
 align 4
 _u16c_byte:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1
-        frame save abi.s0, abi.s1, locals(e0: u64), align 16
-            r_s0 := a0
-            r_s1 := a1
-        // @loc serialize.hydro:451
-            t0 = mem64[r_s0 + 8]
-            if r_s1 <u t0 then
-        // @loc serialize.hydro:452
-            t0 = mem64[r_s0]
-            t0 = mem8[t0 + r_s1]
-            r0 := t0
-            goto .L118
-            end
-        // @loc serialize.hydro:454
-            t0 = mem64[r_s0 + 16]
-            mem64[stack + frame.e0] = t0
-            t0 := r_s1
-            t1 = mem64[r_s0 + 8]
-            t0 -= t1
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem8[t0]
-            r0 := t0
-        .L118:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s5 @ abi.arg0, r_s6 @ abi.arg1
+		frame locals(e0: u64), align 16
+			// @loc serialize.hydro:456
+			t0 = mem64[r_s5 + 8]
+			if r_s6 <u t0 then
+				// @loc serialize.hydro:457
+				t0 = mem64[r_s5]
+				t0 = mem8[t0 + r_s6]
+				r0 := t0
+				goto .L94
+			end
+			// @loc serialize.hydro:459
+			t0 = mem64[r_s5 + 16]
+			mem64[stack + frame.e0] = t0
+			t0 := r_s6
+			t1 = mem64[r_s5 + 8]
+			t0 -= t1
+			t1 = mem64[stack + frame.e0]
+			t0 += t1
+			t0 = mem8[t0]
+			r0 := t0
+			.L94:
+		end
+		ret
+	end
 
-// @hydro-local _next_utf16_unit c *Utf16Cursor serialize.hydro 457 1 0 0 8 7
-// @hydro-local _next_utf16_unit lo i32 serialize.hydro 459 1 1 0 4 6
-// @hydro-local _next_utf16_unit total u64 serialize.hydro 463 1 3 0 8 6
-// @hydro-local _next_utf16_unit b0 u32 serialize.hydro 467 1 1 0 4 6
-// @hydro-local _next_utf16_unit cp u32 serialize.hydro 472 1 2 0 4 6
-// @hydro-local _next_utf16_unit b1 u32 serialize.hydro 475 1 4 0 4 6
-// @hydro-local _next_utf16_unit b1 u32 serialize.hydro 483 1 4 0 4 6
-// @hydro-local _next_utf16_unit b2 u32 serialize.hydro 484 0 0 0 4 2
-// @hydro-local _next_utf16_unit b1 u32 serialize.hydro 492 1 3 0 4 6
-// @hydro-local _next_utf16_unit b2 u32 serialize.hydro 493 1 4 0 4 6
-// @hydro-local _next_utf16_unit b3 u32 serialize.hydro 494 0 0 8 4 2
-// @hydro-local _next_utf16_unit v u32 serialize.hydro 504 1 1 0 4 6
-// @loc serialize.hydro:457
+// @hydro-local _next_utf16_unit c *Utf16Cursor serialize.hydro 462 1 0 0 8 7
+// @hydro-local _next_utf16_unit lo i32 serialize.hydro 464 1 1 0 4 6
+// @hydro-local _next_utf16_unit total u64 serialize.hydro 468 1 3 0 8 6
+// @hydro-local _next_utf16_unit b0 u32 serialize.hydro 472 1 1 0 4 6
+// @hydro-local _next_utf16_unit cp u32 serialize.hydro 477 1 2 0 4 6
+// @hydro-local _next_utf16_unit b1 u32 serialize.hydro 480 1 4 0 4 6
+// @hydro-local _next_utf16_unit b1 u32 serialize.hydro 488 1 4 0 4 6
+// @hydro-local _next_utf16_unit b2 u32 serialize.hydro 489 0 0 0 4 2
+// @hydro-local _next_utf16_unit b1 u32 serialize.hydro 497 1 3 0 4 6
+// @hydro-local _next_utf16_unit b2 u32 serialize.hydro 498 1 4 0 4 6
+// @hydro-local _next_utf16_unit b3 u32 serialize.hydro 499 0 0 8 4 2
+// @hydro-local _next_utf16_unit v u32 serialize.hydro 509 1 1 0 4 6
+// @loc serialize.hydro:462
 align 4
 _next_utf16_unit:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l7: u64, l10: u64, e0: u64, e1: u64), align 16
-            r_s0 := a0
-        // @loc serialize.hydro:458
-            t0 = mem32[r_s0 + 40]
-            if t0 ~= 0 then
-        // @loc serialize.hydro:459
-            t0 = mem32[r_s0 + 40]
-            t0 = sext32(t0)
-            r_s1 := t0
-        // @loc serialize.hydro:460
-            t0 = 0
-            mem32[r_s0 + 40] = t0
-        // @loc serialize.hydro:461
-            r0 := r_s1
-            goto .L119
-            end
-        // @loc serialize.hydro:463
-            t0 = mem64[r_s0 + 8]
-            t1 = mem64[r_s0 + 24]
-            t0 += t1
-            r_s3 := t0
-        // @loc serialize.hydro:464
-            t0 = mem64[r_s0 + 32]
-            if t0 >=u r_s3 then
-        // @loc serialize.hydro:465
-            movi @t0, 18446744073709551615
-            r0 := t0
-            goto .L119
-            end
-        // @loc serialize.hydro:467
-            t0 = mem64[r_s0 + 32]
-            mem64[stack + frame.e0] = t0
-            t1 = mem64[r_s0 + 8]
-            if t0 <u t1 then
-            t0 = mem64[r_s0]
-            mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.e0]
-            t1 = mem64[stack + frame.e1]
-            t0 += t1
-            t0 = mem8[t0]
-            goto .L120
-            end
-            t0 = mem64[r_s0 + 16]
-            mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.e0]
-            t1 = mem64[r_s0 + 8]
-            t0 -= t1
-            t1 = mem64[stack + frame.e1]
-            t0 += t1
-            t0 = mem8[t0]
-            .L120:
-            t0:32 := t0:32
-            r_s1 := t0
-        // @loc serialize.hydro:468
-            t0 = mem64[r_s0 + 32]
-            t0 += 1
-            mem64[r_s0 + 32] = t0
-        // @loc serialize.hydro:469
-            if r_s1 <u 128 then
-        // @loc serialize.hydro:470
-            t0 := r_s1
-            t0 = sext32(t0)
-            r0 := t0
-            goto .L119
-            end
-        // @loc serialize.hydro:472
-            r_s2 = 65533
-        // @loc serialize.hydro:473
-            if r_s1 <u 194 then
-                goto .L121
-            end
-            if r_s1 >u 223 then
-                goto .L121
-            end
-        // @loc serialize.hydro:474
-            t0 = mem64[r_s0 + 32]
-            if t0 <u r_s3 then
-        // @loc serialize.hydro:475
-            t0 = mem64[r_s0 + 32]
-            mem64[stack + frame.e0] = t0
-            t1 = mem64[r_s0 + 8]
-            if t0 <u t1 then
-            t0 = mem64[r_s0]
-            mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.e0]
-            t1 = mem64[stack + frame.e1]
-            t0 += t1
-            t0 = mem8[t0]
-            goto .L122
-            end
-            t0 = mem64[r_s0 + 16]
-            mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.e0]
-            t1 = mem64[r_s0 + 8]
-            t0 -= t1
-            t1 = mem64[stack + frame.e1]
-            t0 += t1
-            t0 = mem8[t0]
-            .L122:
-            t0:32 := t0:32
-            r_s4 := t0
-        // @loc serialize.hydro:476
-            t0 := r_s4
-            t1 = 192
-            t0 &= t1
-            if t0 == 128 then
-        // @loc serialize.hydro:477
-            t0 = mem64[r_s0 + 32]
-            t0 += 1
-            mem64[r_s0 + 32] = t0
-        // @loc serialize.hydro:478
-            t0 := r_s1
-            t0 &= 31
-            t0:32 := t0:32
-            t0 <<= 6
-            t0:32 := t0:32
-            mem64[stack + frame.e0] = t0
-            t0 := r_s4
-            t0 &= 63
-            t0:32 := t0:32
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            t0 |= t1
-            r_s2 := t0
-            end
-            end
-            goto .L123
-            .L121:
-        // @loc serialize.hydro:481
-            if r_s1 <u 224 then
-                goto .L124
-            end
-            if r_s1 >u 239 then
-                goto .L124
-            end
-        // @loc serialize.hydro:482
-            t0 = mem64[r_s0 + 32]
-            t0 += 1
-            if t0 <u r_s3 then
-        // @loc serialize.hydro:483
-            t0 = mem64[r_s0 + 32]
-            mem64[stack + frame.e0] = t0
-            t1 = mem64[r_s0 + 8]
-            if t0 <u t1 then
-            t0 = mem64[r_s0]
-            mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.e0]
-            t1 = mem64[stack + frame.e1]
-            t0 += t1
-            t0 = mem8[t0]
-            goto .L125
-            end
-            t0 = mem64[r_s0 + 16]
-            mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.e0]
-            t1 = mem64[r_s0 + 8]
-            t0 -= t1
-            t1 = mem64[stack + frame.e1]
-            t0 += t1
-            t0 = mem8[t0]
-            .L125:
-            t0:32 := t0:32
-            r_s4 := t0
-        // @loc serialize.hydro:484
-            t0 = mem64[r_s0 + 32]
-            t0 += 1
-            mem64[stack + frame.e0] = t0
-            t1 = mem64[r_s0 + 8]
-            if t0 <u t1 then
-            t0 = mem64[r_s0]
-            mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.e0]
-            t1 = mem64[stack + frame.e1]
-            t0 += t1
-            t0 = mem8[t0]
-            goto .L126
-            end
-            t0 = mem64[r_s0 + 16]
-            mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.e0]
-            t1 = mem64[r_s0 + 8]
-            t0 -= t1
-            t1 = mem64[stack + frame.e1]
-            t0 += t1
-            t0 = mem8[t0]
-            .L126:
-            t0:32 := t0:32
-            mem64[stack + frame.l7] = t0
-        // @loc serialize.hydro:485
-            t0 := r_s4
-            t1 = 192
-            t0 &= t1
-            if t0 ~= 128 then
-                goto .L127
-            end
-            t0 = mem64[stack + frame.l7]
-            t1 = 192
-            t0 &= t1
-            if t0 ~= 128 then
-                goto .L127
-            end
-        // @loc serialize.hydro:486
-            t0 = mem64[r_s0 + 32]
-            t0 += 2
-            mem64[r_s0 + 32] = t0
-        // @loc serialize.hydro:487
-            t0 := r_s1
-            t0 &= 15
-            t0:32 := t0:32
-            t0 <<= 12
-            t0:32 := t0:32
-            mem64[stack + frame.e0] = t0
-            t0 := r_s4
-            t0 &= 63
-            t0:32 := t0:32
-            t0 <<= 6
-            t0:32 := t0:32
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            t0 |= t1
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l7]
-            t0 &= 63
-            t0:32 := t0:32
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            t0 |= t1
-            r_s2 := t0
-            .L127:
-            end
-            goto .L128
-            .L124:
-        // @loc serialize.hydro:490
-            if r_s1 <u 240 then
-                goto .L129
-            end
-            if r_s1 >u 244 then
-                goto .L129
-            end
-        // @loc serialize.hydro:491
-            t0 = mem64[r_s0 + 32]
-            t0 += 2
-            if t0 <u r_s3 then
-        // @loc serialize.hydro:492
-            t0 = mem64[r_s0 + 32]
-            mem64[stack + frame.e0] = t0
-            t1 = mem64[r_s0 + 8]
-            if t0 <u t1 then
-            t0 = mem64[r_s0]
-            mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.e0]
-            t1 = mem64[stack + frame.e1]
-            t0 += t1
-            t0 = mem8[t0]
-            goto .L130
-            end
-            t0 = mem64[r_s0 + 16]
-            mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.e0]
-            t1 = mem64[r_s0 + 8]
-            t0 -= t1
-            t1 = mem64[stack + frame.e1]
-            t0 += t1
-            t0 = mem8[t0]
-            .L130:
-            t0:32 := t0:32
-            r_s3 := t0
-        // @loc serialize.hydro:493
-            t0 = mem64[r_s0 + 32]
-            t0 += 1
-            mem64[stack + frame.e0] = t0
-            t1 = mem64[r_s0 + 8]
-            if t0 <u t1 then
-            t0 = mem64[r_s0]
-            mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.e0]
-            t1 = mem64[stack + frame.e1]
-            t0 += t1
-            t0 = mem8[t0]
-            goto .L131
-            end
-            t0 = mem64[r_s0 + 16]
-            mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.e0]
-            t1 = mem64[r_s0 + 8]
-            t0 -= t1
-            t1 = mem64[stack + frame.e1]
-            t0 += t1
-            t0 = mem8[t0]
-            .L131:
-            t0:32 := t0:32
-            r_s4 := t0
-        // @loc serialize.hydro:494
-            t0 = mem64[r_s0 + 32]
-            t0 += 2
-            mem64[stack + frame.e0] = t0
-            t1 = mem64[r_s0 + 8]
-            if t0 <u t1 then
-            t0 = mem64[r_s0]
-            mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.e0]
-            t1 = mem64[stack + frame.e1]
-            t0 += t1
-            t0 = mem8[t0]
-            goto .L132
-            end
-            t0 = mem64[r_s0 + 16]
-            mem64[stack + frame.e1] = t0
-            t0 = mem64[stack + frame.e0]
-            t1 = mem64[r_s0 + 8]
-            t0 -= t1
-            t1 = mem64[stack + frame.e1]
-            t0 += t1
-            t0 = mem8[t0]
-            .L132:
-            t0:32 := t0:32
-            mem64[stack + frame.l10] = t0
-        // @loc serialize.hydro:495
-            t0 := r_s3
-            t1 = 192
-            t0 &= t1
-            if t0 ~= 128 then
-                goto .L133
-            end
-            t0 := r_s4
-            t1 = 192
-            t0 &= t1
-            if t0 ~= 128 then
-                goto .L133
-            end
-            t0 = mem64[stack + frame.l10]
-            t1 = 192
-            t0 &= t1
-            if t0 ~= 128 then
-                goto .L133
-            end
-        // @loc serialize.hydro:496
-            t0 = mem64[r_s0 + 32]
-            t0 += 3
-            mem64[r_s0 + 32] = t0
-        // @loc serialize.hydro:497
-            t0 := r_s1
-            t0 &= 7
-            t0:32 := t0:32
-            t0 <<= 18
-            t0:32 := t0:32
-            mem64[stack + frame.e0] = t0
-            t0 := r_s3
-            t0 &= 63
-            t0:32 := t0:32
-            t0 <<= 12
-            t0:32 := t0:32
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            t0 |= t1
-            mem64[stack + frame.e0] = t0
-            t0 := r_s4
-            t0 &= 63
-            t0:32 := t0:32
-            t0 <<= 6
-            t0:32 := t0:32
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            t0 |= t1
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l10]
-            t0 &= 63
-            t0:32 := t0:32
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            t0 |= t1
-            r_s2 := t0
-            .L133:
-            end
-            .L129:
-            .L128:
-            .L123:
-        // @loc serialize.hydro:501
-            t0 = 65535
-            if r_s2 <=u t0 then
-        // @loc serialize.hydro:502
-            t0 := r_s2
-            t0 = sext32(t0)
-            r0 := t0
-            goto .L119
-            end
-        // @loc serialize.hydro:504
-            t0 := r_s2
-            movi @t1, 65536
-            t0 -= t1
-            t0:32 := t0:32
-            r_s1 := t0
-        // @loc serialize.hydro:505
-            t0 := r_s1
-            t0 &= 1023
-            t0:32 := t0:32
-            t1 = 56320
-            t0 += t1
-            t0:32 := t0:32
-            mem32[r_s0 + 40] = t0
-        // @loc serialize.hydro:506
-            t0 := r_s1
-            t0 >>= 10
-            t1 = 55296
-            t0 += t1
-            t0:32 := t0:32
-            t0 = sext32(t0)
-            r0 := t0
-        .L119:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l7: u64, l10: u64, e0: u64, e1: u64), align 16
+			r_s0 := a0
+			// @loc serialize.hydro:463
+			t0 = mem32[r_s0 + 40]
+			if t0 ~= 0 then
+				// @loc serialize.hydro:464
+				t0 = mem32[r_s0 + 40]
+				t0 = sext32(t0)
+				r_s1 := t0
+				// @loc serialize.hydro:465
+				t0 = 0
+				mem32[r_s0 + 40] = t0
+				// @loc serialize.hydro:466
+				r0 := r_s1
+				goto .L95
+			end
+			// @loc serialize.hydro:468
+			t0 = mem64[r_s0 + 8]
+			t1 = mem64[r_s0 + 24]
+			t0 += t1
+			r_s3 := t0
+			// @loc serialize.hydro:469
+			t0 = mem64[r_s0 + 32]
+			if t0 >=u r_s3 then
+				// @loc serialize.hydro:470
+				movi @t0, 18446744073709551615
+				r0 := t0
+				goto .L95
+			end
+			// @loc serialize.hydro:472
+			t0 = mem64[r_s0 + 32]
+			mem64[stack + frame.e0] = t0
+			t1 = mem64[r_s0 + 8]
+			if t0 <u t1 then
+				t0 = mem64[r_s0]
+				mem64[stack + frame.e1] = t0
+				t0 = mem64[stack + frame.e0]
+				t1 = mem64[stack + frame.e1]
+				t0 += t1
+				t0 = mem8[t0]
+				goto .L96
+			end
+			t0 = mem64[r_s0 + 16]
+			mem64[stack + frame.e1] = t0
+			t0 = mem64[stack + frame.e0]
+			t1 = mem64[r_s0 + 8]
+			t0 -= t1
+			t1 = mem64[stack + frame.e1]
+			t0 += t1
+			t0 = mem8[t0]
+			.L96:
+			r_s1 := t0
+			// @loc serialize.hydro:473
+			t0 = mem64[r_s0 + 32]
+			t0 += 1
+			mem64[r_s0 + 32] = t0
+			// @loc serialize.hydro:474
+			if r_s1 <u 128 then
+				// @loc serialize.hydro:475
+				t0 := r_s1
+				t0 = sext32(t0)
+				r0 := t0
+				goto .L95
+			end
+			// @loc serialize.hydro:477
+			r_s2 = 65533
+			// @loc serialize.hydro:478
+			if r_s1 <u 194 then
+				goto .L97
+			end
+			if r_s1 >u 223 then
+				goto .L97
+			end
+			// @loc serialize.hydro:479
+			t0 = mem64[r_s0 + 32]
+			if t0 <u r_s3 then
+				// @loc serialize.hydro:480
+				t0 = mem64[r_s0 + 32]
+				mem64[stack + frame.e0] = t0
+				t1 = mem64[r_s0 + 8]
+				if t0 <u t1 then
+					t0 = mem64[r_s0]
+					mem64[stack + frame.e1] = t0
+					t0 = mem64[stack + frame.e0]
+					t1 = mem64[stack + frame.e1]
+					t0 += t1
+					t0 = mem8[t0]
+					goto .L98
+				end
+				t0 = mem64[r_s0 + 16]
+				mem64[stack + frame.e1] = t0
+				t0 = mem64[stack + frame.e0]
+				t1 = mem64[r_s0 + 8]
+				t0 -= t1
+				t1 = mem64[stack + frame.e1]
+				t0 += t1
+				t0 = mem8[t0]
+				.L98:
+				r_s4 := t0
+				// @loc serialize.hydro:481
+				t0 := r_s4
+				t1 = 192
+				t0 &= t1
+				if t0 == 128 then
+					// @loc serialize.hydro:482
+					t0 = mem64[r_s0 + 32]
+					t0 += 1
+					mem64[r_s0 + 32] = t0
+					// @loc serialize.hydro:483
+					t0 := r_s1
+					t0 &= 31
+					t0:32 := t0:32
+					t0 <<= 6
+					t0:32 := t0:32
+					mem64[stack + frame.e0] = t0
+					t0 := r_s4
+					t0 &= 63
+					t0:32 := t0:32
+					t1 := t0
+					t0 = mem64[stack + frame.e0]
+					t0 |= t1
+					r_s2 := t0
+				end
+			end
+			goto .L99
+			.L97:
+			// @loc serialize.hydro:486
+			if r_s1 <u 224 then
+				goto .L100
+			end
+			if r_s1 >u 239 then
+				goto .L100
+			end
+			// @loc serialize.hydro:487
+			t0 = mem64[r_s0 + 32]
+			t0 += 1
+			if t0 <u r_s3 then
+				// @loc serialize.hydro:488
+				t0 = mem64[r_s0 + 32]
+				mem64[stack + frame.e0] = t0
+				t1 = mem64[r_s0 + 8]
+				if t0 <u t1 then
+					t0 = mem64[r_s0]
+					mem64[stack + frame.e1] = t0
+					t0 = mem64[stack + frame.e0]
+					t1 = mem64[stack + frame.e1]
+					t0 += t1
+					t0 = mem8[t0]
+					goto .L101
+				end
+				t0 = mem64[r_s0 + 16]
+				mem64[stack + frame.e1] = t0
+				t0 = mem64[stack + frame.e0]
+				t1 = mem64[r_s0 + 8]
+				t0 -= t1
+				t1 = mem64[stack + frame.e1]
+				t0 += t1
+				t0 = mem8[t0]
+				.L101:
+				r_s4 := t0
+				// @loc serialize.hydro:489
+				t0 = mem64[r_s0 + 32]
+				t0 += 1
+				mem64[stack + frame.e0] = t0
+				t1 = mem64[r_s0 + 8]
+				if t0 <u t1 then
+					t0 = mem64[r_s0]
+					mem64[stack + frame.e1] = t0
+					t0 = mem64[stack + frame.e0]
+					t1 = mem64[stack + frame.e1]
+					t0 += t1
+					t0 = mem8[t0]
+					goto .L102
+				end
+				t0 = mem64[r_s0 + 16]
+				mem64[stack + frame.e1] = t0
+				t0 = mem64[stack + frame.e0]
+				t1 = mem64[r_s0 + 8]
+				t0 -= t1
+				t1 = mem64[stack + frame.e1]
+				t0 += t1
+				t0 = mem8[t0]
+				.L102:
+				mem64[stack + frame.l7] = t0
+				// @loc serialize.hydro:490
+				t0 := r_s4
+				t1 = 192
+				t0 &= t1
+				if t0 ~= 128 then
+					goto .L103
+				end
+				t0 = mem64[stack + frame.l7]
+				t1 = 192
+				t0 &= t1
+				if t0 ~= 128 then
+					goto .L103
+				end
+				// @loc serialize.hydro:491
+				t0 = mem64[r_s0 + 32]
+				t0 += 2
+				mem64[r_s0 + 32] = t0
+				// @loc serialize.hydro:492
+				t0 := r_s1
+				t0 &= 15
+				t0:32 := t0:32
+				t0 <<= 12
+				t0:32 := t0:32
+				mem64[stack + frame.e0] = t0
+				t0 := r_s4
+				t0 &= 63
+				t0:32 := t0:32
+				t0 <<= 6
+				t0:32 := t0:32
+				t1 := t0
+				t0 = mem64[stack + frame.e0]
+				t0 |= t1
+				mem64[stack + frame.e0] = t0
+				t0 = mem64[stack + frame.l7]
+				t0 &= 63
+				t0:32 := t0:32
+				t1 := t0
+				t0 = mem64[stack + frame.e0]
+				t0 |= t1
+				r_s2 := t0
+				.L103:
+			end
+			goto .L104
+			.L100:
+			// @loc serialize.hydro:495
+			if r_s1 <u 240 then
+				goto .L105
+			end
+			if r_s1 >u 244 then
+				goto .L105
+			end
+			// @loc serialize.hydro:496
+			t0 = mem64[r_s0 + 32]
+			t0 += 2
+			if t0 <u r_s3 then
+				// @loc serialize.hydro:497
+				t0 = mem64[r_s0 + 32]
+				mem64[stack + frame.e0] = t0
+				t1 = mem64[r_s0 + 8]
+				if t0 <u t1 then
+					t0 = mem64[r_s0]
+					mem64[stack + frame.e1] = t0
+					t0 = mem64[stack + frame.e0]
+					t1 = mem64[stack + frame.e1]
+					t0 += t1
+					t0 = mem8[t0]
+					goto .L106
+				end
+				t0 = mem64[r_s0 + 16]
+				mem64[stack + frame.e1] = t0
+				t0 = mem64[stack + frame.e0]
+				t1 = mem64[r_s0 + 8]
+				t0 -= t1
+				t1 = mem64[stack + frame.e1]
+				t0 += t1
+				t0 = mem8[t0]
+				.L106:
+				r_s3 := t0
+				// @loc serialize.hydro:498
+				t0 = mem64[r_s0 + 32]
+				t0 += 1
+				mem64[stack + frame.e0] = t0
+				t1 = mem64[r_s0 + 8]
+				if t0 <u t1 then
+					t0 = mem64[r_s0]
+					mem64[stack + frame.e1] = t0
+					t0 = mem64[stack + frame.e0]
+					t1 = mem64[stack + frame.e1]
+					t0 += t1
+					t0 = mem8[t0]
+					goto .L107
+				end
+				t0 = mem64[r_s0 + 16]
+				mem64[stack + frame.e1] = t0
+				t0 = mem64[stack + frame.e0]
+				t1 = mem64[r_s0 + 8]
+				t0 -= t1
+				t1 = mem64[stack + frame.e1]
+				t0 += t1
+				t0 = mem8[t0]
+				.L107:
+				r_s4 := t0
+				// @loc serialize.hydro:499
+				t0 = mem64[r_s0 + 32]
+				t0 += 2
+				mem64[stack + frame.e0] = t0
+				t1 = mem64[r_s0 + 8]
+				if t0 <u t1 then
+					t0 = mem64[r_s0]
+					mem64[stack + frame.e1] = t0
+					t0 = mem64[stack + frame.e0]
+					t1 = mem64[stack + frame.e1]
+					t0 += t1
+					t0 = mem8[t0]
+					goto .L108
+				end
+				t0 = mem64[r_s0 + 16]
+				mem64[stack + frame.e1] = t0
+				t0 = mem64[stack + frame.e0]
+				t1 = mem64[r_s0 + 8]
+				t0 -= t1
+				t1 = mem64[stack + frame.e1]
+				t0 += t1
+				t0 = mem8[t0]
+				.L108:
+				mem64[stack + frame.l10] = t0
+				// @loc serialize.hydro:500
+				t0 := r_s3
+				t1 = 192
+				t0 &= t1
+				if t0 ~= 128 then
+					goto .L109
+				end
+				t0 := r_s4
+				t1 = 192
+				t0 &= t1
+				if t0 ~= 128 then
+					goto .L109
+				end
+				t0 = mem64[stack + frame.l10]
+				t1 = 192
+				t0 &= t1
+				if t0 ~= 128 then
+					goto .L109
+				end
+				// @loc serialize.hydro:501
+				t0 = mem64[r_s0 + 32]
+				t0 += 3
+				mem64[r_s0 + 32] = t0
+				// @loc serialize.hydro:502
+				t0 := r_s1
+				t0 &= 7
+				t0:32 := t0:32
+				t0 <<= 18
+				t0:32 := t0:32
+				mem64[stack + frame.e0] = t0
+				t0 := r_s3
+				t0 &= 63
+				t0:32 := t0:32
+				t0 <<= 12
+				t0:32 := t0:32
+				t1 := t0
+				t0 = mem64[stack + frame.e0]
+				t0 |= t1
+				mem64[stack + frame.e0] = t0
+				t0 := r_s4
+				t0 &= 63
+				t0:32 := t0:32
+				t0 <<= 6
+				t0:32 := t0:32
+				t1 := t0
+				t0 = mem64[stack + frame.e0]
+				t0 |= t1
+				mem64[stack + frame.e0] = t0
+				t0 = mem64[stack + frame.l10]
+				t0 &= 63
+				t0:32 := t0:32
+				t1 := t0
+				t0 = mem64[stack + frame.e0]
+				t0 |= t1
+				r_s2 := t0
+				.L109:
+			end
+			.L105:
+			.L104:
+			.L99:
+			// @loc serialize.hydro:506
+			t0 = 65535
+			if r_s2 <=u t0 then
+				// @loc serialize.hydro:507
+				t0 := r_s2
+				t0 = sext32(t0)
+				r0 := t0
+				goto .L95
+			end
+			// @loc serialize.hydro:509
+			t0 := r_s2
+			movi @t1, 65536
+			t0 -= t1
+			t0:32 := t0:32
+			r_s1 := t0
+			// @loc serialize.hydro:510
+			t0 := r_s1
+			t0 &= 1023
+			t0:32 := t0:32
+			t1 = 56320
+			t0 += t1
+			t0:32 := t0:32
+			mem32[r_s0 + 40] = t0
+			// @loc serialize.hydro:511
+			t0 := r_s1
+			t0 >>= 10
+			t1 = 55296
+			t0 += t1
+			t0:32 := t0:32
+			t0 = sext32(t0)
+			r0 := t0
+			.L95:
+		end
+		ret
+	end
 
-// @hydro-local _dump_attr_less doc const*dom.Doc serialize.hydro 509 1 0 0 8 7
-// @hydro-local _dump_attr_less el_id u32 serialize.hydro 509 1 2 0 4 7
-// @hydro-local _dump_attr_less ia u32 serialize.hydro 509 1 1 0 4 7
-// @hydro-local _dump_attr_less ib u32 serialize.hydro 509 1 3 0 4 7
-// @hydro-local _dump_attr_less a *dom.Attr serialize.hydro 510 1 1 0 8 6
-// @hydro-local _dump_attr_less b *dom.Attr serialize.hydro 511 1 2 0 8 6
-// @hydro-local _dump_attr_less ap const*u8 serialize.hydro 515 1 3 0 8 6
-// @hydro-local _dump_attr_less al u64 serialize.hydro 515 1 4 0 8 6
-// @hydro-local _dump_attr_less bp const*u8 serialize.hydro 516 0 0 0 8 2
-// @hydro-local _dump_attr_less bl u64 serialize.hydro 516 0 0 8 8 2
-// @hydro-local _dump_attr_less an const*u8 serialize.hydro 517 1 1 0 8 6
-// @hydro-local _dump_attr_less anl u64 serialize.hydro 517 0 0 16 8 2
-// @hydro-local _dump_attr_less bn const*u8 serialize.hydro 518 1 0 0 8 6
-// @hydro-local _dump_attr_less bnl u64 serialize.hydro 518 1 2 0 8 6
-// @hydro-local _dump_attr_less ca Utf16Cursor serialize.hydro 519 0 0 24 48 2
-// @hydro-local _dump_attr_less cb Utf16Cursor serialize.hydro 520 0 0 72 48 2
-// @hydro-local _dump_attr_less ua i32 serialize.hydro 522 1 0 0 4 6
-// @hydro-local _dump_attr_less ub i32 serialize.hydro 523 1 1 0 4 6
-// @loc serialize.hydro:509
+// @hydro-local _dump_attr_less doc const*dom.Doc serialize.hydro 514 1 0 0 8 7
+// @hydro-local _dump_attr_less el_id u32 serialize.hydro 514 1 2 0 4 7
+// @hydro-local _dump_attr_less ia u32 serialize.hydro 514 1 1 0 4 7
+// @hydro-local _dump_attr_less ib u32 serialize.hydro 514 1 3 0 4 7
+// @hydro-local _dump_attr_less a *dom.Attr serialize.hydro 515 1 1 0 8 6
+// @hydro-local _dump_attr_less b *dom.Attr serialize.hydro 516 1 2 0 8 6
+// @hydro-local _dump_attr_less ap const*u8 serialize.hydro 520 1 3 0 8 6
+// @hydro-local _dump_attr_less al u64 serialize.hydro 520 1 4 0 8 6
+// @hydro-local _dump_attr_less bp const*u8 serialize.hydro 521 0 0 0 8 2
+// @hydro-local _dump_attr_less bl u64 serialize.hydro 521 0 0 8 8 2
+// @hydro-local _dump_attr_less an const*u8 serialize.hydro 522 1 1 0 8 6
+// @hydro-local _dump_attr_less anl u64 serialize.hydro 522 0 0 16 8 2
+// @hydro-local _dump_attr_less bn const*u8 serialize.hydro 523 1 0 0 8 6
+// @hydro-local _dump_attr_less bnl u64 serialize.hydro 523 1 2 0 8 6
+// @hydro-local _dump_attr_less ca Utf16Cursor serialize.hydro 524 0 0 24 48 2
+// @hydro-local _dump_attr_less cb Utf16Cursor serialize.hydro 525 0 0 72 48 2
+// @hydro-local _dump_attr_less ua i32 serialize.hydro 527 1 0 0 4 6
+// @hydro-local _dump_attr_less ub i32 serialize.hydro 528 1 1 0 4 6
+// @loc serialize.hydro:514
 align 4
 _dump_attr_less:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l8: u64, l9: u64, l11: u64, l14: u8[48], l15: u8[48], e0: u64), align 16
-            r_s0 := a0
-            r_s2 := a1
-            r_s2:32 := r_s2:32
-            r_s1 := a2
-            r_s1:32 := r_s1:32
-            r_s3 := a3
-            r_s3:32 := r_s3:32
-        // @loc serialize.hydro:510
-            a0 := r_s0
-            a1 := r_s2
-            a2 := r_s1
-            invoke dom.attr_at
-            t0 := r0
-            r_s1 := t0
-        // @loc serialize.hydro:511
-            a0 := r_s0
-            a1 := r_s2
-            a2 := r_s3
-            invoke dom.attr_at
-            t0 := r0
-            r_s2 := t0
-        // @loc serialize.hydro:512
-            t0 := r_s1
-            if t0 == 0 then
-                goto .L136
-            end
-            t0 := r_s2
-            if t0 ~= 0 then
-                goto .L135
-            end
-            .L136:
-        // @loc serialize.hydro:513
-            r0 = 0
-            goto .L134
-            .L135:
-        // @loc serialize.hydro:515
-            t0 = mem16[r_s1 + 2]
-            t0:32 := t0:32
-            a0 := t0
-            invoke _dump_ns_prefix
-            r_s3 := r0
-            r_s4 := r1
-        // @loc serialize.hydro:516
-            t0 = mem16[r_s2 + 2]
-            t0:32 := t0:32
-            a0 := t0
-            invoke _dump_ns_prefix
-            mem64[stack + frame.l8] = r0
-            mem64[stack + frame.l9] = r1
-        // @loc serialize.hydro:517
-            a0 := r_s0
-            t0 = mem16[r_s1]
-            t0:32 := t0:32
-            a1 := t0
-            invoke dom.atom_str
-            r_s1 := r0
-            mem64[stack + frame.l11] = r1
-        // @loc serialize.hydro:518
-            a0 := r_s0
-            t0 = mem16[r_s2]
-            t0:32 := t0:32
-            a1 := t0
-            invoke dom.atom_str
-            r_s0 := r0
-            r_s2 := r1
-        // @loc serialize.hydro:519
-            addr_stack @t0, frame.l14
-            mem64[stack + frame.e0] = t0
-            t0 := r_s3
-            t1 = mem64[stack + frame.e0]
-            mem64[t1] = t0
-            t0 := r_s4
-            t1 = mem64[stack + frame.e0]
-            t1 += 8
-            mem64[t1] = t0
-            t0 := r_s1
-            t1 = mem64[stack + frame.e0]
-            t1 += 16
-            mem64[t1] = t0
-            t0 = mem64[stack + frame.l11]
-            t1 = mem64[stack + frame.e0]
-            t1 += 24
-            mem64[t1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e0]
-            t1 += 32
-            mem64[t1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e0]
-            t1 += 40
-            mem32[t1] = t0
-        // @loc serialize.hydro:520
-            addr_stack @t0, frame.l15
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l8]
-            t1 = mem64[stack + frame.e0]
-            mem64[t1] = t0
-            t0 = mem64[stack + frame.l9]
-            t1 = mem64[stack + frame.e0]
-            t1 += 8
-            mem64[t1] = t0
-            t0 := r_s0
-            t1 = mem64[stack + frame.e0]
-            t1 += 16
-            mem64[t1] = t0
-            t0 := r_s2
-            t1 = mem64[stack + frame.e0]
-            t1 += 24
-            mem64[t1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e0]
-            t1 += 32
-            mem64[t1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e0]
-            t1 += 40
-            mem32[t1] = t0
-        // @loc serialize.hydro:521
-            .L137:
-        // @loc serialize.hydro:522
-            addr_stack @t0, frame.l14
-            a0 := t0
-            invoke _next_utf16_unit
-            t0 := r0
-            t0 = sext32(t0)
-            r_s0 := t0
-        // @loc serialize.hydro:523
-            addr_stack @t0, frame.l15
-            a0 := t0
-            invoke _next_utf16_unit
-            t0 := r0
-            t0 = sext32(t0)
-            r_s1 := t0
-        // @loc serialize.hydro:524
-            if r_s0 ~= r_s1 then
-        // @loc serialize.hydro:525
-            t0 := r_s0
-            t1 := r_s1
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, lt
-            elseif_arch x86
-                cmp @t0, @t1
-                setl r10b
-                movzx @t0:32, r10b
-            end
-            r0 := t0
-            goto .L134
-            end
-        // @loc serialize.hydro:527
-            if r_s0 <s 0 then
-        // @loc serialize.hydro:528
-            r0 = 0
-            goto .L134
-            end
-            goto .L137
-            .L138:
-        // @loc serialize.hydro:531
-            r0 = 0
-        .L134:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l8: u64, l9: u64, l11: u64, l14: u8[48], l15: u8[48], e0: u64), align 16
+			r_s0 := a0
+			r_s2 := a1
+			r_s2:32 := r_s2:32
+			r_s1 := a2
+			r_s1:32 := r_s1:32
+			r_s3 := a3
+			r_s3:32 := r_s3:32
+			// @loc serialize.hydro:515
+			a0 := r_s0
+			a1 := r_s2
+			a2 := r_s1
+			invoke dom.attr_at
+			t0 := r0
+			r_s1 := t0
+			// @loc serialize.hydro:516
+			a0 := r_s0
+			a1 := r_s2
+			a2 := r_s3
+			invoke dom.attr_at
+			t0 := r0
+			r_s2 := t0
+			// @loc serialize.hydro:517
+			t0 := r_s1
+			if t0 == 0 then
+				goto .L112
+			end
+			t0 := r_s2
+			if t0 ~= 0 then
+				goto .L111
+			end
+			.L112:
+			// @loc serialize.hydro:518
+			r0 = 0
+			goto .L110
+			.L111:
+			// @loc serialize.hydro:520
+			t0 = mem16[r_s1 + 2]
+			a0 := t0
+			invoke _dump_ns_prefix
+			r_s3 := r0
+			r_s4 := r1
+			// @loc serialize.hydro:521
+			t0 = mem16[r_s2 + 2]
+			a0 := t0
+			invoke _dump_ns_prefix
+			mem64[stack + frame.l8] = r0
+			mem64[stack + frame.l9] = r1
+			// @loc serialize.hydro:522
+			a0 := r_s0
+			t0 = mem16[r_s1]
+			a1 := t0
+			invoke dom.atom_str
+			r_s1 := r0
+			mem64[stack + frame.l11] = r1
+			// @loc serialize.hydro:523
+			a0 := r_s0
+			t0 = mem16[r_s2]
+			a1 := t0
+			invoke dom.atom_str
+			r_s0 := r0
+			r_s2 := r1
+			// @loc serialize.hydro:524
+			addr_stack @t0, frame.l14
+			mem64[stack + frame.e0] = t0
+			t0 := r_s3
+			t1 = mem64[stack + frame.e0]
+			mem64[t1] = t0
+			t0 := r_s4
+			t1 = mem64[stack + frame.e0]
+			t1 += 8
+			mem64[t1] = t0
+			t0 := r_s1
+			t1 = mem64[stack + frame.e0]
+			t1 += 16
+			mem64[t1] = t0
+			t0 = mem64[stack + frame.l11]
+			t1 = mem64[stack + frame.e0]
+			t1 += 24
+			mem64[t1] = t0
+			t0 = 0
+			t1 = mem64[stack + frame.e0]
+			t1 += 32
+			mem64[t1] = t0
+			t0 = 0
+			t1 = mem64[stack + frame.e0]
+			t1 += 40
+			mem32[t1] = t0
+			// @loc serialize.hydro:525
+			addr_stack @t0, frame.l15
+			mem64[stack + frame.e0] = t0
+			t0 = mem64[stack + frame.l8]
+			t1 = mem64[stack + frame.e0]
+			mem64[t1] = t0
+			t0 = mem64[stack + frame.l9]
+			t1 = mem64[stack + frame.e0]
+			t1 += 8
+			mem64[t1] = t0
+			t0 := r_s0
+			t1 = mem64[stack + frame.e0]
+			t1 += 16
+			mem64[t1] = t0
+			t0 := r_s2
+			t1 = mem64[stack + frame.e0]
+			t1 += 24
+			mem64[t1] = t0
+			t0 = 0
+			t1 = mem64[stack + frame.e0]
+			t1 += 32
+			mem64[t1] = t0
+			t0 = 0
+			t1 = mem64[stack + frame.e0]
+			t1 += 40
+			mem32[t1] = t0
+			// @loc serialize.hydro:526
+			.L113:
+			// @loc serialize.hydro:527
+			addr_stack @t0, frame.l14
+			a0 := t0
+			invoke _next_utf16_unit
+			t0 := r0
+			t0 = sext32(t0)
+			r_s0 := t0
+			// @loc serialize.hydro:528
+			addr_stack @t0, frame.l15
+			a0 := t0
+			invoke _next_utf16_unit
+			t0 := r0
+			t0 = sext32(t0)
+			r_s1 := t0
+			// @loc serialize.hydro:529
+			if r_s0 ~= r_s1 then
+				// @loc serialize.hydro:530
+				t0 := r_s0
+				t1 := r_s1
+				if_arch aarch64
+					cmp @t0, @t1
+					cset @t0:32, lt
+				elseif_arch x86
+					cmp @t0, @t1
+					setl r10b
+					movzx @t0:32, r10b
+				end
+				r0 := t0
+				goto .L110
+			end
+			// @loc serialize.hydro:532
+			if r_s0 <s 0 then
+				// @loc serialize.hydro:533
+				r0 = 0
+				goto .L110
+			end
+			goto .L113
+			.L114:
+			// @loc serialize.hydro:536
+			r0 = 0
+			.L110:
+		end
+		ret
+	end
 
-// @hydro-local _dump_line out *Out serialize.hydro 533 1 0 0 8 7
-// @hydro-local _dump_line depth u32 serialize.hydro 533 1 1 0 4 7
-// @hydro-local _dump_line pad u32 serialize.hydro 535 1 2 0 4 6
-// @loc serialize.hydro:533
+// @hydro-local _dump_line out *Out serialize.hydro 538 1 0 0 8 7
+// @hydro-local _dump_line depth u32 serialize.hydro 538 1 1 0 4 7
+// @hydro-local _dump_line pad u32 serialize.hydro 540 1 2 0 4 6
+// @loc serialize.hydro:538
 align 4
 _dump_line:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, align 16
-            r_s0 := a0
-            r_s1 := a1
-            r_s1:32 := r_s1:32
-        // @loc serialize.hydro:534
-            a0 := r_s0
-            addr.near @t0, _hstr_2438
-            a1 := t0
-            a2 = 1
-            invoke _out_write
-        // @loc serialize.hydro:535
-            r_s2 = 1
-        // @loc serialize.hydro:536
-            if r_s1 >u 0 then
-        // @loc serialize.hydro:537
-            t0 := r_s1
-            t0 <<= 1
-            t0:32 := t0:32
-            t0 -= 1
-            t0:32 := t0:32
-            r_s2 := t0
-            end
-        // @loc serialize.hydro:539
-            a0 := r_s0
-            a1 := r_s2
-            invoke _out_spaces
-        .L139:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, align 16
+			r_s0 := a0
+			r_s1 := a1
+			r_s1:32 := r_s1:32
+			// @loc serialize.hydro:539
+			a0 := r_s0
+			addr.near @t0, _hstr_2371
+			a1 := t0
+			a2 = 1
+			invoke _out_write
+			// @loc serialize.hydro:540
+			r_s2 = 1
+			// @loc serialize.hydro:541
+			if r_s1 >u 0 then
+				// @loc serialize.hydro:542
+				t0 := r_s1
+				t0 <<= 1
+				t0:32 := t0:32
+				t0 -= 1
+				t0:32 := t0:32
+				r_s2 := t0
+			end
+			// @loc serialize.hydro:544
+			a0 := r_s0
+			a1 := r_s2
+			invoke _out_spaces
+			.L115:
+		end
+		ret
+	end
 
-// @hydro-local _dump_inner_line out *Out serialize.hydro 542 1 0 0 8 7
-// @hydro-local _dump_inner_line depth u32 serialize.hydro 542 1 1 0 4 7
-// @loc serialize.hydro:542
-align 4
-_dump_inner_line:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1
-        frame save abi.lr, abi.s0, abi.s1, align 16
-            r_s0 := a0
-            r_s1 := a1
-            r_s1:32 := r_s1:32
-        // @loc serialize.hydro:543
-            a0 := r_s0
-            addr.near @t0, _hstr_2474
-            a1 := t0
-            a2 = 1
-            invoke _out_write
-        // @loc serialize.hydro:544
-            a0 := r_s0
-            t0 := r_s1
-            t0 <<= 1
-            t0:32 := t0:32
-            t0 += 1
-            t0:32 := t0:32
-            a1 := t0
-            invoke _out_spaces
-        .L140:
-        end
-        ret
-    end
-
-// @hydro-local _dump_attrs out *Out serialize.hydro 547 1 4 0 8 7
-// @hydro-local _dump_attrs doc *dom.Doc serialize.hydro 547 1 3 0 8 7
-// @hydro-local _dump_attrs el_id u32 serialize.hydro 547 0 0 0 4 3
-// @hydro-local _dump_attrs depth u32 serialize.hydro 547 0 0 8 4 3
-// @hydro-local _dump_attrs n *dom.DomNode serialize.hydro 548 1 0 0 8 6
-// @hydro-local _dump_attrs ac u32 serialize.hydro 549 0 0 16 4 2
-// @hydro-local _dump_attrs raw *u8 serialize.hydro 553 0 0 24 8 2
-// @hydro-local _dump_attrs idx *u32 serialize.hydro 557 1 1 0 8 6
-// @hydro-local _dump_attrs i u32 serialize.hydro 558 1 2 0 4 6
-// @hydro-local _dump_attrs key u32 serialize.hydro 565 0 0 32 4 2
-// @hydro-local _dump_attrs j u32 serialize.hydro 566 1 0 0 4 6
-// @hydro-local _dump_attrs a *dom.Attr serialize.hydro 576 1 0 0 8 6
-// @hydro-local _dump_attrs ap const*u8 serialize.hydro 579 0 0 40 8 2
-// @hydro-local _dump_attrs al u64 serialize.hydro 579 0 0 48 8 2
-// @hydro-local _dump_attrs an const*u8 serialize.hydro 581 0 0 56 8 2
-// @hydro-local _dump_attrs anl u64 serialize.hydro 581 0 0 64 8 2
-// @hydro-local _dump_attrs vp const*u8 serialize.hydro 585 0 0 72 8 2
+// @hydro-local _dump_inner_line out *Out serialize.hydro 547 1 0 0 8 7
+// @hydro-local _dump_inner_line depth u32 serialize.hydro 547 1 1 0 4 7
 // @loc serialize.hydro:547
 align 4
-_dump_attrs:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u64, l3: u64, l5: u64, l6: u64, l9: u64, l12: u64, l13: u64, l14: u64, l15: u64, l16: u64, e0: u64, e1: u64, e2: u64, e3: u64, e4: u64), align 16
-            r_s4 := a0
-            r_s3 := a1
-            t0 := a2
-            t0:32 := t0:32
-            mem64[stack + frame.l2] = t0
-            t0 := a3
-            t0:32 := t0:32
-            mem64[stack + frame.l3] = t0
-        // @loc serialize.hydro:548
-            t0 = mem64[stack + frame.l2]
-            if t0 == 0 then
-                goto .L144
-            end
-            t0 = mem64[stack + frame.l2]
-            t1 = mem32[r_s3 + 32]
-            if t0 <u t1 then
-                goto .L143
-            end
-            .L144:
-            t0 = 0
-            goto .L142
-            .L143:
-            a0 := r_s3
-            a1 = mem64[stack + frame.l2]
-            invoke dom._node_at
-            t0 := r0
-            .L142:
-            r_s0 := t0
-        // @loc serialize.hydro:549
-            t0 = mem32[r_s0 + 24]
-            t0 &= 65535
-            t0:32 := t0:32
-            mem64[stack + frame.l5] = t0
-        // @loc serialize.hydro:550
-            if t0 == 0 then
-        // @loc serialize.hydro:551
-            goto .L141
-            end
-        // @loc serialize.hydro:553
-            t0 = mem64[stack + frame.l5]
-            t0 <<= 2
-            mem64[stack + frame.e0] = t0
-            a0 := r_s3
-            a1 = mem64[stack + frame.e0]
-            invoke dom._doc_alloc
-            t0 := r0
-            .L145:
-            mem64[stack + frame.l6] = t0
-        // @loc serialize.hydro:554
-            if t0 == 0 then
-        // @loc serialize.hydro:555
-            goto .L141
-            end
-        // @loc serialize.hydro:557
-            t0 = mem64[stack + frame.l6]
-            r_s1 := t0
-        // @loc serialize.hydro:558
-            r_s2 = 0
-        // @loc serialize.hydro:559
-            .L146:
-            t0 = mem64[stack + frame.l5]
-            if r_s2 >=u t0 then
-                goto .L147
-            end
-        // @loc serialize.hydro:560
-            t0 := r_s2
-            mem32[r_s1 + r_s2 * 4] = t0
-        // @loc serialize.hydro:561
-            r_s2 += 1
-            r_s2:32 := r_s2:32
-            goto .L146
-            .L147:
-        // @loc serialize.hydro:563
-            r_s2 = 1
-        // @loc serialize.hydro:564
-            .L148:
-            t0 = mem64[stack + frame.l5]
-            if r_s2 >=u t0 then
-                goto .L149
-            end
-        // @loc serialize.hydro:565
-            t0 = mem32[r_s1 + r_s2 * 4]
-            mem64[stack + frame.l9] = t0
-        // @loc serialize.hydro:566
-            r_s0 := r_s2
-        // @loc serialize.hydro:567
-            .L150:
-            if r_s0 <=u 0 then
-                goto .L151
-            end
-            a0 := r_s3
-            a1 = mem64[stack + frame.l2]
-            a2 = mem64[stack + frame.l9]
-            t0 := r_s0
-            t0 -= 1
-            t0:32 := t0:32
-            t0:32 := t0:32
-            t0 = mem32[r_s1 + t0 * 4]
-            a3 := t0
-            invoke _dump_attr_less
-            t0 := r0
-            if t0 == 0 then
-                goto .L151
-            end
-        // @loc serialize.hydro:568
-            t0 := r_s0
-            t0 -= 1
-            t0:32 := t0:32
-            t0:32 := t0:32
-            t0 = mem32[r_s1 + t0 * 4]
-            mem32[r_s1 + r_s0 * 4] = t0
-        // @loc serialize.hydro:569
-            r_s0 -= 1
-            r_s0:32 := r_s0:32
-            goto .L150
-            .L151:
-        // @loc serialize.hydro:571
-            t0 = mem64[stack + frame.l9]
-            mem32[r_s1 + r_s0 * 4] = t0
-        // @loc serialize.hydro:572
-            r_s2 += 1
-            r_s2:32 := r_s2:32
-            goto .L148
-            .L149:
-        // @loc serialize.hydro:574
-            r_s2 = 0
-        // @loc serialize.hydro:575
-            .L152:
-            t0 = mem64[stack + frame.l5]
-            if r_s2 >=u t0 then
-                goto .L153
-            end
-        // @loc serialize.hydro:576
-            a0 := r_s3
-            a1 = mem64[stack + frame.l2]
-            t0 = mem32[r_s1 + r_s2 * 4]
-            a2 := t0
-            invoke dom.attr_at
-            t0 := r0
-            r_s0 := t0
-        // @loc serialize.hydro:577
-            t0 := r_s0
-            if t0 ~= 0 then
-        // @loc serialize.hydro:578
-            a0 := r_s4
-            a1 = mem64[stack + frame.l3]
-            invoke _dump_inner_line
-        // @loc serialize.hydro:579
-            t0 = mem16[r_s0 + 2]
-            t0:32 := t0:32
-            a0 := t0
-            invoke _dump_ns_prefix
-            mem64[stack + frame.l12] = r0
-            mem64[stack + frame.l13] = r1
-        // @loc serialize.hydro:580
-            a0 := r_s4
-            a1 = mem64[stack + frame.l12]
-            a2 = mem64[stack + frame.l13]
-            invoke _out_write
-        // @loc serialize.hydro:581
-            a0 := r_s3
-            t0 = mem16[r_s0]
-            t0:32 := t0:32
-            a1 := t0
-            invoke dom.atom_str
-            mem64[stack + frame.l14] = r0
-            mem64[stack + frame.l15] = r1
-        // @loc serialize.hydro:582
-            a0 := r_s4
-            a1 = mem64[stack + frame.l14]
-            a2 = mem64[stack + frame.l15]
-            invoke _out_write
-        // @loc serialize.hydro:583
-            a0 := r_s4
-            addr.near @t0, _hstr_2668
-            a1 := t0
-            a2 = 2
-            invoke _out_write
-        // @loc serialize.hydro:584
-            t0 = mem32[r_s0 + 8]
-            if t0 >u 0 then
-        // @loc serialize.hydro:585
-            t0 = mem32[r_s0 + 4]
-            mem64[stack + frame.e0] = t0
-            t0 >>= 16
-            mem64[stack + frame.e1] = t0
-            mem64[stack + frame.e4] = t0
-            t0 := r_s3
-            t0 += 128
-            t0 = mem32[t0 + 16]
-            t1 := t0
-            t0 = mem64[stack + frame.e4]
-            if t0 >=u t1 then
-            t0 = 0
-            goto .L154
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 &= 65535
-            t0:32 := t0:32
-            mem64[stack + frame.e2] = t0
-            t0 := r_s3
-            t0 += 128
-            t0 = mem64[t0]
-            mem64[stack + frame.e4] = t0
-            t0 = mem64[stack + frame.e1]
-            t0 <<= 3
-            t1 = mem64[stack + frame.e4]
-            t0 += t1
-            t0 = mem64[t0]
-            mem64[stack + frame.e4] = t0
-            t0 = mem64[stack + frame.e2]
-            t1 := t0
-            t0 = mem64[stack + frame.e4]
-            t0 += t1
-            .L154:
-            mem64[stack + frame.l16] = t0
-        // @loc serialize.hydro:586
-            a0 := r_s4
-            a1 = mem64[stack + frame.l16]
-            t0 = mem32[r_s0 + 8]
-            a2 := t0
-            invoke _out_write
-            end
-        // @loc serialize.hydro:588
-            a0 := r_s4
-            addr.near @t0, _hstr_2702
-            a1 := t0
-            a2 = 2
-            invoke _out_write
-            end
-        // @loc serialize.hydro:590
-            r_s2 += 1
-            r_s2:32 := r_s2:32
-            goto .L152
-            .L153:
-        // @loc serialize.hydro:592
-            t0 = mem64[stack + frame.l5]
-            t0 <<= 2
-            mem64[stack + frame.e0] = t0
-            a0 := r_s3
-            a1 = mem64[stack + frame.l6]
-            a2 = mem64[stack + frame.e0]
-            invoke dom._doc_free
-            .L155:
-        .L141:
-        end
-        ret
-    end
+_dump_inner_line:
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1
+		frame save abi.lr, abi.s0, abi.s1, align 16
+			r_s0 := a0
+			r_s1 := a1
+			r_s1:32 := r_s1:32
+			// @loc serialize.hydro:548
+			a0 := r_s0
+			addr.near @t0, _hstr_2407
+			a1 := t0
+			a2 = 1
+			invoke _out_write
+			// @loc serialize.hydro:549
+			a0 := r_s0
+			t0 := r_s1
+			t0 <<= 1
+			t0:32 := t0:32
+			t0 += 1
+			t0:32 := t0:32
+			a1 := t0
+			invoke _out_spaces
+			.L116:
+		end
+		ret
+	end
 
-// @hydro-local _dump_leaf out *Out serialize.hydro 595 1 0 0 8 7
-// @hydro-local _dump_leaf doc *dom.Doc serialize.hydro 595 1 2 0 8 7
-// @hydro-local _dump_leaf node_id u32 serialize.hydro 595 0 0 0 4 3
-// @hydro-local _dump_leaf depth u32 serialize.hydro 595 1 3 0 4 7
-// @hydro-local _dump_leaf n *dom.DomNode serialize.hydro 596 1 1 0 8 6
-// @hydro-local _dump_leaf kind u32 serialize.hydro 597 1 4 0 4 6
-// @hydro-local _dump_leaf ptr const*u8 serialize.hydro 602 0 0 8 8 2
-// @hydro-local _dump_leaf ptr const*u8 serialize.hydro 610 0 0 16 8 2
-// @hydro-local _dump_leaf tp const*u8 serialize.hydro 617 0 0 24 8 2
-// @hydro-local _dump_leaf tl u64 serialize.hydro 617 0 0 32 8 2
-// @hydro-local _dump_leaf ptr const*u8 serialize.hydro 621 0 0 40 8 2
-// @hydro-local _dump_leaf nm const*u8 serialize.hydro 627 1 3 0 8 6
-// @hydro-local _dump_leaf nml u64 serialize.hydro 627 1 1 0 8 6
-// @hydro-local _dump_leaf ex *u32 serialize.hydro 632 1 1 0 8 6
-// @hydro-local _dump_leaf pl u32 serialize.hydro 633 1 3 0 4 6
-// @hydro-local _dump_leaf sl u32 serialize.hydro 634 1 4 0 4 6
-// @hydro-local _dump_leaf po u32 serialize.hydro 635 0 0 48 4 2
-// @hydro-local _dump_leaf so u32 serialize.hydro 636 0 0 56 4 2
-// @hydro-local _dump_leaf pp const*u8 serialize.hydro 646 1 1 0 8 6
-// @hydro-local _dump_leaf sp const*u8 serialize.hydro 651 1 1 0 8 6
-// @loc serialize.hydro:595
+// @hydro-local _dump_attrs out *Out serialize.hydro 552 1 4 0 8 7
+// @hydro-local _dump_attrs doc *dom.Doc serialize.hydro 552 1 3 0 8 7
+// @hydro-local _dump_attrs el_id u32 serialize.hydro 552 0 0 0 4 3
+// @hydro-local _dump_attrs depth u32 serialize.hydro 552 0 0 8 4 3
+// @hydro-local _dump_attrs n *dom.DomNode serialize.hydro 553 1 0 0 8 6
+// @hydro-local _dump_attrs ac u32 serialize.hydro 554 0 0 16 4 2
+// @hydro-local _dump_attrs raw *u8 serialize.hydro 558 0 0 24 8 2
+// @hydro-local _dump_attrs idx *u32 serialize.hydro 562 1 1 0 8 6
+// @hydro-local _dump_attrs i u32 serialize.hydro 563 1 2 0 4 6
+// @hydro-local _dump_attrs key u32 serialize.hydro 570 0 0 32 4 2
+// @hydro-local _dump_attrs j u32 serialize.hydro 571 1 0 0 4 6
+// @hydro-local _dump_attrs a *dom.Attr serialize.hydro 581 1 0 0 8 6
+// @hydro-local _dump_attrs ap const*u8 serialize.hydro 584 0 0 40 8 2
+// @hydro-local _dump_attrs al u64 serialize.hydro 584 0 0 48 8 2
+// @hydro-local _dump_attrs an const*u8 serialize.hydro 586 0 0 56 8 2
+// @hydro-local _dump_attrs anl u64 serialize.hydro 586 0 0 64 8 2
+// @hydro-local _dump_attrs vp const*u8 serialize.hydro 590 0 0 72 8 2
+// @loc serialize.hydro:552
+align 4
+_dump_attrs:
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u64, l3: u64, l5: u64, l6: u64, l9: u64, l12: u64, l13: u64, l14: u64, l15: u64, l16: u64, e0: u64), align 16
+			r_s4 := a0
+			r_s3 := a1
+			t0 := a2
+			t0:32 := t0:32
+			mem64[stack + frame.l2] = t0
+			t0 := a3
+			t0:32 := t0:32
+			mem64[stack + frame.l3] = t0
+			// @loc serialize.hydro:553
+			t0 = mem64[stack + frame.l2]
+			if t0 == 0 then
+				goto .L120
+			end
+			t0 = mem64[stack + frame.l2]
+			t1 = mem32[r_s3 + 32]
+			if t0 <u t1 then
+				goto .L119
+			end
+			.L120:
+			t0 = 0
+			goto .L118
+			.L119:
+			a0 := r_s3
+			a1 = mem64[stack + frame.l2]
+			invoke dom._node_at
+			t0 := r0
+			.L118:
+			r_s0 := t0
+			// @loc serialize.hydro:554
+			t0 = mem32[r_s0 + 24]
+			t0 &= 65535
+			t0:32 := t0:32
+			mem64[stack + frame.l5] = t0
+			// @loc serialize.hydro:555
+			if t0 == 0 then
+				// @loc serialize.hydro:556
+				goto .L117
+			end
+			// @loc serialize.hydro:558
+			t0 = mem64[stack + frame.l5]
+			t0 <<= 2
+			mem64[stack + frame.e0] = t0
+			a0 := r_s3
+			a1 = mem64[stack + frame.e0]
+			invoke dom._doc_alloc
+			t0 := r0
+			.L121:
+			mem64[stack + frame.l6] = t0
+			// @loc serialize.hydro:559
+			if t0 == 0 then
+				// @loc serialize.hydro:560
+				goto .L117
+			end
+			// @loc serialize.hydro:562
+			t0 = mem64[stack + frame.l6]
+			r_s1 := t0
+			// @loc serialize.hydro:563
+			r_s2 = 0
+			// @loc serialize.hydro:564
+			.L122:
+			t0 = mem64[stack + frame.l5]
+			if r_s2 >=u t0 then
+				goto .L123
+			end
+			// @loc serialize.hydro:565
+			t0 := r_s2
+			mem32[r_s1 + r_s2 * 4] = t0
+			// @loc serialize.hydro:566
+			r_s2 += 1
+			r_s2:32 := r_s2:32
+			goto .L122
+			.L123:
+			// @loc serialize.hydro:568
+			r_s2 = 1
+			// @loc serialize.hydro:569
+			.L124:
+			t0 = mem64[stack + frame.l5]
+			if r_s2 >=u t0 then
+				goto .L125
+			end
+			// @loc serialize.hydro:570
+			t0 = mem32[r_s1 + r_s2 * 4]
+			mem64[stack + frame.l9] = t0
+			// @loc serialize.hydro:571
+			r_s0 := r_s2
+			// @loc serialize.hydro:572
+			.L126:
+			if r_s0 <=u 0 then
+				goto .L127
+			end
+			a0 := r_s3
+			a1 = mem64[stack + frame.l2]
+			a2 = mem64[stack + frame.l9]
+			t0 := r_s0
+			t0 -= 1
+			t0:32 := t0:32
+			t0 = mem32[r_s1 + t0 * 4]
+			a3 := t0
+			invoke _dump_attr_less
+			t0 := r0
+			if t0 == 0 then
+				goto .L127
+			end
+			// @loc serialize.hydro:573
+			t0 := r_s0
+			t0 -= 1
+			t0:32 := t0:32
+			t0 = mem32[r_s1 + t0 * 4]
+			mem32[r_s1 + r_s0 * 4] = t0
+			// @loc serialize.hydro:574
+			r_s0 -= 1
+			r_s0:32 := r_s0:32
+			goto .L126
+			.L127:
+			// @loc serialize.hydro:576
+			t0 = mem64[stack + frame.l9]
+			mem32[r_s1 + r_s0 * 4] = t0
+			// @loc serialize.hydro:577
+			r_s2 += 1
+			r_s2:32 := r_s2:32
+			goto .L124
+			.L125:
+			// @loc serialize.hydro:579
+			r_s2 = 0
+			// @loc serialize.hydro:580
+			.L128:
+			t0 = mem64[stack + frame.l5]
+			if r_s2 >=u t0 then
+				goto .L129
+			end
+			// @loc serialize.hydro:581
+			a0 := r_s3
+			a1 = mem64[stack + frame.l2]
+			t0 = mem32[r_s1 + r_s2 * 4]
+			a2 := t0
+			invoke dom.attr_at
+			t0 := r0
+			r_s0 := t0
+			// @loc serialize.hydro:582
+			t0 := r_s0
+			if t0 ~= 0 then
+				// @loc serialize.hydro:583
+				a0 := r_s4
+				a1 = mem64[stack + frame.l3]
+				invoke _dump_inner_line
+				// @loc serialize.hydro:584
+				t0 = mem16[r_s0 + 2]
+				a0 := t0
+				invoke _dump_ns_prefix
+				mem64[stack + frame.l12] = r0
+				mem64[stack + frame.l13] = r1
+				// @loc serialize.hydro:585
+				a0 := r_s4
+				a1 = mem64[stack + frame.l12]
+				a2 = mem64[stack + frame.l13]
+				invoke _out_write
+				// @loc serialize.hydro:586
+				a0 := r_s3
+				t0 = mem16[r_s0]
+				a1 := t0
+				invoke dom.atom_str
+				mem64[stack + frame.l14] = r0
+				mem64[stack + frame.l15] = r1
+				// @loc serialize.hydro:587
+				a0 := r_s4
+				a1 = mem64[stack + frame.l14]
+				a2 = mem64[stack + frame.l15]
+				invoke _out_write
+				// @loc serialize.hydro:588
+				a0 := r_s4
+				addr.near @t0, _hstr_2601
+				a1 := t0
+				a2 = 2
+				invoke _out_write
+				// @loc serialize.hydro:589
+				t0 = mem32[r_s0 + 8]
+				if t0 >u 0 then
+					// @loc serialize.hydro:590
+					a0 := r_s3
+					t0 = mem32[r_s0 + 4]
+					a1 := t0
+					invoke dom.str_ptr
+					t0 := r0
+					mem64[stack + frame.l16] = t0
+					// @loc serialize.hydro:591
+					a0 := r_s4
+					a1 = mem64[stack + frame.l16]
+					t0 = mem32[r_s0 + 8]
+					a2 := t0
+					invoke _out_write
+				end
+				// @loc serialize.hydro:593
+				a0 := r_s4
+				addr.near @t0, _hstr_2635
+				a1 := t0
+				a2 = 2
+				invoke _out_write
+			end
+			// @loc serialize.hydro:595
+			r_s2 += 1
+			r_s2:32 := r_s2:32
+			goto .L128
+			.L129:
+			// @loc serialize.hydro:597
+			t0 = mem64[stack + frame.l5]
+			t0 <<= 2
+			mem64[stack + frame.e0] = t0
+			a0 := r_s3
+			a1 = mem64[stack + frame.l6]
+			a2 = mem64[stack + frame.e0]
+			invoke dom._doc_free
+			.L130:
+			.L117:
+		end
+		ret
+	end
+
+// @hydro-local _dump_leaf out *Out serialize.hydro 600 1 0 0 8 7
+// @hydro-local _dump_leaf doc *dom.Doc serialize.hydro 600 1 2 0 8 7
+// @hydro-local _dump_leaf node_id u32 serialize.hydro 600 0 0 0 4 3
+// @hydro-local _dump_leaf depth u32 serialize.hydro 600 1 3 0 4 7
+// @hydro-local _dump_leaf n *dom.DomNode serialize.hydro 601 1 1 0 8 6
+// @hydro-local _dump_leaf kind u32 serialize.hydro 602 1 4 0 4 6
+// @hydro-local _dump_leaf ptr const*u8 serialize.hydro 607 0 0 8 8 2
+// @hydro-local _dump_leaf ptr const*u8 serialize.hydro 615 0 0 16 8 2
+// @hydro-local _dump_leaf tp const*u8 serialize.hydro 622 0 0 24 8 2
+// @hydro-local _dump_leaf tl u64 serialize.hydro 622 0 0 32 8 2
+// @hydro-local _dump_leaf ptr const*u8 serialize.hydro 626 0 0 40 8 2
+// @hydro-local _dump_leaf nm const*u8 serialize.hydro 632 1 3 0 8 6
+// @hydro-local _dump_leaf nml u64 serialize.hydro 632 1 1 0 8 6
+// @hydro-local _dump_leaf ex *u32 serialize.hydro 637 1 1 0 8 6
+// @hydro-local _dump_leaf pl u32 serialize.hydro 638 1 3 0 4 6
+// @hydro-local _dump_leaf sl u32 serialize.hydro 639 1 4 0 4 6
+// @hydro-local _dump_leaf po u32 serialize.hydro 640 0 0 48 4 2
+// @hydro-local _dump_leaf so u32 serialize.hydro 641 0 0 56 4 2
+// @hydro-local _dump_leaf pp const*u8 serialize.hydro 651 1 1 0 8 6
+// @hydro-local _dump_leaf sp const*u8 serialize.hydro 656 1 1 0 8 6
+// @loc serialize.hydro:600
 align 4
 _dump_leaf:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u64, l6: u64, l7: u64, l8: u64, l9: u64, l10: u64, l16: u64, l17: u64, e0: u64, e1: u64, e2: u64, e3: u64, e4: u64), align 16
-            r_s0 := a0
-            r_s2 := a1
-            t0 := a2
-            t0:32 := t0:32
-            mem64[stack + frame.l2] = t0
-            r_s3 := a3
-            r_s3:32 := r_s3:32
-        // @loc serialize.hydro:596
-            t0 = mem64[stack + frame.l2]
-            if t0 == 0 then
-                goto .L159
-            end
-            t0 = mem64[stack + frame.l2]
-            t1 = mem32[r_s2 + 32]
-            if t0 <u t1 then
-                goto .L158
-            end
-            .L159:
-            t0 = 0
-            goto .L157
-            .L158:
-            a0 := r_s2
-            a1 = mem64[stack + frame.l2]
-            invoke dom._node_at
-            t0 := r0
-            .L157:
-            r_s1 := t0
-        // @loc serialize.hydro:597
-            t0 = mem16[r_s1]
-            t0 &= 7
-            t0 = zext16(t0)
-            t0:32 := t0:32
-            r_s4 := t0
-        // @loc serialize.hydro:598
-            if r_s4 == 3 then
-        // @loc serialize.hydro:599
-            a0 := r_s0
-            a1 := r_s3
-            invoke _dump_line
-        // @loc serialize.hydro:600
-            a0 := r_s0
-            addr.near @t0, _hstr_2761
-            a1 := t0
-            a2 = 1
-            invoke _out_write
-        // @loc serialize.hydro:601
-            t0 = mem32[r_s1 + 24]
-            if t0 >u 0 then
-        // @loc serialize.hydro:602
-            t0 = mem32[r_s1 + 20]
-            mem64[stack + frame.e0] = t0
-            t0 >>= 16
-            mem64[stack + frame.e1] = t0
-            mem64[stack + frame.e4] = t0
-            t0 := r_s2
-            t0 += 128
-            t0 = mem32[t0 + 16]
-            t1 := t0
-            t0 = mem64[stack + frame.e4]
-            if t0 >=u t1 then
-            t0 = 0
-            goto .L160
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 &= 65535
-            t0:32 := t0:32
-            mem64[stack + frame.e2] = t0
-            t0 := r_s2
-            t0 += 128
-            t0 = mem64[t0]
-            mem64[stack + frame.e4] = t0
-            t0 = mem64[stack + frame.e1]
-            t0 <<= 3
-            t1 = mem64[stack + frame.e4]
-            t0 += t1
-            t0 = mem64[t0]
-            mem64[stack + frame.e3] = t0
-            mem64[stack + frame.e4] = t0
-            t0 = mem64[stack + frame.e2]
-            t1 := t0
-            t0 = mem64[stack + frame.e4]
-            t0 += t1
-            .L160:
-            mem64[stack + frame.l6] = t0
-        // @loc serialize.hydro:603
-            a0 := r_s0
-            a1 = mem64[stack + frame.l6]
-            t0 = mem32[r_s1 + 24]
-            a2 := t0
-            invoke _out_write
-            end
-        // @loc serialize.hydro:605
-            a0 := r_s0
-            addr.near @t0, _hstr_2795
-            a1 := t0
-            a2 = 2
-            invoke _out_write
-            else
-        // @loc serialize.hydro:606
-            if r_s4 == 4 then
-        // @loc serialize.hydro:607
-            a0 := r_s0
-            a1 := r_s3
-            invoke _dump_line
-        // @loc serialize.hydro:608
-            a0 := r_s0
-            addr.near @t0, _hstr_2815
-            a1 := t0
-            a2 = 5
-            invoke _out_write
-        // @loc serialize.hydro:609
-            t0 = mem32[r_s1 + 24]
-            if t0 >u 0 then
-        // @loc serialize.hydro:610
-            t0 = mem32[r_s1 + 20]
-            mem64[stack + frame.e0] = t0
-            t0 >>= 16
-            mem64[stack + frame.e1] = t0
-            mem64[stack + frame.e4] = t0
-            t0 := r_s2
-            t0 += 128
-            t0 = mem32[t0 + 16]
-            t1 := t0
-            t0 = mem64[stack + frame.e4]
-            if t0 >=u t1 then
-            t0 = 0
-            goto .L161
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 &= 65535
-            t0:32 := t0:32
-            mem64[stack + frame.e2] = t0
-            t0 := r_s2
-            t0 += 128
-            t0 = mem64[t0]
-            mem64[stack + frame.e4] = t0
-            t0 = mem64[stack + frame.e1]
-            t0 <<= 3
-            t1 = mem64[stack + frame.e4]
-            t0 += t1
-            t0 = mem64[t0]
-            mem64[stack + frame.e3] = t0
-            mem64[stack + frame.e4] = t0
-            t0 = mem64[stack + frame.e2]
-            t1 := t0
-            t0 = mem64[stack + frame.e4]
-            t0 += t1
-            .L161:
-            mem64[stack + frame.l7] = t0
-        // @loc serialize.hydro:611
-            a0 := r_s0
-            a1 = mem64[stack + frame.l7]
-            t0 = mem32[r_s1 + 24]
-            a2 := t0
-            invoke _out_write
-            end
-        // @loc serialize.hydro:613
-            a0 := r_s0
-            addr.near @t0, _hstr_2849
-            a1 := t0
-            a2 = 5
-            invoke _out_write
-            else
-        // @loc serialize.hydro:614
-            if r_s4 == 7 then
-        // @loc serialize.hydro:615
-            a0 := r_s0
-            a1 := r_s3
-            invoke _dump_line
-        // @loc serialize.hydro:616
-            a0 := r_s0
-            addr.near @t0, _hstr_2869
-            a1 := t0
-            a2 = 2
-            invoke _out_write
-        // @loc serialize.hydro:617
-            t0 := r_s2
-            mem64[stack + frame.e0] = t0
-            t0 = mem16[r_s1 + 2]
-            t0:32 := t0:32
-            a1 := t0
-            a0 = mem64[stack + frame.e0]
-            invoke dom.atom_str
-            mem64[stack + frame.l8] = r0
-            mem64[stack + frame.l9] = r1
-        // @loc serialize.hydro:618
-            a0 := r_s0
-            a1 = mem64[stack + frame.l8]
-            a2 = mem64[stack + frame.l9]
-            invoke _out_write
-        // @loc serialize.hydro:619
-            a0 := r_s0
-            addr.near @t0, _hstr_2894
-            a1 := t0
-            a2 = 1
-            invoke _out_write
-        // @loc serialize.hydro:620
-            t0 = mem32[r_s1 + 24]
-            if t0 >u 0 then
-        // @loc serialize.hydro:621
-            t0 = mem32[r_s1 + 20]
-            mem64[stack + frame.e0] = t0
-            t0 >>= 16
-            mem64[stack + frame.e1] = t0
-            mem64[stack + frame.e4] = t0
-            t0 := r_s2
-            t0 += 128
-            t0 = mem32[t0 + 16]
-            t1 := t0
-            t0 = mem64[stack + frame.e4]
-            if t0 >=u t1 then
-            t0 = 0
-            goto .L162
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 &= 65535
-            t0:32 := t0:32
-            mem64[stack + frame.e2] = t0
-            t0 := r_s2
-            t0 += 128
-            t0 = mem64[t0]
-            mem64[stack + frame.e4] = t0
-            t0 = mem64[stack + frame.e1]
-            t0 <<= 3
-            t1 = mem64[stack + frame.e4]
-            t0 += t1
-            t0 = mem64[t0]
-            mem64[stack + frame.e3] = t0
-            mem64[stack + frame.e4] = t0
-            t0 = mem64[stack + frame.e2]
-            t1 := t0
-            t0 = mem64[stack + frame.e4]
-            t0 += t1
-            .L162:
-            mem64[stack + frame.l10] = t0
-        // @loc serialize.hydro:622
-            a0 := r_s0
-            a1 = mem64[stack + frame.l10]
-            t0 = mem32[r_s1 + 24]
-            a2 := t0
-            invoke _out_write
-            end
-        // @loc serialize.hydro:624
-            a0 := r_s0
-            addr.near @t0, _hstr_2928
-            a1 := t0
-            a2 = 3
-            invoke _out_write
-            else
-        // @loc serialize.hydro:625
-            if r_s4 == 5 then
-        // @loc serialize.hydro:626
-            a0 := r_s0
-            a1 := r_s3
-            invoke _dump_line
-        // @loc serialize.hydro:627
-            t0 := r_s2
-            mem64[stack + frame.e0] = t0
-            t0 = mem16[r_s1 + 2]
-            t0:32 := t0:32
-            a1 := t0
-            a0 = mem64[stack + frame.e0]
-            invoke dom.atom_str
-            r_s3 := r0
-            r_s1 := r1
-        // @loc serialize.hydro:628
-            a0 := r_s0
-            addr.near @t0, _hstr_2958
-            a1 := t0
-            a2 = 10
-            invoke _out_write
-        // @loc serialize.hydro:629
-            if r_s1 >u 0 then
-        // @loc serialize.hydro:630
-            a0 := r_s0
-            a1 := r_s3
-            a2 := r_s1
-            invoke _out_write
-            end
-        // @loc serialize.hydro:632
-            a0 := r_s2
-            a1 = mem64[stack + frame.l2]
-            invoke dom.doctype_extra
-            t0 := r0
-            r_s1 := t0
-        // @loc serialize.hydro:633
-            r_s3 = 0
-        // @loc serialize.hydro:634
-            r_s4 = 0
-        // @loc serialize.hydro:635
-            t0 = 0
-            mem64[stack + frame.l16] = t0
-        // @loc serialize.hydro:636
-            t0 = 0
-            mem64[stack + frame.l17] = t0
-        // @loc serialize.hydro:637
-            t0 := r_s1
-            if t0 ~= 0 then
-        // @loc serialize.hydro:638
-            t0 = mem32[r_s1]
-            mem64[stack + frame.l16] = t0
-        // @loc serialize.hydro:639
-            t0 = mem32[r_s1 + 4]
-            r_s3 := t0
-        // @loc serialize.hydro:640
-            t0 = mem32[r_s1 + 8]
-            mem64[stack + frame.l17] = t0
-        // @loc serialize.hydro:641
-            t0 = mem32[r_s1 + 12]
-            r_s4 := t0
-            end
-        // @loc serialize.hydro:643
-            if r_s3 >u 0 then
-                goto .L164
-            end
-            if r_s4 <=u 0 then
-                goto .L163
-            end
-            .L164:
-        // @loc serialize.hydro:644
-            a0 := r_s0
-            addr.near @t0, _hstr_3031
-            a1 := t0
-            a2 = 2
-            invoke _out_write
-        // @loc serialize.hydro:645
-            if r_s3 >u 0 then
-        // @loc serialize.hydro:646
-            t0 = mem64[stack + frame.l16]
-            t0 >>= 16
-            mem64[stack + frame.e0] = t0
-            mem64[stack + frame.e3] = t0
-            t0 := r_s2
-            t0 += 128
-            t0 = mem32[t0 + 16]
-            t1 := t0
-            t0 = mem64[stack + frame.e3]
-            if t0 >=u t1 then
-            t0 = 0
-            goto .L165
-            end
-            t0 = mem64[stack + frame.l16]
-            t0 &= 65535
-            t0:32 := t0:32
-            mem64[stack + frame.e1] = t0
-            t0 := r_s2
-            t0 += 128
-            t0 = mem64[t0]
-            mem64[stack + frame.e3] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 <<= 3
-            t1 = mem64[stack + frame.e3]
-            t0 += t1
-            t0 = mem64[t0]
-            mem64[stack + frame.e2] = t0
-            mem64[stack + frame.e3] = t0
-            t0 = mem64[stack + frame.e1]
-            t1 := t0
-            t0 = mem64[stack + frame.e3]
-            t0 += t1
-            .L165:
-            r_s1 := t0
-        // @loc serialize.hydro:647
-            a0 := r_s0
-            a1 := r_s1
-            t0 := r_s3
-            a2 := t0
-            invoke _out_write
-            end
-        // @loc serialize.hydro:649
-            a0 := r_s0
-            addr.near @t0, _hstr_3062
-            a1 := t0
-            a2 = 3
-            invoke _out_write
-        // @loc serialize.hydro:650
-            if r_s4 >u 0 then
-        // @loc serialize.hydro:651
-            t0 = mem64[stack + frame.l17]
-            t0 >>= 16
-            mem64[stack + frame.e0] = t0
-            mem64[stack + frame.e3] = t0
-            t0 := r_s2
-            t0 += 128
-            t0 = mem32[t0 + 16]
-            t1 := t0
-            t0 = mem64[stack + frame.e3]
-            if t0 >=u t1 then
-            t0 = 0
-            goto .L166
-            end
-            t0 = mem64[stack + frame.l17]
-            t0 &= 65535
-            t0:32 := t0:32
-            mem64[stack + frame.e1] = t0
-            t0 := r_s2
-            t0 += 128
-            t0 = mem64[t0]
-            mem64[stack + frame.e3] = t0
-            t0 = mem64[stack + frame.e0]
-            t0 <<= 3
-            t1 = mem64[stack + frame.e3]
-            t0 += t1
-            t0 = mem64[t0]
-            mem64[stack + frame.e2] = t0
-            mem64[stack + frame.e3] = t0
-            t0 = mem64[stack + frame.e1]
-            t1 := t0
-            t0 = mem64[stack + frame.e3]
-            t0 += t1
-            .L166:
-            r_s1 := t0
-        // @loc serialize.hydro:652
-            a0 := r_s0
-            a1 := r_s1
-            t0 := r_s4
-            a2 := t0
-            invoke _out_write
-            end
-        // @loc serialize.hydro:654
-            a0 := r_s0
-            addr.near @t0, _hstr_3093
-            a1 := t0
-            a2 = 1
-            invoke _out_write
-            .L163:
-        // @loc serialize.hydro:656
-            a0 := r_s0
-            addr.near @t0, _hstr_3103
-            a1 := t0
-            a2 = 2
-            invoke _out_write
-            end
-            end
-            end
-            end
-        .L156:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u64, l6: u64, l7: u64, l8: u64, l9: u64, l10: u64, l16: u64, l17: u64, e0: u64), align 16
+			r_s0 := a0
+			r_s2 := a1
+			t0 := a2
+			t0:32 := t0:32
+			mem64[stack + frame.l2] = t0
+			r_s3 := a3
+			r_s3:32 := r_s3:32
+			// @loc serialize.hydro:601
+			t0 = mem64[stack + frame.l2]
+			if t0 == 0 then
+				goto .L134
+			end
+			t0 = mem64[stack + frame.l2]
+			t1 = mem32[r_s2 + 32]
+			if t0 <u t1 then
+				goto .L133
+			end
+			.L134:
+			t0 = 0
+			goto .L132
+			.L133:
+			a0 := r_s2
+			a1 = mem64[stack + frame.l2]
+			invoke dom._node_at
+			t0 := r0
+			.L132:
+			r_s1 := t0
+			// @loc serialize.hydro:602
+			t0 = mem16[r_s1]
+			t0 &= 7
+			t0 = zext16(t0)
+			r_s4 := t0
+			// @loc serialize.hydro:603
+			if r_s4 == 3 then
+				// @loc serialize.hydro:604
+				a0 := r_s0
+				a1 := r_s3
+				invoke _dump_line
+				// @loc serialize.hydro:605
+				a0 := r_s0
+				addr.near @t0, _hstr_2694
+				a1 := t0
+				a2 = 1
+				invoke _out_write
+				// @loc serialize.hydro:606
+				t0 = mem32[r_s1 + 24]
+				if t0 >u 0 then
+					// @loc serialize.hydro:607
+					a0 := r_s2
+					t0 = mem32[r_s1 + 20]
+					a1 := t0
+					invoke dom.str_ptr
+					t0 := r0
+					mem64[stack + frame.l6] = t0
+					// @loc serialize.hydro:608
+					a0 := r_s0
+					a1 = mem64[stack + frame.l6]
+					t0 = mem32[r_s1 + 24]
+					a2 := t0
+					invoke _out_write
+				end
+				// @loc serialize.hydro:610
+				a0 := r_s0
+				addr.near @t0, _hstr_2728
+				a1 := t0
+				a2 = 2
+				invoke _out_write
+			else
+				// @loc serialize.hydro:611
+				if r_s4 == 4 then
+					// @loc serialize.hydro:612
+					a0 := r_s0
+					a1 := r_s3
+					invoke _dump_line
+					// @loc serialize.hydro:613
+					a0 := r_s0
+					addr.near @t0, _hstr_2748
+					a1 := t0
+					a2 = 5
+					invoke _out_write
+					// @loc serialize.hydro:614
+					t0 = mem32[r_s1 + 24]
+					if t0 >u 0 then
+						// @loc serialize.hydro:615
+						a0 := r_s2
+						t0 = mem32[r_s1 + 20]
+						a1 := t0
+						invoke dom.str_ptr
+						t0 := r0
+						mem64[stack + frame.l7] = t0
+						// @loc serialize.hydro:616
+						a0 := r_s0
+						a1 = mem64[stack + frame.l7]
+						t0 = mem32[r_s1 + 24]
+						a2 := t0
+						invoke _out_write
+					end
+					// @loc serialize.hydro:618
+					a0 := r_s0
+					addr.near @t0, _hstr_2782
+					a1 := t0
+					a2 = 5
+					invoke _out_write
+				else
+					// @loc serialize.hydro:619
+					if r_s4 == 7 then
+						// @loc serialize.hydro:620
+						a0 := r_s0
+						a1 := r_s3
+						invoke _dump_line
+						// @loc serialize.hydro:621
+						a0 := r_s0
+						addr.near @t0, _hstr_2802
+						a1 := t0
+						a2 = 2
+						invoke _out_write
+						// @loc serialize.hydro:622
+						t0 := r_s2
+						mem64[stack + frame.e0] = t0
+						t0 = mem16[r_s1 + 2]
+						a1 := t0
+						a0 = mem64[stack + frame.e0]
+						invoke dom.atom_str
+						mem64[stack + frame.l8] = r0
+						mem64[stack + frame.l9] = r1
+						// @loc serialize.hydro:623
+						a0 := r_s0
+						a1 = mem64[stack + frame.l8]
+						a2 = mem64[stack + frame.l9]
+						invoke _out_write
+						// @loc serialize.hydro:624
+						a0 := r_s0
+						addr.near @t0, _hstr_2827
+						a1 := t0
+						a2 = 1
+						invoke _out_write
+						// @loc serialize.hydro:625
+						t0 = mem32[r_s1 + 24]
+						if t0 >u 0 then
+							// @loc serialize.hydro:626
+							a0 := r_s2
+							t0 = mem32[r_s1 + 20]
+							a1 := t0
+							invoke dom.str_ptr
+							t0 := r0
+							mem64[stack + frame.l10] = t0
+							// @loc serialize.hydro:627
+							a0 := r_s0
+							a1 = mem64[stack + frame.l10]
+							t0 = mem32[r_s1 + 24]
+							a2 := t0
+							invoke _out_write
+						end
+						// @loc serialize.hydro:629
+						a0 := r_s0
+						addr.near @t0, _hstr_2861
+						a1 := t0
+						a2 = 3
+						invoke _out_write
+					else
+						// @loc serialize.hydro:630
+						if r_s4 == 5 then
+							// @loc serialize.hydro:631
+							a0 := r_s0
+							a1 := r_s3
+							invoke _dump_line
+							// @loc serialize.hydro:632
+							t0 := r_s2
+							mem64[stack + frame.e0] = t0
+							t0 = mem16[r_s1 + 2]
+							a1 := t0
+							a0 = mem64[stack + frame.e0]
+							invoke dom.atom_str
+							r_s3 := r0
+							r_s1 := r1
+							// @loc serialize.hydro:633
+							a0 := r_s0
+							addr.near @t0, _hstr_2891
+							a1 := t0
+							a2 = 10
+							invoke _out_write
+							// @loc serialize.hydro:634
+							if r_s1 >u 0 then
+								// @loc serialize.hydro:635
+								a0 := r_s0
+								a1 := r_s3
+								a2 := r_s1
+								invoke _out_write
+							end
+							// @loc serialize.hydro:637
+							a0 := r_s2
+							a1 = mem64[stack + frame.l2]
+							invoke dom.doctype_extra
+							t0 := r0
+							r_s1 := t0
+							// @loc serialize.hydro:638
+							r_s3 = 0
+							// @loc serialize.hydro:639
+							r_s4 = 0
+							// @loc serialize.hydro:640
+							t0 = 0
+							mem64[stack + frame.l16] = t0
+							// @loc serialize.hydro:641
+							t0 = 0
+							mem64[stack + frame.l17] = t0
+							// @loc serialize.hydro:642
+							t0 := r_s1
+							if t0 ~= 0 then
+								// @loc serialize.hydro:643
+								t0 = mem32[r_s1]
+								mem64[stack + frame.l16] = t0
+								// @loc serialize.hydro:644
+								t0 = mem32[r_s1 + 4]
+								r_s3 := t0
+								// @loc serialize.hydro:645
+								t0 = mem32[r_s1 + 8]
+								mem64[stack + frame.l17] = t0
+								// @loc serialize.hydro:646
+								t0 = mem32[r_s1 + 12]
+								r_s4 := t0
+							end
+							// @loc serialize.hydro:648
+							if r_s3 >u 0 then
+								goto .L136
+							end
+							if r_s4 <=u 0 then
+								goto .L135
+							end
+							.L136:
+							// @loc serialize.hydro:649
+							a0 := r_s0
+							addr.near @t0, _hstr_2964
+							a1 := t0
+							a2 = 2
+							invoke _out_write
+							// @loc serialize.hydro:650
+							if r_s3 >u 0 then
+								// @loc serialize.hydro:651
+								a0 := r_s2
+								a1 = mem64[stack + frame.l16]
+								invoke dom.str_ptr
+								t0 := r0
+								r_s1 := t0
+								// @loc serialize.hydro:652
+								a0 := r_s0
+								a1 := r_s1
+								t0 := r_s3
+								a2 := t0
+								invoke _out_write
+							end
+							// @loc serialize.hydro:654
+							a0 := r_s0
+							addr.near @t0, _hstr_2995
+							a1 := t0
+							a2 = 3
+							invoke _out_write
+							// @loc serialize.hydro:655
+							if r_s4 >u 0 then
+								// @loc serialize.hydro:656
+								a0 := r_s2
+								a1 = mem64[stack + frame.l17]
+								invoke dom.str_ptr
+								t0 := r0
+								r_s1 := t0
+								// @loc serialize.hydro:657
+								a0 := r_s0
+								a1 := r_s1
+								t0 := r_s4
+								a2 := t0
+								invoke _out_write
+							end
+							// @loc serialize.hydro:659
+							a0 := r_s0
+							addr.near @t0, _hstr_3026
+							a1 := t0
+							a2 = 1
+							invoke _out_write
+							.L135:
+							// @loc serialize.hydro:661
+							a0 := r_s0
+							addr.near @t0, _hstr_3036
+							a1 := t0
+							a2 = 2
+							invoke _out_write
+						end
+					end
+				end
+			end
+			.L131:
+		end
+		ret
+	end
 
-// @hydro-local dump_tree doc *dom.Doc serialize.hydro 661 1 3 0 8 7
-// @hydro-local dump_tree root_in u32 serialize.hydro 661 1 0 0 4 7
-// @hydro-local dump_tree out *Out serialize.hydro 661 0 0 0 8 3
-// @hydro-local dump_tree root u32 serialize.hydro 662 0 0 8 4 2
-// @hydro-local dump_tree owners_raw *u8 serialize.hydro 667 0 0 16 8 2
-// @hydro-local dump_tree owner_cap u64 serialize.hydro 668 0 0 24 8 2
-// @hydro-local dump_tree owner_len u64 serialize.hydro 669 1 2 0 8 6
-// @hydro-local dump_tree cur u32 serialize.hydro 670 1 0 0 4 6
-// @hydro-local dump_tree depth u32 serialize.hydro 671 1 1 0 4 6
-// @hydro-local dump_tree n *dom.DomNode serialize.hydro 673 1 4 0 8 6
-// @hydro-local dump_tree kind u32 serialize.hydro 677 0 0 32 4 2
-// @hydro-local dump_tree descend_ok bool serialize.hydro 678 0 0 40 1 2
-// @hydro-local dump_tree descend_depth u32 serialize.hydro 679 0 0 48 4 2
-// @hydro-local dump_tree is_tmpl_content bool serialize.hydro 680 0 0 56 1 2
-// @hydro-local dump_tree ep const*u8 serialize.hydro 684 0 0 64 8 2
-// @hydro-local dump_tree el u64 serialize.hydro 684 0 0 72 8 2
-// @hydro-local dump_tree nm const*u8 serialize.hydro 686 0 0 80 8 2
-// @hydro-local dump_tree nml u64 serialize.hydro 686 0 0 88 8 2
-// @hydro-local dump_tree fc u32 serialize.hydro 693 0 0 96 4 2
-// @hydro-local dump_tree ncap u64 serialize.hydro 697 1 4 0 8 6
-// @hydro-local dump_tree np *u8 serialize.hydro 701 0 0 104 8 2
-// @hydro-local dump_tree owners *DumpOwner serialize.hydro 715 1 4 0 8 6
-// @hydro-local dump_tree c u32 serialize.hydro 724 1 4 0 4 6
-// @hydro-local dump_tree sib u32 serialize.hydro 736 1 4 0 4 6
-// @hydro-local dump_tree par u32 serialize.hydro 741 1 4 0 4 6
-// @hydro-local dump_tree pn *dom.DomNode serialize.hydro 746 0 0 112 8 2
-// @hydro-local dump_tree owners2 *DumpOwner serialize.hydro 750 0 0 120 8 2
-// @hydro-local dump_tree oi DumpOwner serialize.hydro 751 0 0 128 8 2
-// @loc serialize.hydro:661
+// @hydro-local dump_tree doc *dom.Doc serialize.hydro 666 1 3 0 8 7
+// @hydro-local dump_tree root_in u32 serialize.hydro 666 1 0 0 4 7
+// @hydro-local dump_tree out *Out serialize.hydro 666 0 0 0 8 3
+// @hydro-local dump_tree root u32 serialize.hydro 667 0 0 8 4 2
+// @hydro-local dump_tree owners_raw *u8 serialize.hydro 672 0 0 16 8 2
+// @hydro-local dump_tree owner_cap u64 serialize.hydro 673 0 0 24 8 2
+// @hydro-local dump_tree owner_len u64 serialize.hydro 674 1 2 0 8 6
+// @hydro-local dump_tree cur u32 serialize.hydro 675 1 0 0 4 6
+// @hydro-local dump_tree depth u32 serialize.hydro 676 1 1 0 4 6
+// @hydro-local dump_tree n *dom.DomNode serialize.hydro 678 1 4 0 8 6
+// @hydro-local dump_tree kind u32 serialize.hydro 682 0 0 32 4 2
+// @hydro-local dump_tree descend_ok bool serialize.hydro 683 0 0 40 1 2
+// @hydro-local dump_tree descend_depth u32 serialize.hydro 684 0 0 48 4 2
+// @hydro-local dump_tree is_tmpl_content bool serialize.hydro 685 0 0 56 1 2
+// @hydro-local dump_tree ep const*u8 serialize.hydro 689 0 0 64 8 2
+// @hydro-local dump_tree el u64 serialize.hydro 689 0 0 72 8 2
+// @hydro-local dump_tree nm const*u8 serialize.hydro 691 0 0 80 8 2
+// @hydro-local dump_tree nml u64 serialize.hydro 691 0 0 88 8 2
+// @hydro-local dump_tree fc u32 serialize.hydro 698 0 0 96 4 2
+// @hydro-local dump_tree ncap u64 serialize.hydro 702 1 4 0 8 6
+// @hydro-local dump_tree np *u8 serialize.hydro 706 0 0 104 8 2
+// @hydro-local dump_tree owners *DumpOwner serialize.hydro 720 1 4 0 8 6
+// @hydro-local dump_tree c u32 serialize.hydro 729 1 4 0 4 6
+// @hydro-local dump_tree sib u32 serialize.hydro 741 1 4 0 4 6
+// @hydro-local dump_tree par u32 serialize.hydro 746 1 4 0 4 6
+// @hydro-local dump_tree pn *dom.DomNode serialize.hydro 751 0 0 112 8 2
+// @hydro-local dump_tree owners2 *DumpOwner serialize.hydro 755 0 0 120 8 2
+// @hydro-local dump_tree oi DumpOwner serialize.hydro 756 0 0 128 8 2
+// @loc serialize.hydro:666
 align 4
 dump_tree:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u64, l3: u64, l4: u64, l5: u64, l10: u64, l11: u64, l12: u64, l13: u64, l14: u64, l15: u64, l16: u64, l17: u64, l18: u64, l20: u64, l25: u64, l26: u64, l27: u64, e0: u64, e1: u64), align 16
-            r_s3 := a0
-            r_s0 := a1
-            r_s0:32 := r_s0:32
-            mem64[stack + frame.l2] = a2
-        // @loc serialize.hydro:662
-            t0 := r_s0
-            mem64[stack + frame.l3] = t0
-        // @loc serialize.hydro:663
-            if t0 == 0 then
-        // @loc serialize.hydro:664
-            t0 = mem32[r_s3 + 64]
-            mem64[stack + frame.l3] = t0
-            end
-        // @loc serialize.hydro:666
-            a0 = mem64[stack + frame.l2]
-            addr.near @t0, _hstr_3135
-            a1 := t0
-            a2 = 10
-            invoke _out_write
-        // @loc serialize.hydro:667
-            t0 = 0
-            mem64[stack + frame.l4] = t0
-        // @loc serialize.hydro:668
-            t0 = 0
-            mem64[stack + frame.l5] = t0
-        // @loc serialize.hydro:669
-            r_s2 = 0
-        // @loc serialize.hydro:670
-            a0 := r_s3
-            a1 = mem64[stack + frame.l3]
-            invoke dom.node
-            t0 := r0
-            mem64[stack + frame.e0] = t0
-            if t0 == 0 then
-            t0 = 0
-            goto .L168
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 = mem32[t0 + 8]
-            .L168:
-            r_s0 := t0
-        // @loc serialize.hydro:671
-            r_s1 = 1
-        // @loc serialize.hydro:672
-            .L169:
-            if r_s0 == 0 then
-                goto .L170
-            end
-        // @loc serialize.hydro:673
-            if r_s0 == 0 then
-                goto .L173
-            end
-            t0 = mem32[r_s3 + 32]
-            if r_s0 <u t0 then
-                goto .L172
-            end
-            .L173:
-            t0 = 0
-            goto .L171
-            .L172:
-            a0 := r_s3
-            a1 := r_s0
-            invoke dom._node_at
-            t0 := r0
-            .L171:
-            r_s4 := t0
-        // @loc serialize.hydro:674
-            t0 := r_s4
-            if t0 == 0 then
-        // @loc serialize.hydro:675
-            goto .L170
-            end
-        // @loc serialize.hydro:677
-            t0 = mem16[r_s4]
-            t0 &= 7
-            t0 = zext16(t0)
-            t0:32 := t0:32
-            mem64[stack + frame.l10] = t0
-        // @loc serialize.hydro:678
-            t0 = 1
-            mem64[stack + frame.l11] = t0
-        // @loc serialize.hydro:679
-            t0 := r_s1
-            t0 += 1
-            t0:32 := t0:32
-            mem64[stack + frame.l12] = t0
-        // @loc serialize.hydro:680
-            t0 = 0
-            mem64[stack + frame.l13] = t0
-        // @loc serialize.hydro:681
-            t0 = mem64[stack + frame.l10]
-            if t0 == 2 then
-        // @loc serialize.hydro:682
-            a0 = mem64[stack + frame.l2]
-            a1 := r_s1
-            invoke _dump_line
-        // @loc serialize.hydro:683
-            a0 = mem64[stack + frame.l2]
-            addr.near @t0, _hstr_3210
-            a1 := t0
-            a2 = 1
-            invoke _out_write
-        // @loc serialize.hydro:684
-            t0 = mem16[r_s4]
-            t0 >>= 3
-            t0 &= 7
-            t0 = zext16(t0)
-            t0:32 := t0:32
-            a0 := t0
-            invoke _dump_ns_prefix
-            mem64[stack + frame.l14] = r0
-            mem64[stack + frame.l15] = r1
-        // @loc serialize.hydro:685
-            a0 = mem64[stack + frame.l2]
-            a1 = mem64[stack + frame.l14]
-            a2 = mem64[stack + frame.l15]
-            invoke _out_write
-        // @loc serialize.hydro:686
-            t0 := r_s3
-            mem64[stack + frame.e0] = t0
-            t0 = mem16[r_s4 + 2]
-            t0:32 := t0:32
-            a1 := t0
-            a0 = mem64[stack + frame.e0]
-            invoke dom.atom_str
-            mem64[stack + frame.l16] = r0
-            mem64[stack + frame.l17] = r1
-        // @loc serialize.hydro:687
-            a0 = mem64[stack + frame.l2]
-            a1 = mem64[stack + frame.l16]
-            a2 = mem64[stack + frame.l17]
-            invoke _out_write
-        // @loc serialize.hydro:688
-            a0 = mem64[stack + frame.l2]
-            addr.near @t0, _hstr_3249
-            a1 := t0
-            a2 = 2
-            invoke _out_write
-        // @loc serialize.hydro:689
-            a0 = mem64[stack + frame.l2]
-            a1 := r_s3
-            a2 := r_s0
-            a3 := r_s1
-            invoke _dump_attrs
-        // @loc serialize.hydro:690
-            t0 = mem32[r_s4 + 28]
-            if t0 ~= 0 then
-        // @loc serialize.hydro:691
-            a0 = mem64[stack + frame.l2]
-            a1 := r_s1
-            invoke _dump_inner_line
-        // @loc serialize.hydro:692
-            a0 = mem64[stack + frame.l2]
-            addr.near @t0, _hstr_3275
-            a1 := t0
-            a2 = 8
-            invoke _out_write
-        // @loc serialize.hydro:693
-            t0 = mem32[r_s4 + 28]
-            mem64[stack + frame.e0] = t0
-            a0 := r_s3
-            a1 = mem64[stack + frame.e0]
-            invoke dom.node
-            t0 := r0
-            mem64[stack + frame.e1] = t0
-            if t0 == 0 then
-            t0 = 0
-            goto .L174
-            end
-            t0 = mem64[stack + frame.e1]
-            t0 = mem32[t0 + 8]
-            .L174:
-            mem64[stack + frame.l18] = t0
-        // @loc serialize.hydro:694
-            if t0 ~= 0 then
-        // @loc serialize.hydro:696
-            t0 = mem64[stack + frame.l5]
-            if r_s2 >=u t0 then
-        // @loc serialize.hydro:697
-            r_s4 = 8
-        // @loc serialize.hydro:698
-            t0 = mem64[stack + frame.l5]
-            if t0 >u 0 then
-        // @loc serialize.hydro:699
-            t0 = mem64[stack + frame.l5]
-            t0 <<= 1
-            r_s4 := t0
-            end
-        // @loc serialize.hydro:701
-            t0 := r_s4
-            t0 <<= 3
-            mem64[stack + frame.e0] = t0
-            a0 := r_s3
-            a1 = mem64[stack + frame.e0]
-            invoke dom._doc_alloc
-            t0 := r0
-            .L175:
-            mem64[stack + frame.l20] = t0
-        // @loc serialize.hydro:702
-            if t0 == 0 then
-        // @loc serialize.hydro:703
-            r_s0 = 0
-        // @loc serialize.hydro:704
-            goto .L170
-            end
-        // @loc serialize.hydro:706
-            if r_s2 >u 0 then
-        // @loc serialize.hydro:707
-            a0 = mem64[stack + frame.l20]
-            a1 = mem64[stack + frame.l4]
-            t0 := r_s2
-            t0 <<= 3
-            a2 := t0
-            invoke mem.copy
-            t0 := r0
-            end
-        // @loc serialize.hydro:709
-            t0 = mem64[stack + frame.l5]
-            if t0 >u 0 then
-        // @loc serialize.hydro:710
-            t0 = mem64[stack + frame.l5]
-            t0 <<= 3
-            mem64[stack + frame.e0] = t0
-            a0 := r_s3
-            a1 = mem64[stack + frame.l4]
-            a2 = mem64[stack + frame.e0]
-            invoke dom._doc_free
-            .L176:
-            end
-        // @loc serialize.hydro:712
-            t0 = mem64[stack + frame.l20]
-            mem64[stack + frame.l4] = t0
-        // @loc serialize.hydro:713
-            t0 := r_s4
-            mem64[stack + frame.l5] = t0
-            end
-        // @loc serialize.hydro:715
-            t0 = mem64[stack + frame.l4]
-            r_s4 := t0
-        // @loc serialize.hydro:716
-            t0 := r_s2
-            t0 <<= 3
-            t1 := r_s4
-            t0 += t1
-            t1 := t0
-            t0 := r_s0
-            mem32[t1] = t0
-        // @loc serialize.hydro:717
-            t0 := r_s2
-            t0 <<= 3
-            t1 := r_s4
-            t0 += t1
-            t0 += 4
-            t1 := t0
-            t0 := r_s1
-            mem32[t1] = t0
-        // @loc serialize.hydro:718
-            r_s2 += 1
-        // @loc serialize.hydro:719
-            r_s0 = mem64[stack + frame.l18]
-        // @loc serialize.hydro:720
-            r_s1 += 2
-            r_s1:32 := r_s1:32
-        // @loc serialize.hydro:721
-            goto .L169
-            end
-            else
-        // @loc serialize.hydro:724
-            a0 := r_s3
-            a1 := r_s0
-            invoke dom.node
-            t0 := r0
-            mem64[stack + frame.e0] = t0
-            if t0 == 0 then
-            t0 = 0
-            goto .L177
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 = mem32[t0 + 8]
-            .L177:
-            r_s4 := t0
-        // @loc serialize.hydro:725
-            if r_s4 ~= 0 then
-        // @loc serialize.hydro:726
-            r_s0 := r_s4
-        // @loc serialize.hydro:727
-            r_s1 += 1
-            r_s1:32 := r_s1:32
-        // @loc serialize.hydro:728
-            goto .L169
-            end
-            end
-            else
-        // @loc serialize.hydro:732
-            a0 = mem64[stack + frame.l2]
-            a1 := r_s3
-            a2 := r_s0
-            a3 := r_s1
-            invoke _dump_leaf
-            end
-        // @loc serialize.hydro:735
-            .L178:
-        // @loc serialize.hydro:736
-            a0 := r_s3
-            a1 := r_s0
-            invoke dom.node
-            t0 := r0
-            mem64[stack + frame.e0] = t0
-            if t0 == 0 then
-            t0 = 0
-            goto .L180
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 = mem32[t0 + 16]
-            .L180:
-            r_s4 := t0
-        // @loc serialize.hydro:737
-            if r_s4 ~= 0 then
-        // @loc serialize.hydro:738
-            r_s0 := r_s4
-        // @loc serialize.hydro:739
-            goto .L179
-            end
-        // @loc serialize.hydro:741
-            a0 := r_s3
-            a1 := r_s0
-            invoke dom.node
-            t0 := r0
-            mem64[stack + frame.e0] = t0
-            if t0 == 0 then
-            t0 = 0
-            goto .L181
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 = mem32[t0 + 4]
-            .L181:
-            r_s4 := t0
-        // @loc serialize.hydro:742
-            t0 = mem64[stack + frame.l3]
-            if r_s4 == t0 then
-                goto .L183
-            end
-            if r_s4 ~= 0 then
-                goto .L182
-            end
-            .L183:
-        // @loc serialize.hydro:743
-            r_s0 = 0
-        // @loc serialize.hydro:744
-            goto .L179
-            .L182:
-        // @loc serialize.hydro:746
-            if r_s4 == 0 then
-                goto .L186
-            end
-            t0 = mem32[r_s3 + 32]
-            if r_s4 <u t0 then
-                goto .L185
-            end
-            .L186:
-            t0 = 0
-            goto .L184
-            .L185:
-            a0 := r_s3
-            a1 := r_s4
-            invoke dom._node_at
-            t0 := r0
-            .L184:
-            mem64[stack + frame.l25] = t0
-        // @loc serialize.hydro:747
-            if t0 == 0 then
-                goto .L187
-            end
-            t0 = mem64[stack + frame.l25]
-            t0 = mem16[t0]
-            t0 &= 7
-            t0 = zext16(t0)
-            t0:32 := t0:32
-            if t0 ~= 6 then
-                goto .L187
-            end
-        // @loc serialize.hydro:748
-            if r_s2 >u 0 then
-        // @loc serialize.hydro:749
-            r_s2 -= 1
-        // @loc serialize.hydro:750
-            t0 = mem64[stack + frame.l4]
-            mem64[stack + frame.l26] = t0
-        // @loc serialize.hydro:751
-            t0 := r_s2
-            t0 <<= 3
-            t1 = mem64[stack + frame.l26]
-            t0 += t1
-            addr_stack @t1, frame.l27
-            a0 = mem64[t0]
-            mem64[t1] = a0
-        // @loc serialize.hydro:752
-            addr_stack @t0, frame.l27
-            t0 = mem32[t0]
-            r_s0 := t0
-        // @loc serialize.hydro:753
-            addr_stack @t0, frame.l27
-            t0 = mem32[t0 + 4]
-            r_s1 := t0
-        // @loc serialize.hydro:754
-            goto .L178
-            end
-        // @loc serialize.hydro:756
-            r_s0 = 0
-        // @loc serialize.hydro:757
-            goto .L179
-            .L187:
-        // @loc serialize.hydro:759
-            r_s0 := r_s4
-        // @loc serialize.hydro:760
-            if r_s1 >u 0 then
-        // @loc serialize.hydro:761
-            r_s1 -= 1
-            r_s1:32 := r_s1:32
-            end
-            goto .L178
-            .L179:
-            goto .L169
-            .L170:
-        // @loc serialize.hydro:765
-            t0 = mem64[stack + frame.l5]
-            if t0 >u 0 then
-        // @loc serialize.hydro:766
-            t0 = mem64[stack + frame.l5]
-            t0 <<= 3
-            mem64[stack + frame.e0] = t0
-            a0 := r_s3
-            a1 = mem64[stack + frame.l4]
-            a2 = mem64[stack + frame.e0]
-            invoke dom._doc_free
-            .L188:
-            end
-        .L167:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u64, l3: u64, l4: u64, l5: u64, l10: u64, l11: u64, l12: u64, l13: u64, l14: u64, l15: u64, l16: u64, l17: u64, l18: u64, l20: u64, l25: u64, l26: u64, l27: u64, e0: u64, e1: u64), align 16
+			r_s3 := a0
+			r_s0 := a1
+			r_s0:32 := r_s0:32
+			mem64[stack + frame.l2] = a2
+			// @loc serialize.hydro:667
+			t0 := r_s0
+			mem64[stack + frame.l3] = t0
+			// @loc serialize.hydro:668
+			if t0 == 0 then
+				// @loc serialize.hydro:669
+				t0 = mem32[r_s3 + 64]
+				mem64[stack + frame.l3] = t0
+			end
+			// @loc serialize.hydro:671
+			a0 = mem64[stack + frame.l2]
+			addr.near @t0, _hstr_3068
+			a1 := t0
+			a2 = 10
+			invoke _out_write
+			// @loc serialize.hydro:672
+			t0 = 0
+			mem64[stack + frame.l4] = t0
+			// @loc serialize.hydro:673
+			t0 = 0
+			mem64[stack + frame.l5] = t0
+			// @loc serialize.hydro:674
+			r_s2 = 0
+			// @loc serialize.hydro:675
+			a0 := r_s3
+			a1 = mem64[stack + frame.l3]
+			invoke dom.node
+			t0 := r0
+			mem64[stack + frame.e0] = t0
+			if t0 == 0 then
+				t0 = 0
+				goto .L138
+			end
+			t0 = mem64[stack + frame.e0]
+			t0 = mem32[t0 + 8]
+			.L138:
+			r_s0 := t0
+			// @loc serialize.hydro:676
+			r_s1 = 1
+			// @loc serialize.hydro:677
+			.L139:
+			if r_s0 == 0 then
+				goto .L140
+			end
+			// @loc serialize.hydro:678
+			if r_s0 == 0 then
+				goto .L143
+			end
+			t0 = mem32[r_s3 + 32]
+			if r_s0 <u t0 then
+				goto .L142
+			end
+			.L143:
+			t0 = 0
+			goto .L141
+			.L142:
+			a0 := r_s3
+			a1 := r_s0
+			invoke dom._node_at
+			t0 := r0
+			.L141:
+			r_s4 := t0
+			// @loc serialize.hydro:679
+			t0 := r_s4
+			if t0 == 0 then
+				// @loc serialize.hydro:680
+				goto .L140
+			end
+			// @loc serialize.hydro:682
+			t0 = mem16[r_s4]
+			t0 &= 7
+			t0 = zext16(t0)
+			mem64[stack + frame.l10] = t0
+			// @loc serialize.hydro:683
+			t0 = 1
+			mem64[stack + frame.l11] = t0
+			// @loc serialize.hydro:684
+			t0 := r_s1
+			t0 += 1
+			t0:32 := t0:32
+			mem64[stack + frame.l12] = t0
+			// @loc serialize.hydro:685
+			t0 = 0
+			mem64[stack + frame.l13] = t0
+			// @loc serialize.hydro:686
+			t0 = mem64[stack + frame.l10]
+			if t0 == 2 then
+				// @loc serialize.hydro:687
+				a0 = mem64[stack + frame.l2]
+				a1 := r_s1
+				invoke _dump_line
+				// @loc serialize.hydro:688
+				a0 = mem64[stack + frame.l2]
+				addr.near @t0, _hstr_3143
+				a1 := t0
+				a2 = 1
+				invoke _out_write
+				// @loc serialize.hydro:689
+				t0 = mem16[r_s4]
+				t0 >>= 3
+				t0 &= 7
+				t0 = zext16(t0)
+				a0 := t0
+				invoke _dump_ns_prefix
+				mem64[stack + frame.l14] = r0
+				mem64[stack + frame.l15] = r1
+				// @loc serialize.hydro:690
+				a0 = mem64[stack + frame.l2]
+				a1 = mem64[stack + frame.l14]
+				a2 = mem64[stack + frame.l15]
+				invoke _out_write
+				// @loc serialize.hydro:691
+				t0 := r_s3
+				mem64[stack + frame.e0] = t0
+				t0 = mem16[r_s4 + 2]
+				a1 := t0
+				a0 = mem64[stack + frame.e0]
+				invoke dom.atom_str
+				mem64[stack + frame.l16] = r0
+				mem64[stack + frame.l17] = r1
+				// @loc serialize.hydro:692
+				a0 = mem64[stack + frame.l2]
+				a1 = mem64[stack + frame.l16]
+				a2 = mem64[stack + frame.l17]
+				invoke _out_write
+				// @loc serialize.hydro:693
+				a0 = mem64[stack + frame.l2]
+				addr.near @t0, _hstr_3182
+				a1 := t0
+				a2 = 2
+				invoke _out_write
+				// @loc serialize.hydro:694
+				a0 = mem64[stack + frame.l2]
+				a1 := r_s3
+				a2 := r_s0
+				a3 := r_s1
+				invoke _dump_attrs
+				// @loc serialize.hydro:695
+				t0 = mem32[r_s4 + 28]
+				if t0 ~= 0 then
+					// @loc serialize.hydro:696
+					a0 = mem64[stack + frame.l2]
+					a1 := r_s1
+					invoke _dump_inner_line
+					// @loc serialize.hydro:697
+					a0 = mem64[stack + frame.l2]
+					addr.near @t0, _hstr_3208
+					a1 := t0
+					a2 = 8
+					invoke _out_write
+					// @loc serialize.hydro:698
+					t0 = mem32[r_s4 + 28]
+					mem64[stack + frame.e0] = t0
+					a0 := r_s3
+					a1 = mem64[stack + frame.e0]
+					invoke dom.node
+					t0 := r0
+					mem64[stack + frame.e1] = t0
+					if t0 == 0 then
+						t0 = 0
+						goto .L144
+					end
+					t0 = mem64[stack + frame.e1]
+					t0 = mem32[t0 + 8]
+					.L144:
+					mem64[stack + frame.l18] = t0
+					// @loc serialize.hydro:699
+					if t0 ~= 0 then
+						// @loc serialize.hydro:701
+						t0 = mem64[stack + frame.l5]
+						if r_s2 >=u t0 then
+							// @loc serialize.hydro:702
+							r_s4 = 8
+							// @loc serialize.hydro:703
+							t0 = mem64[stack + frame.l5]
+							if t0 >u 0 then
+								// @loc serialize.hydro:704
+								t0 = mem64[stack + frame.l5]
+								t0 <<= 1
+								r_s4 := t0
+							end
+							// @loc serialize.hydro:706
+							t0 := r_s4
+							t0 <<= 3
+							mem64[stack + frame.e0] = t0
+							a0 := r_s3
+							a1 = mem64[stack + frame.e0]
+							invoke dom._doc_alloc
+							t0 := r0
+							.L145:
+							mem64[stack + frame.l20] = t0
+							// @loc serialize.hydro:707
+							if t0 == 0 then
+								// @loc serialize.hydro:708
+								r_s0 = 0
+								// @loc serialize.hydro:709
+								goto .L140
+							end
+							// @loc serialize.hydro:711
+							if r_s2 >u 0 then
+								// @loc serialize.hydro:712
+								a0 = mem64[stack + frame.l20]
+								a1 = mem64[stack + frame.l4]
+								t0 := r_s2
+								t0 <<= 3
+								a2 := t0
+								invoke mem.copy
+								t0 := r0
+							end
+							// @loc serialize.hydro:714
+							t0 = mem64[stack + frame.l5]
+							if t0 >u 0 then
+								// @loc serialize.hydro:715
+								t0 = mem64[stack + frame.l5]
+								t0 <<= 3
+								mem64[stack + frame.e0] = t0
+								a0 := r_s3
+								a1 = mem64[stack + frame.l4]
+								a2 = mem64[stack + frame.e0]
+								invoke dom._doc_free
+								.L146:
+							end
+							// @loc serialize.hydro:717
+							t0 = mem64[stack + frame.l20]
+							mem64[stack + frame.l4] = t0
+							// @loc serialize.hydro:718
+							t0 := r_s4
+							mem64[stack + frame.l5] = t0
+						end
+						// @loc serialize.hydro:720
+						t0 = mem64[stack + frame.l4]
+						r_s4 := t0
+						// @loc serialize.hydro:721
+						t0 := r_s2
+						t0 <<= 3
+						t1 := r_s4
+						t0 += t1
+						t1 := t0
+						t0 := r_s0
+						mem32[t1] = t0
+						// @loc serialize.hydro:722
+						t0 := r_s2
+						t0 <<= 3
+						t1 := r_s4
+						t0 += t1
+						t0 += 4
+						t1 := t0
+						t0 := r_s1
+						mem32[t1] = t0
+						// @loc serialize.hydro:723
+						r_s2 += 1
+						// @loc serialize.hydro:724
+						r_s0 = mem64[stack + frame.l18]
+						// @loc serialize.hydro:725
+						r_s1 += 2
+						r_s1:32 := r_s1:32
+						// @loc serialize.hydro:726
+						goto .L139
+					end
+				else
+					// @loc serialize.hydro:729
+					a0 := r_s3
+					a1 := r_s0
+					invoke dom.node
+					t0 := r0
+					mem64[stack + frame.e0] = t0
+					if t0 == 0 then
+						t0 = 0
+						goto .L147
+					end
+					t0 = mem64[stack + frame.e0]
+					t0 = mem32[t0 + 8]
+					.L147:
+					r_s4 := t0
+					// @loc serialize.hydro:730
+					if r_s4 ~= 0 then
+						// @loc serialize.hydro:731
+						r_s0 := r_s4
+						// @loc serialize.hydro:732
+						r_s1 += 1
+						r_s1:32 := r_s1:32
+						// @loc serialize.hydro:733
+						goto .L139
+					end
+				end
+			else
+				// @loc serialize.hydro:737
+				a0 = mem64[stack + frame.l2]
+				a1 := r_s3
+				a2 := r_s0
+				a3 := r_s1
+				invoke _dump_leaf
+			end
+			// @loc serialize.hydro:740
+			.L148:
+			// @loc serialize.hydro:741
+			a0 := r_s3
+			a1 := r_s0
+			invoke dom.node
+			t0 := r0
+			mem64[stack + frame.e0] = t0
+			if t0 == 0 then
+				t0 = 0
+				goto .L150
+			end
+			t0 = mem64[stack + frame.e0]
+			t0 = mem32[t0 + 16]
+			.L150:
+			r_s4 := t0
+			// @loc serialize.hydro:742
+			if r_s4 ~= 0 then
+				// @loc serialize.hydro:743
+				r_s0 := r_s4
+				// @loc serialize.hydro:744
+				goto .L149
+			end
+			// @loc serialize.hydro:746
+			a0 := r_s3
+			a1 := r_s0
+			invoke dom.node
+			t0 := r0
+			mem64[stack + frame.e0] = t0
+			if t0 == 0 then
+				t0 = 0
+				goto .L151
+			end
+			t0 = mem64[stack + frame.e0]
+			t0 = mem32[t0 + 4]
+			.L151:
+			r_s4 := t0
+			// @loc serialize.hydro:747
+			t0 = mem64[stack + frame.l3]
+			if r_s4 == t0 then
+				goto .L153
+			end
+			if r_s4 ~= 0 then
+				goto .L152
+			end
+			.L153:
+			// @loc serialize.hydro:748
+			r_s0 = 0
+			// @loc serialize.hydro:749
+			goto .L149
+			.L152:
+			// @loc serialize.hydro:751
+			if r_s4 == 0 then
+				goto .L156
+			end
+			t0 = mem32[r_s3 + 32]
+			if r_s4 <u t0 then
+				goto .L155
+			end
+			.L156:
+			t0 = 0
+			goto .L154
+			.L155:
+			a0 := r_s3
+			a1 := r_s4
+			invoke dom._node_at
+			t0 := r0
+			.L154:
+			mem64[stack + frame.l25] = t0
+			// @loc serialize.hydro:752
+			if t0 == 0 then
+				goto .L157
+			end
+			t0 = mem64[stack + frame.l25]
+			t0 = mem16[t0]
+			t0 &= 7
+			t0 = zext16(t0)
+			if t0 ~= 6 then
+				goto .L157
+			end
+			// @loc serialize.hydro:753
+			if r_s2 >u 0 then
+				// @loc serialize.hydro:754
+				r_s2 -= 1
+				// @loc serialize.hydro:755
+				t0 = mem64[stack + frame.l4]
+				mem64[stack + frame.l26] = t0
+				// @loc serialize.hydro:756
+				t0 := r_s2
+				t0 <<= 3
+				t1 = mem64[stack + frame.l26]
+				t0 += t1
+				addr_stack @t1, frame.l27
+				a0 = mem64[t0]
+				mem64[t1] = a0
+				// @loc serialize.hydro:757
+				addr_stack @t0, frame.l27
+				t0 = mem32[t0]
+				r_s0 := t0
+				// @loc serialize.hydro:758
+				addr_stack @t0, frame.l27
+				t0 = mem32[t0 + 4]
+				r_s1 := t0
+				// @loc serialize.hydro:759
+				goto .L148
+			end
+			// @loc serialize.hydro:761
+			r_s0 = 0
+			// @loc serialize.hydro:762
+			goto .L149
+			.L157:
+			// @loc serialize.hydro:764
+			r_s0 := r_s4
+			// @loc serialize.hydro:765
+			if r_s1 >u 0 then
+				// @loc serialize.hydro:766
+				r_s1 -= 1
+				r_s1:32 := r_s1:32
+			end
+			goto .L148
+			.L149:
+			goto .L139
+			.L140:
+			// @loc serialize.hydro:770
+			t0 = mem64[stack + frame.l5]
+			if t0 >u 0 then
+				// @loc serialize.hydro:771
+				t0 = mem64[stack + frame.l5]
+				t0 <<= 3
+				mem64[stack + frame.e0] = t0
+				a0 := r_s3
+				a1 = mem64[stack + frame.l4]
+				a2 = mem64[stack + frame.e0]
+				invoke dom._doc_free
+				.L158:
+			end
+			.L137:
+		end
+		ret
+	end
 
 end
 
 region rodata
-_hstr_244:
-    byte "        ", 0
-_hstr_373:
-    byte "&amp;", 0
+_hstr_248:
+	byte "        ", 0
 _hstr_387:
-    byte "&lt;", 0
-_hstr_401:
-    byte "&gt;", 0
-_hstr_415:
-    byte "&quot;", 0
-_hstr_426:
-    byte "&nbsp;", 0
-_hstr_740:
-    byte "xml:", 0
-_hstr_755:
-    byte "xlink:", 0
-_hstr_778:
-    byte "xmlns", 0
-_hstr_789:
-    byte "xmlns:", 0
-_hstr_832:
-    byte "<", 0
-_hstr_882:
-    byte " ", 0
-_hstr_897:
-    byte "=", 34, 0
-_hstr_932:
-    byte 34, 0
-_hstr_946:
-    byte ">", 0
-_hstr_972:
-    byte "</", 0
-_hstr_997:
-    byte ">", 0
-_hstr_1089:
-    byte "<!--", 0
-_hstr_1123:
-    byte "-->", 0
-_hstr_1138:
-    byte "<?", 0
-_hstr_1163:
-    byte " ", 0
-_hstr_1197:
-    byte "?>", 0
-_hstr_1212:
-    byte "<!DOCTYPE ", 0
-_hstr_1237:
-    byte ">", 0
-_hstr_1910:
-    byte "svg ", 0
-_hstr_1921:
-    byte "math ", 0
-_hstr_1932:
-    byte "xlink ", 0
-_hstr_1943:
-    byte "xml ", 0
-_hstr_1954:
-    byte "xmlns ", 0
-_hstr_2438:
-    byte "|", 0
-_hstr_2474:
-    byte "|", 0
-_hstr_2668:
-    byte "=", 34, 0
-_hstr_2702:
-    byte 34, 10, 0
-_hstr_2761:
-    byte 34, 0
-_hstr_2795:
-    byte 34, 10, 0
-_hstr_2815:
-    byte "<!-- ", 0
-_hstr_2849:
-    byte " -->", 10, 0
-_hstr_2869:
-    byte "<?", 0
-_hstr_2894:
-    byte " ", 0
-_hstr_2928:
-    byte "?>", 10, 0
-_hstr_2958:
-    byte "<!DOCTYPE ", 0
-_hstr_3031:
-    byte " ", 34, 0
-_hstr_3062:
-    byte 34, " ", 34, 0
-_hstr_3093:
-    byte 34, 0
-_hstr_3103:
-    byte ">", 10, 0
-_hstr_3135:
-    byte "#document", 10, 0
-_hstr_3210:
-    byte "<", 0
-_hstr_3249:
-    byte ">", 10, 0
-_hstr_3275:
-    byte "content", 10, 0
+	byte "&nbsp;", 0
+_hstr_433:
+	byte "&amp;", 0
+_hstr_447:
+	byte "&lt;", 0
+_hstr_461:
+	byte "&gt;", 0
+_hstr_472:
+	byte "&quot;", 0
+_hstr_673:
+	byte "xml:", 0
+_hstr_688:
+	byte "xlink:", 0
+_hstr_711:
+	byte "xmlns", 0
+_hstr_722:
+	byte "xmlns:", 0
+_hstr_765:
+	byte "<", 0
+_hstr_815:
+	byte " ", 0
+_hstr_830:
+	byte "=", 34, 0
+_hstr_865:
+	byte 34, 0
+_hstr_879:
+	byte ">", 0
+_hstr_905:
+	byte "</", 0
+_hstr_930:
+	byte ">", 0
+_hstr_1022:
+	byte "<!--", 0
+_hstr_1056:
+	byte "-->", 0
+_hstr_1071:
+	byte "<?", 0
+_hstr_1096:
+	byte " ", 0
+_hstr_1130:
+	byte "?>", 0
+_hstr_1145:
+	byte "<!DOCTYPE ", 0
+_hstr_1170:
+	byte ">", 0
+_hstr_1843:
+	byte "svg ", 0
+_hstr_1854:
+	byte "math ", 0
+_hstr_1865:
+	byte "xlink ", 0
+_hstr_1876:
+	byte "xml ", 0
+_hstr_1887:
+	byte "xmlns ", 0
+_hstr_2371:
+	byte "|", 0
+_hstr_2407:
+	byte "|", 0
+_hstr_2601:
+	byte "=", 34, 0
+_hstr_2635:
+	byte 34, 10, 0
+_hstr_2694:
+	byte 34, 0
+_hstr_2728:
+	byte 34, 10, 0
+_hstr_2748:
+	byte "<!-- ", 0
+_hstr_2782:
+	byte " -->", 10, 0
+_hstr_2802:
+	byte "<?", 0
+_hstr_2827:
+	byte " ", 0
+_hstr_2861:
+	byte "?>", 10, 0
+_hstr_2891:
+	byte "<!DOCTYPE ", 0
+_hstr_2964:
+	byte " ", 34, 0
+_hstr_2995:
+	byte 34, " ", 34, 0
+_hstr_3026:
+	byte 34, 0
+_hstr_3036:
+	byte ">", 10, 0
+_hstr_3068:
+	byte "#document", 10, 0
+_hstr_3143:
+	byte "<", 0
+_hstr_3182:
+	byte ">", 10, 0
+_hstr_3208:
+	byte "content", 10, 0
 end
 // @hydro-provenance v1
 // @hydro-tool ver=0.1.0 commit=dev blake3=5abb370a78a4aa33746612c852d2134ac341ed4f0044608e4f542262660ee4b0 target=portable
-// @hydro-input kind=hydro path=atoms_defs.hydro ver=1.0.0 blake3=942cd5dd07e578b089029fb78a5e53193cae04c220e1474f6eeff83bc8278869
-// @hydro-input kind=hydro path=dom.hydro ver=1.0.0 blake3=c7b3686adab1d13b7f136b08855e5ad028c081af176eaff2b9b5f5194ac9d857
+// @hydro-input kind=hydro path=atoms_defs.hydro ver=1.0.0 blake3=74e1146a0b7f6b948345aef8bcb1261c67d4c3bebb3565fe82d225f5fb80de5f
+// @hydro-input kind=hydro path=dom.hydro ver=1.0.0 blake3=bf1acf34ecbe12e5be7ef3fe8e005faed7adddc6b32fa4f3ecd312807043ea78
 // @hydro-input kind=asm path=hypertext/rt.asm ver=1.0.0 blake3=ac52fce7aaadd8d91379d064fe37b4bf3b795d28e2b69e98c8184f4ce99ca6d5
-// @hydro-input kind=asm path=hypertext/tables.asm ver=1.0.0 blake3=9de9e6ea2faebf2bd7635e7daaed1be8c901ac20217cc46d83b149860b35a494
-// @hydro-input kind=hydro path=serialize.hydro ver=1.0.0 blake3=438228747b476ac15e43654ec28eec1a7b947b322ee9116a1af6f581d6bf1134
+// @hydro-input kind=asm path=hypertext/scan.asm ver=1.0.0 blake3=6214cf45db4507033ce96c67508fd3b0beaa4f732fa73b3e0d606c340d8b8298
+// @hydro-input kind=asm path=hypertext/tables.asm ver=1.0.0 blake3=9b75c4ec1d67e5d9732b6d2cb23fed868dcfdb527342badb9163071b45b9336a
+// @hydro-input kind=hydro path=serialize.hydro ver=1.0.0 blake3=791d3c1a432e9fb1c46a5a74ee3f3cfcb69fdd5fe963612e42585fa514de4c7a
 // @hydro-input kind=asm path=std/mem.asm ver=1.0.0 blake3=fd1f6813a4ebc53f61a3d3b344443c6f9a4699fafd712cd1757ffbb641b735e3
 // @hydro-provenance-end

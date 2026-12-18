@@ -470,6 +470,9 @@ end
 export function prescan_meta(doc: *dom.Doc, src: *const u8, len: u64): u32
 	local _doc = doc
 	local limit: u64 = len
+	if limit > 16384 then
+		limit = 16384
+	end
 	if limit == 0 then
 		return 0
 	end

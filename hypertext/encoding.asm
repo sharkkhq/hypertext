@@ -2,17 +2,15 @@
 
 module_version 1, 0, 0
 import "dom.asm" as dom
-import "encoding_defs.asm" as encdefs
 import "hypertext/tables.asm" as tables
-import "std/mem.asm" as mem
 ENC_OK = 0
 ENC_ERR_OOM = 1
 struct DecodedInput, layout=c
-    ptr: u64 // hydro: *u8
-    len: u64
-    encoding: u32
-    bom_len: u32
-    alloc_bytes: u64
+	ptr: u64 // hydro: *u8
+	len: u64
+	encoding: u32
+	bom_len: u32
+	alloc_bytes: u64
 end
 assert DecodedInput.SIZE == 32
 assert DecodedInput.ptr == 0
@@ -22,13 +20,13 @@ assert DecodedInput.bom_len == 20
 assert DecodedInput.alloc_bytes == 24
 
 struct PrescanState, layout=c
-    src: u64 // hydro: *const u8
-    limit: u64
-    pos: u64
-    name_kind: u32
-    val_start: u64
-    val_len: u64
-    aborted: u8 // hydro: bool
+	src: u64 // hydro: *const u8
+	limit: u64
+	pos: u64
+	name_kind: u32
+	val_start: u64
+	val_len: u64
+	aborted: u8 // hydro: bool
 end
 assert PrescanState.SIZE == 56
 assert PrescanState.src == 0
@@ -40,489 +38,483 @@ assert PrescanState.val_len == 40
 assert PrescanState.aborted == 48
 
 // hydro: function utf8_len(cp: u32): u32
-if_abi win64_x64
-    contract utf8_len
-        inputs    abi.arg0
-        outputs   abi.ret0
-        clobbers  abi.volatile_gp, flags
-        stack_net 0
-    end
+if_arch x86
+	contract utf8_len
+		inputs    abi.arg0
+		outputs   abi.ret0
+		clobbers  abi.volatile_gp, flags
+		stack_net 0
+	end
 else
-contract utf8_len
-    inputs    abi.arg0
-    outputs   abi.ret0
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
-    stack_net 0
-end
+	contract utf8_len
+		inputs    abi.arg0
+		outputs   abi.ret0
+		clobbers  x0, x1, x2, x3, x4, x5, x9, x10, flags
+		stack_net 0
+	end
 end
 // hydro: function utf8_encode_cp(cp_in: u32, dst: *u8): u32
-if_abi win64_x64
-    contract utf8_encode_cp
-        inputs    abi.arg0, abi.arg1
-        outputs   abi.ret0
-        clobbers  abi.volatile_gp, flags
-        stack_net 0
-    end
+if_arch x86
+	contract utf8_encode_cp
+		inputs    abi.arg0, abi.arg1
+		outputs   abi.ret0
+		clobbers  abi.volatile_gp, flags
+		stack_net 0
+	end
 else
-contract utf8_encode_cp
-    inputs    abi.arg0, abi.arg1
-    outputs   abi.ret0
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
-    stack_net 0
+	contract utf8_encode_cp
+		inputs    abi.arg0, abi.arg1
+		outputs   abi.ret0
+		clobbers  x0, x1, x2, x3, x4, x5, x9, x10, flags
+		stack_net 0
+	end
 end
-end
-if_abi win64_x64
-    contract _emit_cp
-        inputs    abi.arg0, abi.arg1, abi.arg2
-        outputs   abi.ret0
-        clobbers  abi.volatile_gp, flags
-        stack_net 0
-    end
+if_arch x86
+	contract _emit_cp
+		inputs    abi.arg0, abi.arg1, abi.arg2
+		outputs   abi.ret0
+		clobbers  abi.volatile_gp, flags
+		stack_net 0
+	end
 else
-contract _emit_cp
-    inputs    abi.arg0, abi.arg1, abi.arg2
-    outputs   abi.ret0
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
-    stack_net 0
-end
+	contract _emit_cp
+		inputs    abi.arg0, abi.arg1, abi.arg2
+		outputs   abi.ret0
+		clobbers  x0, x1, x2, x3, x4, x5, x9, x10, flags
+		stack_net 0
+	end
 end
 // hydro: function detect_bom(src: *const u8, len: u64): (u32, u32)
-if_abi win64_x64
-    contract detect_bom
-        inputs    abi.arg0, abi.arg1
-        outputs   abi.ret0, abi.ret1
-        clobbers  abi.volatile_gp, flags
-        stack_net 0
-    end
+if_arch x86
+	contract detect_bom
+		inputs    abi.arg0, abi.arg1
+		outputs   abi.ret0, abi.ret1
+		clobbers  abi.volatile_gp, flags
+		stack_net 0
+	end
 else
-contract detect_bom
-    inputs    abi.arg0, abi.arg1
-    outputs   abi.ret0, abi.ret1
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
-    stack_net 0
+	contract detect_bom
+		inputs    abi.arg0, abi.arg1
+		outputs   abi.ret0, abi.ret1
+		clobbers  x0, x1, x2, x3, x4, x5, x9, x10, flags
+		stack_net 0
+	end
 end
-end
-if_abi win64_x64
-    contract _is_ws
-        inputs    abi.arg0
-        outputs   abi.ret0
-        clobbers  abi.volatile_gp, flags
-        stack_net 0
-    end
+if_arch x86
+	contract _is_ws
+		inputs    abi.arg0
+		outputs   abi.ret0
+		clobbers  abi.volatile_gp, flags
+		stack_net 0
+	end
 else
-contract _is_ws
-    inputs    abi.arg0
-    outputs   abi.ret0
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
-    stack_net 0
+	contract _is_ws
+		inputs    abi.arg0
+		outputs   abi.ret0
+		clobbers  x0, x1, x2, x3, x4, x5, x9, x10, flags
+		stack_net 0
+	end
 end
-end
-if_abi win64_x64
-    contract _lower
-        inputs    abi.arg0
-        outputs   abi.ret0
-        clobbers  abi.volatile_gp, flags
-        stack_net 0
-    end
+if_arch x86
+	contract _lower
+		inputs    abi.arg0
+		outputs   abi.ret0
+		clobbers  abi.volatile_gp, flags
+		stack_net 0
+	end
 else
-contract _lower
-    inputs    abi.arg0
-    outputs   abi.ret0
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
-    stack_net 0
+	contract _lower
+		inputs    abi.arg0
+		outputs   abi.ret0
+		clobbers  x0, x1, x2, x3, x4, x5, x9, x10, flags
+		stack_net 0
+	end
 end
-end
-if_abi win64_x64
-    contract _eq_ci
-        inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
-        outputs   abi.ret0
-        clobbers  abi.volatile_gp, flags
-        stack_net 0
-    end
+if_arch x86
+	contract _eq_ci
+		inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+		outputs   abi.ret0
+		clobbers  abi.volatile_gp, flags
+		stack_net 0
+	end
 else
-contract _eq_ci
-    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
-    outputs   abi.ret0
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
-    stack_net 0
-end
+	contract _eq_ci
+		inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+		outputs   abi.ret0
+		clobbers  x0, x1, x2, x3, x4, x5, x9, x10, flags
+		stack_net 0
+	end
 end
 // hydro: function extract_meta_charset(val: *const u8, len: u64): u32
 contract extract_meta_charset
-    inputs    abi.arg0, abi.arg1
-    outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
+	inputs    abi.arg0, abi.arg1
+	outputs   abi.ret0
+	clobbers  abi.volatile_gp, flags
+	stack_net 0
 end
 // hydro: function get_xml_encoding(src: *const u8, len: u64): u32
 contract get_xml_encoding
-    inputs    abi.arg0, abi.arg1
-    outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
+	inputs    abi.arg0, abi.arg1
+	outputs   abi.ret0
+	clobbers  abi.volatile_gp, flags
+	stack_net 0
 end
-if_abi win64_x64
-    contract _prescan_get_attr
-        inputs    abi.arg0
-        outputs   abi.ret0
-        clobbers  abi.volatile_gp, flags
-        stack_net 0
-    end
+if_arch x86
+	contract _prescan_get_attr
+		inputs    abi.arg0
+		outputs   abi.ret0
+		clobbers  abi.volatile_gp, flags
+		stack_net 0
+	end
 else
-contract _prescan_get_attr
-    inputs    abi.arg0
-    outputs   abi.ret0
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
-    stack_net 0
+	contract _prescan_get_attr
+		inputs    abi.arg0
+		outputs   abi.ret0
+		clobbers  x0, x1, x2, x3, x4, x5, x9, x10, flags
+		stack_net 0
+	end
 end
-end
-if_abi win64_x64
-    contract _http_char
-        inputs    abi.arg0
-        outputs   abi.ret0
-        clobbers  abi.volatile_gp, flags
-        stack_net 0
-    end
+if_arch x86
+	contract _http_char
+		inputs    abi.arg0
+		outputs   abi.ret0
+		clobbers  abi.volatile_gp, flags
+		stack_net 0
+	end
 else
-contract _http_char
-    inputs    abi.arg0
-    outputs   abi.ret0
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
-    stack_net 0
+	contract _http_char
+		inputs    abi.arg0
+		outputs   abi.ret0
+		clobbers  x0, x1, x2, x3, x4, x5, x9, x10, flags
+		stack_net 0
+	end
 end
-end
-if_abi win64_x64
-    contract _content_char
-        inputs    abi.arg0
-        outputs   abi.ret0
-        clobbers  abi.volatile_gp, flags
-        stack_net 0
-    end
+if_arch x86
+	contract _content_char
+		inputs    abi.arg0
+		outputs   abi.ret0
+		clobbers  abi.volatile_gp, flags
+		stack_net 0
+	end
 else
-contract _content_char
-    inputs    abi.arg0
-    outputs   abi.ret0
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
-    stack_net 0
+	contract _content_char
+		inputs    abi.arg0
+		outputs   abi.ret0
+		clobbers  x0, x1, x2, x3, x4, x5, x9, x10, flags
+		stack_net 0
+	end
 end
-end
-if_abi win64_x64
-    contract _charset_char
-        inputs    abi.arg0
-        outputs   abi.ret0
-        clobbers  abi.volatile_gp, flags
-        stack_net 0
-    end
+if_arch x86
+	contract _charset_char
+		inputs    abi.arg0
+		outputs   abi.ret0
+		clobbers  abi.volatile_gp, flags
+		stack_net 0
+	end
 else
-contract _charset_char
-    inputs    abi.arg0
-    outputs   abi.ret0
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
-    stack_net 0
-end
+	contract _charset_char
+		inputs    abi.arg0
+		outputs   abi.ret0
+		clobbers  x0, x1, x2, x3, x4, x5, x9, x10, flags
+		stack_net 0
+	end
 end
 // hydro: function prescan_meta(doc: *dom.Doc, src: *const u8, len: u64): u32
 contract prescan_meta
-    inputs    abi.arg0, abi.arg1, abi.arg2
-    outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
+	inputs    abi.arg0, abi.arg1, abi.arg2
+	outputs   abi.ret0
+	clobbers  abi.volatile_gp, flags
+	stack_net 0
 end
 // hydro: function sniff(doc: *dom.Doc, src: *const u8, len: u64, transport_enc: u32): (u32, u32)
 contract sniff
-    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
-    outputs   abi.ret0, abi.ret1
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
+	inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+	outputs   abi.ret0, abi.ret1
+	clobbers  abi.volatile_gp, flags
+	stack_net 0
 end
-if_abi win64_x64
-    contract _is_all_ascii
-        inputs    abi.arg0, abi.arg1
-        outputs   abi.ret0
-        clobbers  abi.volatile_gp, flags
-        stack_net 0
-    end
+if_arch x86
+	contract _is_all_ascii
+		inputs    abi.arg0, abi.arg1
+		outputs   abi.ret0
+		clobbers  abi.volatile_gp, flags
+		stack_net 0
+	end
 else
-contract _is_all_ascii
-    inputs    abi.arg0, abi.arg1
-    outputs   abi.ret0
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
-    stack_net 0
+	contract _is_all_ascii
+		inputs    abi.arg0, abi.arg1
+		outputs   abi.ret0
+		clobbers  x0, x1, x2, x3, x4, x5, x9, x10, flags
+		stack_net 0
+	end
 end
-end
-if_abi win64_x64
-    contract _is_valid_utf8
-        inputs    abi.arg0, abi.arg1
-        outputs   abi.ret0
-        clobbers  abi.volatile_gp, flags
-        stack_net 0
-    end
+if_arch x86
+	contract _is_valid_utf8
+		inputs    abi.arg0, abi.arg1
+		outputs   abi.ret0
+		clobbers  abi.volatile_gp, flags
+		stack_net 0
+	end
 else
-contract _is_valid_utf8
-    inputs    abi.arg0, abi.arg1
-    outputs   abi.ret0
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
-    stack_net 0
+	contract _is_valid_utf8
+		inputs    abi.arg0, abi.arg1
+		outputs   abi.ret0
+		clobbers  x0, x1, x2, x3, x4, x5, x9, x10, flags
+		stack_net 0
+	end
 end
-end
-if_abi win64_x64
-    contract _decode_utf8
-        inputs    abi.arg0, abi.arg1, abi.arg2
-        outputs   abi.ret0
-        clobbers  abi.volatile_gp, flags
-        stack_net 0
-    end
+if_arch x86
+	contract _decode_utf8
+		inputs    abi.arg0, abi.arg1, abi.arg2
+		outputs   abi.ret0
+		clobbers  abi.volatile_gp, flags
+		stack_net 0
+	end
 else
-contract _decode_utf8
-    inputs    abi.arg0, abi.arg1, abi.arg2
-    outputs   abi.ret0
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
-    stack_net 0
-end
+	contract _decode_utf8
+		inputs    abi.arg0, abi.arg1, abi.arg2
+		outputs   abi.ret0
+		clobbers  x0, x1, x2, x3, x4, x5, x9, x10, flags
+		stack_net 0
+	end
 end
 contract _decode_single_byte
-    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
-    outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
+	inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+	outputs   abi.ret0
+	clobbers  abi.volatile_gp, flags
+	stack_net 0
 end
-if_abi win64_x64
-    contract _decode_utf16
-        inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
-        outputs   abi.ret0
-        clobbers  abi.volatile_gp, flags
-        stack_net 0
-    end
+if_arch x86
+	contract _decode_utf16
+		inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+		outputs   abi.ret0
+		clobbers  abi.volatile_gp, flags
+		stack_net 0
+	end
 else
-contract _decode_utf16
-    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
-    outputs   abi.ret0
-    clobbers  abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5, abi.ret0, abi.ret1, abi.t0, abi.t1, flags
-    stack_net 0
-end
+	contract _decode_utf16
+		inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+		outputs   abi.ret0
+		clobbers  x0, x1, x2, x3, x4, x5, x9, x10, flags
+		stack_net 0
+	end
 end
 contract _transcode
-    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
-    outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
+	inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+	outputs   abi.ret0
+	clobbers  abi.volatile_gp, flags
+	stack_net 0
 end
 // hydro: function decode_to_doc(doc: *dom.Doc, src: *const u8, len: u64, transport_enc: u32, out: *DecodedInput): u32
 if_abi win64_x64
-    contract decode_to_doc
-        inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
-        outputs   abi.ret0
-        clobbers  abi.volatile_gp, flags
-        stack_net 0
-    end
+	contract decode_to_doc
+		inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+		outputs   abi.ret0
+		clobbers  abi.volatile_gp, flags
+		stack_net 0
+	end
 else
-contract decode_to_doc
-    inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
-    outputs   abi.ret0
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
-end
+	contract decode_to_doc
+		inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
+		outputs   abi.ret0
+		clobbers  abi.volatile_gp, flags
+		stack_net 0
+	end
 end
 // hydro: function free_decoded(doc: *dom.Doc, di: *DecodedInput)
 contract free_decoded
-    inputs    abi.arg0, abi.arg1
-    outputs   none
-    clobbers  abi.volatile_gp, flags
-    stack_net 0
+	inputs    abi.arg0, abi.arg1
+	outputs   none
+	clobbers  abi.volatile_gp, flags
+	stack_net 0
 end
 region text
-// @hydro-local utf8_len cp u32 encoding.hydro 44 1 0 0 4 7
+// @hydro-local utf8_len cp u32 encoding.hydro 44 2 0 0 4 7
 // @loc encoding.hydro:44
 align 4
 utf8_len:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0
-        frame save abi.s0, align 16
-            r_s0 := a0
-            r_s0:32 := r_s0:32
-        // @loc encoding.hydro:45
-            movi @t0, 1114111
-            if r_s0 >u t0 then
-        // @loc encoding.hydro:46
-            r0 = 3
-            goto .L0
-            end
-        // @loc encoding.hydro:48
-            t0 = 55296
-            if r_s0 <u t0 then
-                goto .L1
-            end
-            t0 = 57343
-            if r_s0 >u t0 then
-                goto .L1
-            end
-        // @loc encoding.hydro:49
-            r0 = 3
-            goto .L0
-            .L1:
-        // @loc encoding.hydro:51
-            if r_s0 <u 128 then
-        // @loc encoding.hydro:52
-            r0 = 1
-            goto .L0
-            end
-        // @loc encoding.hydro:54
-            if r_s0 <u 2048 then
-        // @loc encoding.hydro:55
-            r0 = 2
-            goto .L0
-            end
-        // @loc encoding.hydro:57
-            movi @t0, 65536
-            if r_s0 <u t0 then
-        // @loc encoding.hydro:58
-            r0 = 3
-            goto .L0
-            end
-        // @loc encoding.hydro:60
-            r0 = 4
-        .L0:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s5 @ abi.arg0
+		r_s5:32 := r_s5:32
+		// @loc encoding.hydro:45
+		movi @t0, 1114111
+		if r_s5 >u t0 then
+			// @loc encoding.hydro:46
+			r0 = 3
+			goto .L0
+		end
+		// @loc encoding.hydro:48
+		t0 = 55296
+		if r_s5 <u t0 then
+			goto .L1
+		end
+		t0 = 57343
+		if r_s5 >u t0 then
+			goto .L1
+		end
+		// @loc encoding.hydro:49
+		r0 = 3
+		goto .L0
+		.L1:
+		// @loc encoding.hydro:51
+		if r_s5 <u 128 then
+			// @loc encoding.hydro:52
+			r0 = 1
+			goto .L0
+		end
+		// @loc encoding.hydro:54
+		if r_s5 <u 2048 then
+			// @loc encoding.hydro:55
+			r0 = 2
+			goto .L0
+		end
+		// @loc encoding.hydro:57
+		movi @t0, 65536
+		if r_s5 <u t0 then
+			// @loc encoding.hydro:58
+			r0 = 3
+			goto .L0
+		end
+		// @loc encoding.hydro:60
+		r0 = 4
+		.L0:
+		ret
+	end
 
-// @hydro-local utf8_encode_cp cp_in u32 encoding.hydro 63 1 0 0 4 7
-// @hydro-local utf8_encode_cp dst *u8 encoding.hydro 63 1 1 0 8 7
-// @hydro-local utf8_encode_cp cp u32 encoding.hydro 64 1 0 0 4 6
+// @hydro-local utf8_encode_cp cp_in u32 encoding.hydro 63 2 0 0 4 7
+// @hydro-local utf8_encode_cp dst *u8 encoding.hydro 63 2 1 0 8 7
+// @hydro-local utf8_encode_cp cp u32 encoding.hydro 64 2 3 0 4 6
 // @loc encoding.hydro:63
 align 4
 utf8_encode_cp:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1
-        frame save abi.s0, abi.s1, align 16
-            r_s0 := a0
-            r_s0:32 := r_s0:32
-            r_s1 := a1
-        // @loc encoding.hydro:64
-        // @loc encoding.hydro:65
-            movi @t0, 1114111
-            if r_s0 >u t0 then
-                goto .L4
-            end
-            t0 = 55296
-            if r_s0 <u t0 then
-                goto .L3
-            end
-            t0 = 57343
-            if r_s0 >u t0 then
-                goto .L3
-            end
-            .L4:
-        // @loc encoding.hydro:66
-            r_s0 = 65533
-            .L3:
-        // @loc encoding.hydro:68
-            if r_s0 <u 128 then
-        // @loc encoding.hydro:69
-            t0 := r_s0
-            t0 = zext8(t0)
-            mem8[r_s1] = t0
-        // @loc encoding.hydro:70
-            r0 = 1
-            goto .L2
-            end
-        // @loc encoding.hydro:72
-            if r_s0 <u 2048 then
-        // @loc encoding.hydro:73
-            t0 := r_s0
-            t0 >>= 6
-            t1 = 192
-            t0 |= t1
-            t0 = zext8(t0)
-            mem8[r_s1] = t0
-        // @loc encoding.hydro:74
-            t0 := r_s0
-            t0 &= 63
-            t0:32 := t0:32
-            t1 = 128
-            t0 |= t1
-            t0 = zext8(t0)
-            mem8[r_s1 + 1] = t0
-        // @loc encoding.hydro:75
-            r0 = 2
-            goto .L2
-            end
-        // @loc encoding.hydro:77
-            movi @t0, 65536
-            if r_s0 <u t0 then
-        // @loc encoding.hydro:78
-            t0 := r_s0
-            t0 >>= 12
-            t1 = 224
-            t0 |= t1
-            t0 = zext8(t0)
-            mem8[r_s1] = t0
-        // @loc encoding.hydro:79
-            t0 := r_s0
-            t0 >>= 6
-            t0 &= 63
-            t0:32 := t0:32
-            t1 = 128
-            t0 |= t1
-            t0 = zext8(t0)
-            mem8[r_s1 + 1] = t0
-        // @loc encoding.hydro:80
-            t0 := r_s0
-            t0 &= 63
-            t0:32 := t0:32
-            t1 = 128
-            t0 |= t1
-            t0 = zext8(t0)
-            mem8[r_s1 + 2] = t0
-        // @loc encoding.hydro:81
-            r0 = 3
-            goto .L2
-            end
-        // @loc encoding.hydro:83
-            t0 := r_s0
-            t0 >>= 18
-            t1 = 240
-            t0 |= t1
-            t0 = zext8(t0)
-            mem8[r_s1] = t0
-        // @loc encoding.hydro:84
-            t0 := r_s0
-            t0 >>= 12
-            t0 &= 63
-            t0:32 := t0:32
-            t1 = 128
-            t0 |= t1
-            t0 = zext8(t0)
-            mem8[r_s1 + 1] = t0
-        // @loc encoding.hydro:85
-            t0 := r_s0
-            t0 >>= 6
-            t0 &= 63
-            t0:32 := t0:32
-            t1 = 128
-            t0 |= t1
-            t0 = zext8(t0)
-            mem8[r_s1 + 2] = t0
-        // @loc encoding.hydro:86
-            t0 := r_s0
-            t0 &= 63
-            t0:32 := t0:32
-            t1 = 128
-            t0 |= t1
-            t0 = zext8(t0)
-            mem8[r_s1 + 3] = t0
-        // @loc encoding.hydro:87
-            r0 = 4
-        .L2:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s5 @ abi.arg0, r_s6 @ abi.arg1, r_s8 @ abi.arg3
+		r_s5:32 := r_s5:32
+		// @loc encoding.hydro:64
+		r_s8 := r_s5
+		// @loc encoding.hydro:65
+		movi @t0, 1114111
+		if r_s8 >u t0 then
+			goto .L4
+		end
+		t0 = 55296
+		if r_s8 <u t0 then
+			goto .L3
+		end
+		t0 = 57343
+		if r_s8 >u t0 then
+			goto .L3
+		end
+		.L4:
+		// @loc encoding.hydro:66
+		r_s8 = 65533
+		.L3:
+		// @loc encoding.hydro:68
+		if r_s8 <u 128 then
+			// @loc encoding.hydro:69
+			t0 := r_s8
+			t0 = zext8(t0)
+			mem8[r_s6] = t0
+			// @loc encoding.hydro:70
+			r0 = 1
+			goto .L2
+		end
+		// @loc encoding.hydro:72
+		if r_s8 <u 2048 then
+			// @loc encoding.hydro:73
+			t0 := r_s8
+			t0 >>= 6
+			t1 = 192
+			t0 |= t1
+			t0 = zext8(t0)
+			mem8[r_s6] = t0
+			// @loc encoding.hydro:74
+			t0 := r_s8
+			t0 &= 63
+			t0:32 := t0:32
+			t1 = 128
+			t0 |= t1
+			t0 = zext8(t0)
+			mem8[r_s6 + 1] = t0
+			// @loc encoding.hydro:75
+			r0 = 2
+			goto .L2
+		end
+		// @loc encoding.hydro:77
+		movi @t0, 65536
+		if r_s8 <u t0 then
+			// @loc encoding.hydro:78
+			t0 := r_s8
+			t0 >>= 12
+			t1 = 224
+			t0 |= t1
+			t0 = zext8(t0)
+			mem8[r_s6] = t0
+			// @loc encoding.hydro:79
+			t0 := r_s8
+			t0 >>= 6
+			t0 &= 63
+			t0:32 := t0:32
+			t1 = 128
+			t0 |= t1
+			t0 = zext8(t0)
+			mem8[r_s6 + 1] = t0
+			// @loc encoding.hydro:80
+			t0 := r_s8
+			t0 &= 63
+			t0:32 := t0:32
+			t1 = 128
+			t0 |= t1
+			t0 = zext8(t0)
+			mem8[r_s6 + 2] = t0
+			// @loc encoding.hydro:81
+			r0 = 3
+			goto .L2
+		end
+		// @loc encoding.hydro:83
+		t0 := r_s8
+		t0 >>= 18
+		t1 = 240
+		t0 |= t1
+		t0 = zext8(t0)
+		mem8[r_s6] = t0
+		// @loc encoding.hydro:84
+		t0 := r_s8
+		t0 >>= 12
+		t0 &= 63
+		t0:32 := t0:32
+		t1 = 128
+		t0 |= t1
+		t0 = zext8(t0)
+		mem8[r_s6 + 1] = t0
+		// @loc encoding.hydro:85
+		t0 := r_s8
+		t0 >>= 6
+		t0 &= 63
+		t0:32 := t0:32
+		t1 = 128
+		t0 |= t1
+		t0 = zext8(t0)
+		mem8[r_s6 + 2] = t0
+		// @loc encoding.hydro:86
+		t0 := r_s8
+		t0 &= 63
+		t0:32 := t0:32
+		t1 = 128
+		t0 |= t1
+		t0 = zext8(t0)
+		mem8[r_s6 + 3] = t0
+		// @loc encoding.hydro:87
+		r0 = 4
+		.L2:
+		ret
+	end
 
 // @hydro-local _emit_cp dst *u8 encoding.hydro 91 1 0 0 8 7
 // @hydro-local _emit_cp pos u64 encoding.hydro 91 1 2 0 8 7
@@ -530,268 +522,259 @@ utf8_encode_cp:
 // @loc encoding.hydro:91
 align 4
 _emit_cp:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, align 16
-            r_s0 := a0
-            r_s2 := a1
-            r_s1 := a2
-            r_s1:32 := r_s1:32
-        // @loc encoding.hydro:92
-            t0 := r_s0
-            if t0 == 0 then
-        // @loc encoding.hydro:93
-            movi @t0, 1114111
-            if r_s1 >u t0 then
-            t0 = 3
-            goto .L6
-            end
-            t0 = 55296
-            if r_s1 <u t0 then
-                goto .L7
-            end
-            t0 = 57343
-            if r_s1 >u t0 then
-                goto .L7
-            end
-            t0 = 3
-            goto .L6
-            .L7:
-            if r_s1 <u 128 then
-            t0 = 1
-            goto .L6
-            end
-            if r_s1 <u 2048 then
-            t0 = 2
-            goto .L6
-            end
-            movi @t0, 65536
-            if r_s1 <u t0 then
-            t0 = 3
-            goto .L6
-            end
-            t0 = 4
-            .L6:
-            r0 := t0
-            goto .L5
-            end
-        // @loc encoding.hydro:95
-            a0 := r_s1
-            t0 := r_s0
-            t0 += r_s2
-            a1 := t0
-            invoke utf8_encode_cp
-        .L5:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, align 16
+			r_s0 := a0
+			r_s2 := a1
+			r_s1 := a2
+			r_s1:32 := r_s1:32
+			// @loc encoding.hydro:92
+			t0 := r_s0
+			if t0 == 0 then
+				// @loc encoding.hydro:93
+				movi @t0, 1114111
+				if r_s1 >u t0 then
+					t0 = 3
+					goto .L6
+				end
+				t0 = 55296
+				if r_s1 <u t0 then
+					goto .L7
+				end
+				t0 = 57343
+				if r_s1 >u t0 then
+					goto .L7
+				end
+				t0 = 3
+				goto .L6
+				.L7:
+				if r_s1 <u 128 then
+					t0 = 1
+					goto .L6
+				end
+				if r_s1 <u 2048 then
+					t0 = 2
+					goto .L6
+				end
+				movi @t0, 65536
+				if r_s1 <u t0 then
+					t0 = 3
+					goto .L6
+				end
+				t0 = 4
+				.L6:
+				r0 := t0
+				goto .L5
+			end
+			// @loc encoding.hydro:95
+			a0 := r_s1
+			t0 := r_s0
+			t0 += r_s2
+			a1 := t0
+			invoke utf8_encode_cp
+			.L5:
+		end
+		ret
+	end
 
-// @hydro-local detect_bom src const*u8 encoding.hydro 102 1 0 0 8 7
-// @hydro-local detect_bom len u64 encoding.hydro 102 1 1 0 8 7
+// @hydro-local detect_bom src const*u8 encoding.hydro 102 2 0 0 8 7
+// @hydro-local detect_bom len u64 encoding.hydro 102 2 1 0 8 7
 // @loc encoding.hydro:102
 align 4
 detect_bom:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1
-        frame save abi.s0, abi.s1, locals(e0: u64), align 16
-            r_s0 := a0
-            r_s1 := a1
-        // @loc encoding.hydro:103
-            if r_s1 >=u 3 then
-        // @loc encoding.hydro:104
-            t0 = mem8[r_s0]
-            if t0 ~= 239 then
-                goto .L9
-            end
-            t0 = mem8[r_s0 + 1]
-            if t0 ~= 187 then
-                goto .L9
-            end
-            t0 = mem8[r_s0 + 2]
-            if t0 ~= 191 then
-                goto .L9
-            end
-        // @loc encoding.hydro:105
-            t0 = 1
-            mem64[stack + frame.e0] = t0
-            t0 = 3
-            r1 := t0
-            r0 = mem64[stack + frame.e0]
-            goto .L8
-            .L9:
-            end
-        // @loc encoding.hydro:108
-            if r_s1 >=u 2 then
-        // @loc encoding.hydro:109
-            t0 = mem8[r_s0]
-            if t0 ~= 254 then
-                goto .L10
-            end
-            t0 = mem8[r_s0 + 1]
-            if t0 ~= 255 then
-                goto .L10
-            end
-        // @loc encoding.hydro:110
-            t0 = 3
-            mem64[stack + frame.e0] = t0
-            t0 = 2
-            r1 := t0
-            r0 = mem64[stack + frame.e0]
-            goto .L8
-            .L10:
-        // @loc encoding.hydro:112
-            t0 = mem8[r_s0]
-            if t0 ~= 255 then
-                goto .L11
-            end
-            t0 = mem8[r_s0 + 1]
-            if t0 ~= 254 then
-                goto .L11
-            end
-        // @loc encoding.hydro:113
-            t0 = 2
-            mem64[stack + frame.e0] = t0
-            t0 = 2
-            r1 := t0
-            r0 = mem64[stack + frame.e0]
-            goto .L8
-            .L11:
-            end
-        // @loc encoding.hydro:116
-            t0 = 0
-            mem64[stack + frame.e0] = t0
-            t0 = 0
-            r1 := t0
-            r0 = mem64[stack + frame.e0]
-        .L8:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s5 @ abi.arg0, r_s6 @ abi.arg1
+		frame locals(e0: u64), align 16
+			// @loc encoding.hydro:103
+			if r_s6 >=u 3 then
+				// @loc encoding.hydro:104
+				t0 = mem8[r_s5]
+				if t0 ~= 239 then
+					goto .L9
+				end
+				t0 = mem8[r_s5 + 1]
+				if t0 ~= 187 then
+					goto .L9
+				end
+				t0 = mem8[r_s5 + 2]
+				if t0 ~= 191 then
+					goto .L9
+				end
+				// @loc encoding.hydro:105
+				t0 = 1
+				mem64[stack + frame.e0] = t0
+				t0 = 3
+				r1 := t0
+				r0 = mem64[stack + frame.e0]
+				goto .L8
+				.L9:
+			end
+			// @loc encoding.hydro:108
+			if r_s6 >=u 2 then
+				// @loc encoding.hydro:109
+				t0 = mem8[r_s5]
+				if t0 ~= 254 then
+					goto .L10
+				end
+				t0 = mem8[r_s5 + 1]
+				if t0 ~= 255 then
+					goto .L10
+				end
+				// @loc encoding.hydro:110
+				t0 = 3
+				mem64[stack + frame.e0] = t0
+				t0 = 2
+				r1 := t0
+				r0 = mem64[stack + frame.e0]
+				goto .L8
+				.L10:
+				// @loc encoding.hydro:112
+				t0 = mem8[r_s5]
+				if t0 ~= 255 then
+					goto .L11
+				end
+				t0 = mem8[r_s5 + 1]
+				if t0 ~= 254 then
+					goto .L11
+				end
+				// @loc encoding.hydro:113
+				t0 = 2
+				mem64[stack + frame.e0] = t0
+				t0 = 2
+				r1 := t0
+				r0 = mem64[stack + frame.e0]
+				goto .L8
+				.L11:
+			end
+			// @loc encoding.hydro:116
+			t0 = 0
+			mem64[stack + frame.e0] = t0
+			t0 = 0
+			r1 := t0
+			r0 = mem64[stack + frame.e0]
+			.L8:
+		end
+		ret
+	end
 
-// @hydro-local _is_ws b u8 encoding.hydro 123 1 0 0 1 7
+// @hydro-local _is_ws b u8 encoding.hydro 123 2 0 0 1 7
 // @loc encoding.hydro:123
 align 4
 _is_ws:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0
-        frame save abi.s0, align 16
-            r_s0 := a0
-            r_s0 = zext8(r_s0)
-        // @loc encoding.hydro:124
-            t0 := r_s0
-            t1 = 9
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, eq
-            elseif_arch x86
-                cmp @t0, @t1
-                sete r10b
-                movzx @t0:32, r10b
-            end
-            if t0 ~= 0 then
-                goto .L16
-            end
-            t0 := r_s0
-            t1 = 10
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, eq
-            elseif_arch x86
-                cmp @t0, @t1
-                sete r10b
-                movzx @t0:32, r10b
-            end
-            .L16:
-            if t0 ~= 0 then
-                goto .L15
-            end
-            t0 := r_s0
-            t1 = 12
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, eq
-            elseif_arch x86
-                cmp @t0, @t1
-                sete r10b
-                movzx @t0:32, r10b
-            end
-            .L15:
-            if t0 ~= 0 then
-                goto .L14
-            end
-            t0 := r_s0
-            t1 = 13
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, eq
-            elseif_arch x86
-                cmp @t0, @t1
-                sete r10b
-                movzx @t0:32, r10b
-            end
-            .L14:
-            if t0 ~= 0 then
-                goto .L13
-            end
-            t0 := r_s0
-            t1 = 32
-            if_arch aarch64
-                cmp @t0, @t1
-                cset @t0:32, eq
-            elseif_arch x86
-                cmp @t0, @t1
-                sete r10b
-                movzx @t0:32, r10b
-            end
-            .L13:
-            r0 := t0
-        .L12:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s5 @ abi.arg0
+		r_s5 = zext8(r_s5)
+		// @loc encoding.hydro:124
+		t0 := r_s5
+		t1 = 9
+		if_arch aarch64
+			cmp @t0, @t1
+			cset @t0:32, eq
+		elseif_arch x86
+			cmp @t0, @t1
+			sete r10b
+			movzx @t0:32, r10b
+		end
+		if t0 ~= 0 then
+			goto .L16
+		end
+		t0 := r_s5
+		t1 = 10
+		if_arch aarch64
+			cmp @t0, @t1
+			cset @t0:32, eq
+		elseif_arch x86
+			cmp @t0, @t1
+			sete r10b
+			movzx @t0:32, r10b
+		end
+		.L16:
+		if t0 ~= 0 then
+			goto .L15
+		end
+		t0 := r_s5
+		t1 = 12
+		if_arch aarch64
+			cmp @t0, @t1
+			cset @t0:32, eq
+		elseif_arch x86
+			cmp @t0, @t1
+			sete r10b
+			movzx @t0:32, r10b
+		end
+		.L15:
+		if t0 ~= 0 then
+			goto .L14
+		end
+		t0 := r_s5
+		t1 = 13
+		if_arch aarch64
+			cmp @t0, @t1
+			cset @t0:32, eq
+		elseif_arch x86
+			cmp @t0, @t1
+			sete r10b
+			movzx @t0:32, r10b
+		end
+		.L14:
+		if t0 ~= 0 then
+			goto .L13
+		end
+		t0 := r_s5
+		t1 = 32
+		if_arch aarch64
+			cmp @t0, @t1
+			cset @t0:32, eq
+		elseif_arch x86
+			cmp @t0, @t1
+			sete r10b
+			movzx @t0:32, r10b
+		end
+		.L13:
+		r0 := t0
+		.L12:
+		ret
+	end
 
-// @hydro-local _lower b u8 encoding.hydro 127 1 0 0 1 7
+// @hydro-local _lower b u8 encoding.hydro 127 2 0 0 1 7
 // @loc encoding.hydro:127
 align 4
 _lower:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0
-        frame save abi.s0, align 16
-            r_s0 := a0
-            r_s0 = zext8(r_s0)
-        // @loc encoding.hydro:128
-            if r_s0 <u 65 then
-                goto .L18
-            end
-            if r_s0 >u 90 then
-                goto .L18
-            end
-        // @loc encoding.hydro:129
-            t0 := r_s0
-            t0 += 32
-            t0 = zext8(t0)
-            t0 = zext8(t0)
-            r0 := t0
-            goto .L17
-            .L18:
-        // @loc encoding.hydro:131
-            r0 := r_s0
-        .L17:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s5 @ abi.arg0
+		r_s5 = zext8(r_s5)
+		// @loc encoding.hydro:128
+		if r_s5 <u 65 then
+			goto .L18
+		end
+		if r_s5 >u 90 then
+			goto .L18
+		end
+		// @loc encoding.hydro:129
+		t0 := r_s5
+		t0 += 32
+		t0 = zext8(t0)
+		r0 := t0
+		goto .L17
+		.L18:
+		// @loc encoding.hydro:131
+		r0 := r_s5
+		.L17:
+		ret
+	end
 
 // @hydro-local _eq_ci src const*u8 encoding.hydro 134 1 2 0 8 7
 // @hydro-local _eq_ci len u64 encoding.hydro 134 1 1 0 8 7
@@ -801,66 +784,65 @@ _lower:
 // @loc encoding.hydro:134
 align 4
 _eq_ci:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(e0: u64), align 16
-            r_s2 := a0
-            r_s1 := a1
-            r_s3 := a2
-            r_s0 := a3
-        // @loc encoding.hydro:135
-            if r_s1 ~= r_s0 then
-        // @loc encoding.hydro:136
-            r0 = 0
-            goto .L19
-            end
-        // @loc encoding.hydro:138
-            r_s0 = 0
-        // @loc encoding.hydro:139
-            .L20:
-            if r_s0 >=u r_s1 then
-                goto .L21
-            end
-        // @loc encoding.hydro:140
-            t0 = mem8[r_s2 + r_s0]
-            mem64[stack + frame.e0] = t0
-            if t0 <u 65 then
-                goto .L23
-            end
-            t0 = mem64[stack + frame.e0]
-            if t0 >u 90 then
-                goto .L23
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 32
-            t0 = zext8(t0)
-            t0 = zext8(t0)
-            goto .L22
-            .L23:
-            t0 = mem64[stack + frame.e0]
-            .L22:
-            mem64[stack + frame.e0] = t0
-            t0 = mem8[r_s3 + r_s0]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            if t0 ~= t1 then
-        // @loc encoding.hydro:141
-            r0 = 0
-            goto .L19
-            end
-        // @loc encoding.hydro:143
-            r_s0 += 1
-            goto .L20
-            .L21:
-        // @loc encoding.hydro:145
-            r0 = 1
-        .L19:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, locals(e0: u64), align 16
+			r_s2 := a0
+			r_s1 := a1
+			r_s3 := a2
+			r_s0 := a3
+			// @loc encoding.hydro:135
+			if r_s1 ~= r_s0 then
+				// @loc encoding.hydro:136
+				r0 = 0
+				goto .L19
+			end
+			// @loc encoding.hydro:138
+			r_s0 = 0
+			// @loc encoding.hydro:139
+			.L20:
+			if r_s0 >=u r_s1 then
+				goto .L21
+			end
+			// @loc encoding.hydro:140
+			t0 = mem8[r_s2 + r_s0]
+			mem64[stack + frame.e0] = t0
+			if t0 <u 65 then
+				goto .L23
+			end
+			t0 = mem64[stack + frame.e0]
+			if t0 >u 90 then
+				goto .L23
+			end
+			t0 = mem64[stack + frame.e0]
+			t0 += 32
+			t0 = zext8(t0)
+			goto .L22
+			.L23:
+			t0 = mem64[stack + frame.e0]
+			.L22:
+			mem64[stack + frame.e0] = t0
+			t0 = mem8[r_s3 + r_s0]
+			t1 := t0
+			t0 = mem64[stack + frame.e0]
+			if t0 ~= t1 then
+				// @loc encoding.hydro:141
+				r0 = 0
+				goto .L19
+			end
+			// @loc encoding.hydro:143
+			r_s0 += 1
+			goto .L20
+			.L21:
+			// @loc encoding.hydro:145
+			r0 = 1
+			.L19:
+		end
+		ret
+	end
 
 // @hydro-local extract_meta_charset val const*u8 encoding.hydro 152 1 1 0 8 7
 // @hydro-local extract_meta_charset len u64 encoding.hydro 152 1 3 0 8 7
@@ -876,408 +858,401 @@ _eq_ci:
 // @loc encoding.hydro:152
 align 4
 extract_meta_charset:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l6: u64, e0: u64), align 16
-            r_s1 := a0
-            r_s3 := a1
-        // @loc encoding.hydro:153
-            r_s0 = 0
-        // @loc encoding.hydro:154
-            .L25:
-            if r_s0 >=u r_s3 then
-                goto .L26
-            end
-        // @loc encoding.hydro:156
-            movi @r_s4, 18446744073709551615
-        // @loc encoding.hydro:157
-            r_s2 := r_s0
-        // @loc encoding.hydro:158
-            .L27:
-            t0 := r_s2
-            t0 += 7
-            if t0 >u r_s3 then
-                goto .L28
-            end
-        // @loc encoding.hydro:159
-            t0 = mem8[r_s1 + r_s2]
-            mem64[stack + frame.e0] = t0
-            if t0 <u 65 then
-                goto .L31
-            end
-            t0 = mem64[stack + frame.e0]
-            if t0 >u 90 then
-                goto .L31
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 32
-            t0 = zext8(t0)
-            t0 = zext8(t0)
-            goto .L30
-            .L31:
-            t0 = mem64[stack + frame.e0]
-            .L30:
-            if t0 ~= 99 then
-                goto .L29
-            end
-            t0 := r_s2
-            t0 += 1
-            t0 = mem8[r_s1 + t0]
-            mem64[stack + frame.e0] = t0
-            if t0 <u 65 then
-                goto .L33
-            end
-            t0 = mem64[stack + frame.e0]
-            if t0 >u 90 then
-                goto .L33
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 32
-            t0 = zext8(t0)
-            t0 = zext8(t0)
-            goto .L32
-            .L33:
-            t0 = mem64[stack + frame.e0]
-            .L32:
-            if t0 ~= 104 then
-                goto .L29
-            end
-            t0 := r_s2
-            t0 += 2
-            t0 = mem8[r_s1 + t0]
-            mem64[stack + frame.e0] = t0
-            if t0 <u 65 then
-                goto .L35
-            end
-            t0 = mem64[stack + frame.e0]
-            if t0 >u 90 then
-                goto .L35
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 32
-            t0 = zext8(t0)
-            t0 = zext8(t0)
-            goto .L34
-            .L35:
-            t0 = mem64[stack + frame.e0]
-            .L34:
-            if t0 ~= 97 then
-                goto .L29
-            end
-            t0 := r_s2
-            t0 += 3
-            t0 = mem8[r_s1 + t0]
-            mem64[stack + frame.e0] = t0
-            if t0 <u 65 then
-                goto .L37
-            end
-            t0 = mem64[stack + frame.e0]
-            if t0 >u 90 then
-                goto .L37
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 32
-            t0 = zext8(t0)
-            t0 = zext8(t0)
-            goto .L36
-            .L37:
-            t0 = mem64[stack + frame.e0]
-            .L36:
-            if t0 ~= 114 then
-                goto .L29
-            end
-            t0 := r_s2
-            t0 += 4
-            t0 = mem8[r_s1 + t0]
-            mem64[stack + frame.e0] = t0
-            if t0 <u 65 then
-                goto .L39
-            end
-            t0 = mem64[stack + frame.e0]
-            if t0 >u 90 then
-                goto .L39
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 32
-            t0 = zext8(t0)
-            t0 = zext8(t0)
-            goto .L38
-            .L39:
-            t0 = mem64[stack + frame.e0]
-            .L38:
-            if t0 ~= 115 then
-                goto .L29
-            end
-            t0 := r_s2
-            t0 += 5
-            t0 = mem8[r_s1 + t0]
-            mem64[stack + frame.e0] = t0
-            if t0 <u 65 then
-                goto .L41
-            end
-            t0 = mem64[stack + frame.e0]
-            if t0 >u 90 then
-                goto .L41
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 32
-            t0 = zext8(t0)
-            t0 = zext8(t0)
-            goto .L40
-            .L41:
-            t0 = mem64[stack + frame.e0]
-            .L40:
-            if t0 ~= 101 then
-                goto .L29
-            end
-            t0 := r_s2
-            t0 += 6
-            t0 = mem8[r_s1 + t0]
-            mem64[stack + frame.e0] = t0
-            if t0 <u 65 then
-                goto .L43
-            end
-            t0 = mem64[stack + frame.e0]
-            if t0 >u 90 then
-                goto .L43
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 32
-            t0 = zext8(t0)
-            t0 = zext8(t0)
-            goto .L42
-            .L43:
-            t0 = mem64[stack + frame.e0]
-            .L42:
-            if t0 ~= 116 then
-                goto .L29
-            end
-        // @loc encoding.hydro:163
-            t0 := r_s2
-            r_s4 := t0
-        // @loc encoding.hydro:164
-            goto .L28
-            .L29:
-        // @loc encoding.hydro:166
-            r_s2 += 1
-            goto .L27
-            .L28:
-        // @loc encoding.hydro:168
-            if r_s4 <s 0 then
-        // @loc encoding.hydro:169
-            r0 = 0
-            goto .L24
-            end
-        // @loc encoding.hydro:171
-            t0 := r_s4
-            t0 += 7
-            r_s0 := t0
-        // @loc encoding.hydro:173
-            .L44:
-            if r_s0 >=u r_s3 then
-                goto .L45
-            end
-            t0 = mem8[r_s1 + r_s0]
-            mem64[stack + frame.e0] = t0
-            if t0 == 9 then
-                goto .L46
-            end
-            t0 = mem64[stack + frame.e0]
-            if t0 == 10 then
-                goto .L46
-            end
-            t0 = mem64[stack + frame.e0]
-            if t0 == 12 then
-                goto .L46
-            end
-            t0 = mem64[stack + frame.e0]
-            if t0 == 13 then
-                goto .L46
-            end
-            t0 = mem64[stack + frame.e0]
-            if t0 ~= 32 then
-                goto .L45
-            end
-            .L46:
-        // @loc encoding.hydro:174
-            r_s0 += 1
-            goto .L44
-            .L45:
-        // @loc encoding.hydro:176
-            if r_s0 >=u r_s3 then
-        // @loc encoding.hydro:177
-            r0 = 0
-            goto .L24
-            end
-        // @loc encoding.hydro:179
-            t0 = mem8[r_s1 + r_s0]
-            if t0 ~= 61 then
-        // @loc encoding.hydro:181
-            goto .L25
-            end
-        // @loc encoding.hydro:183
-            r_s0 += 1
-        // @loc encoding.hydro:184
-            .L47:
-            if r_s0 >=u r_s3 then
-                goto .L48
-            end
-            t0 = mem8[r_s1 + r_s0]
-            mem64[stack + frame.e0] = t0
-            if t0 == 9 then
-                goto .L49
-            end
-            t0 = mem64[stack + frame.e0]
-            if t0 == 10 then
-                goto .L49
-            end
-            t0 = mem64[stack + frame.e0]
-            if t0 == 12 then
-                goto .L49
-            end
-            t0 = mem64[stack + frame.e0]
-            if t0 == 13 then
-                goto .L49
-            end
-            t0 = mem64[stack + frame.e0]
-            if t0 ~= 32 then
-                goto .L48
-            end
-            .L49:
-        // @loc encoding.hydro:185
-            r_s0 += 1
-            goto .L47
-            .L48:
-        // @loc encoding.hydro:187
-            if r_s0 >=u r_s3 then
-        // @loc encoding.hydro:188
-            r0 = 0
-            goto .L24
-            end
-        // @loc encoding.hydro:190
-            t0 = mem8[r_s1 + r_s0]
-            r_s2 := t0
-        // @loc encoding.hydro:191
-            if r_s2 == 34 then
-                goto .L51
-            end
-            if r_s2 ~= 39 then
-                goto .L50
-            end
-            .L51:
-        // @loc encoding.hydro:192
-            t0 := r_s2
-            mem64[stack + frame.l6] = t0
-        // @loc encoding.hydro:193
-            movi @r_s4, 18446744073709551615
-        // @loc encoding.hydro:194
-            t0 := r_s0
-            t0 += 1
-            r_s2 := t0
-        // @loc encoding.hydro:195
-            .L52:
-            if r_s2 >=u r_s3 then
-                goto .L53
-            end
-        // @loc encoding.hydro:196
-            t0 = mem8[r_s1 + r_s2]
-            t1 = mem64[stack + frame.l6]
-            if t0 == t1 then
-        // @loc encoding.hydro:197
-            t0 := r_s2
-            r_s4 := t0
-        // @loc encoding.hydro:198
-            goto .L53
-            end
-        // @loc encoding.hydro:200
-            r_s2 += 1
-            goto .L52
-            .L53:
-        // @loc encoding.hydro:202
-            if r_s4 <s 0 then
-        // @loc encoding.hydro:203
-            r0 = 0
-            goto .L24
-            end
-        // @loc encoding.hydro:205
-            t0 := r_s1
-            t0 += r_s0
-            t0 += 1
-            a0 := t0
-            t0 := r_s4
-            mem64[stack + frame.e0] = t0
-            t0 := r_s0
-            t0 += 1
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            t0 -= t1
-            a1 := t0
-            invoke tables.encoding_lookup
-            t0 := r0
-            t0:32 := t0:32
-            r0 := t0
-            goto .L24
-            .L50:
-        // @loc encoding.hydro:207
-            r_s4 := r_s0
-        // @loc encoding.hydro:208
-            .L54:
-            if r_s0 >=u r_s3 then
-                goto .L55
-            end
-        // @loc encoding.hydro:209
-            t0 = mem8[r_s1 + r_s0]
-            r_s2 := t0
-        // @loc encoding.hydro:210
-            if r_s2 == 9 then
-                goto .L57
-            end
-            if r_s2 == 10 then
-                goto .L57
-            end
-            if r_s2 == 12 then
-                goto .L57
-            end
-            if r_s2 == 13 then
-                goto .L57
-            end
-            if r_s2 == 32 then
-                goto .L57
-            end
-            if r_s2 ~= 59 then
-                goto .L56
-            end
-            .L57:
-        // @loc encoding.hydro:211
-            goto .L55
-            .L56:
-        // @loc encoding.hydro:213
-            r_s0 += 1
-            goto .L54
-            .L55:
-        // @loc encoding.hydro:215
-            t0 := r_s1
-            t0 += r_s4
-            a0 := t0
-            t0 := r_s0
-            t0 -= r_s4
-            a1 := t0
-            invoke tables.encoding_lookup
-            t0 := r0
-            t0:32 := t0:32
-            r0 := t0
-            goto .L24
-            goto .L25
-            .L26:
-        // @loc encoding.hydro:217
-            r0 = 0
-        .L24:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l6: u64, e0: u64), align 16
+			r_s1 := a0
+			r_s3 := a1
+			// @loc encoding.hydro:153
+			r_s0 = 0
+			// @loc encoding.hydro:154
+			.L25:
+			if r_s0 >=u r_s3 then
+				goto .L26
+			end
+			// @loc encoding.hydro:156
+			movi @r_s4, 18446744073709551615
+			// @loc encoding.hydro:157
+			r_s2 := r_s0
+			// @loc encoding.hydro:158
+			.L27:
+			t0 := r_s2
+			t0 += 7
+			if t0 >u r_s3 then
+				goto .L28
+			end
+			// @loc encoding.hydro:159
+			t0 = mem8[r_s1 + r_s2]
+			mem64[stack + frame.e0] = t0
+			if t0 <u 65 then
+				goto .L31
+			end
+			t0 = mem64[stack + frame.e0]
+			if t0 >u 90 then
+				goto .L31
+			end
+			t0 = mem64[stack + frame.e0]
+			t0 += 32
+			t0 = zext8(t0)
+			goto .L30
+			.L31:
+			t0 = mem64[stack + frame.e0]
+			.L30:
+			if t0 ~= 99 then
+				goto .L29
+			end
+			t0 := r_s2
+			t0 += 1
+			t0 = mem8[r_s1 + t0]
+			mem64[stack + frame.e0] = t0
+			if t0 <u 65 then
+				goto .L33
+			end
+			t0 = mem64[stack + frame.e0]
+			if t0 >u 90 then
+				goto .L33
+			end
+			t0 = mem64[stack + frame.e0]
+			t0 += 32
+			t0 = zext8(t0)
+			goto .L32
+			.L33:
+			t0 = mem64[stack + frame.e0]
+			.L32:
+			if t0 ~= 104 then
+				goto .L29
+			end
+			t0 := r_s2
+			t0 += 2
+			t0 = mem8[r_s1 + t0]
+			mem64[stack + frame.e0] = t0
+			if t0 <u 65 then
+				goto .L35
+			end
+			t0 = mem64[stack + frame.e0]
+			if t0 >u 90 then
+				goto .L35
+			end
+			t0 = mem64[stack + frame.e0]
+			t0 += 32
+			t0 = zext8(t0)
+			goto .L34
+			.L35:
+			t0 = mem64[stack + frame.e0]
+			.L34:
+			if t0 ~= 97 then
+				goto .L29
+			end
+			t0 := r_s2
+			t0 += 3
+			t0 = mem8[r_s1 + t0]
+			mem64[stack + frame.e0] = t0
+			if t0 <u 65 then
+				goto .L37
+			end
+			t0 = mem64[stack + frame.e0]
+			if t0 >u 90 then
+				goto .L37
+			end
+			t0 = mem64[stack + frame.e0]
+			t0 += 32
+			t0 = zext8(t0)
+			goto .L36
+			.L37:
+			t0 = mem64[stack + frame.e0]
+			.L36:
+			if t0 ~= 114 then
+				goto .L29
+			end
+			t0 := r_s2
+			t0 += 4
+			t0 = mem8[r_s1 + t0]
+			mem64[stack + frame.e0] = t0
+			if t0 <u 65 then
+				goto .L39
+			end
+			t0 = mem64[stack + frame.e0]
+			if t0 >u 90 then
+				goto .L39
+			end
+			t0 = mem64[stack + frame.e0]
+			t0 += 32
+			t0 = zext8(t0)
+			goto .L38
+			.L39:
+			t0 = mem64[stack + frame.e0]
+			.L38:
+			if t0 ~= 115 then
+				goto .L29
+			end
+			t0 := r_s2
+			t0 += 5
+			t0 = mem8[r_s1 + t0]
+			mem64[stack + frame.e0] = t0
+			if t0 <u 65 then
+				goto .L41
+			end
+			t0 = mem64[stack + frame.e0]
+			if t0 >u 90 then
+				goto .L41
+			end
+			t0 = mem64[stack + frame.e0]
+			t0 += 32
+			t0 = zext8(t0)
+			goto .L40
+			.L41:
+			t0 = mem64[stack + frame.e0]
+			.L40:
+			if t0 ~= 101 then
+				goto .L29
+			end
+			t0 := r_s2
+			t0 += 6
+			t0 = mem8[r_s1 + t0]
+			mem64[stack + frame.e0] = t0
+			if t0 <u 65 then
+				goto .L43
+			end
+			t0 = mem64[stack + frame.e0]
+			if t0 >u 90 then
+				goto .L43
+			end
+			t0 = mem64[stack + frame.e0]
+			t0 += 32
+			t0 = zext8(t0)
+			goto .L42
+			.L43:
+			t0 = mem64[stack + frame.e0]
+			.L42:
+			if t0 ~= 116 then
+				goto .L29
+			end
+			// @loc encoding.hydro:163
+			t0 := r_s2
+			r_s4 := t0
+			// @loc encoding.hydro:164
+			goto .L28
+			.L29:
+			// @loc encoding.hydro:166
+			r_s2 += 1
+			goto .L27
+			.L28:
+			// @loc encoding.hydro:168
+			if r_s4 <s 0 then
+				// @loc encoding.hydro:169
+				r0 = 0
+				goto .L24
+			end
+			// @loc encoding.hydro:171
+			t0 := r_s4
+			t0 += 7
+			r_s0 := t0
+			// @loc encoding.hydro:173
+			.L44:
+			if r_s0 >=u r_s3 then
+				goto .L45
+			end
+			t0 = mem8[r_s1 + r_s0]
+			mem64[stack + frame.e0] = t0
+			if t0 == 9 then
+				goto .L46
+			end
+			t0 = mem64[stack + frame.e0]
+			if t0 == 10 then
+				goto .L46
+			end
+			t0 = mem64[stack + frame.e0]
+			if t0 == 12 then
+				goto .L46
+			end
+			t0 = mem64[stack + frame.e0]
+			if t0 == 13 then
+				goto .L46
+			end
+			t0 = mem64[stack + frame.e0]
+			if t0 ~= 32 then
+				goto .L45
+			end
+			.L46:
+			// @loc encoding.hydro:174
+			r_s0 += 1
+			goto .L44
+			.L45:
+			// @loc encoding.hydro:176
+			if r_s0 >=u r_s3 then
+				// @loc encoding.hydro:177
+				r0 = 0
+				goto .L24
+			end
+			// @loc encoding.hydro:179
+			t0 = mem8[r_s1 + r_s0]
+			if t0 ~= 61 then
+				// @loc encoding.hydro:181
+				goto .L25
+			end
+			// @loc encoding.hydro:183
+			r_s0 += 1
+			// @loc encoding.hydro:184
+			.L47:
+			if r_s0 >=u r_s3 then
+				goto .L48
+			end
+			t0 = mem8[r_s1 + r_s0]
+			mem64[stack + frame.e0] = t0
+			if t0 == 9 then
+				goto .L49
+			end
+			t0 = mem64[stack + frame.e0]
+			if t0 == 10 then
+				goto .L49
+			end
+			t0 = mem64[stack + frame.e0]
+			if t0 == 12 then
+				goto .L49
+			end
+			t0 = mem64[stack + frame.e0]
+			if t0 == 13 then
+				goto .L49
+			end
+			t0 = mem64[stack + frame.e0]
+			if t0 ~= 32 then
+				goto .L48
+			end
+			.L49:
+			// @loc encoding.hydro:185
+			r_s0 += 1
+			goto .L47
+			.L48:
+			// @loc encoding.hydro:187
+			if r_s0 >=u r_s3 then
+				// @loc encoding.hydro:188
+				r0 = 0
+				goto .L24
+			end
+			// @loc encoding.hydro:190
+			t0 = mem8[r_s1 + r_s0]
+			r_s2 := t0
+			// @loc encoding.hydro:191
+			if r_s2 == 34 then
+				goto .L51
+			end
+			if r_s2 ~= 39 then
+				goto .L50
+			end
+			.L51:
+			// @loc encoding.hydro:192
+			t0 := r_s2
+			mem64[stack + frame.l6] = t0
+			// @loc encoding.hydro:193
+			movi @r_s4, 18446744073709551615
+			// @loc encoding.hydro:194
+			t0 := r_s0
+			t0 += 1
+			r_s2 := t0
+			// @loc encoding.hydro:195
+			.L52:
+			if r_s2 >=u r_s3 then
+				goto .L53
+			end
+			// @loc encoding.hydro:196
+			t0 = mem8[r_s1 + r_s2]
+			t1 = mem64[stack + frame.l6]
+			if t0 == t1 then
+				// @loc encoding.hydro:197
+				t0 := r_s2
+				r_s4 := t0
+				// @loc encoding.hydro:198
+				goto .L53
+			end
+			// @loc encoding.hydro:200
+			r_s2 += 1
+			goto .L52
+			.L53:
+			// @loc encoding.hydro:202
+			if r_s4 <s 0 then
+				// @loc encoding.hydro:203
+				r0 = 0
+				goto .L24
+			end
+			// @loc encoding.hydro:205
+			t0 := r_s1
+			t0 += r_s0
+			t0 += 1
+			a0 := t0
+			t0 := r_s4
+			mem64[stack + frame.e0] = t0
+			t0 := r_s0
+			t0 += 1
+			t1 := t0
+			t0 = mem64[stack + frame.e0]
+			t0 -= t1
+			a1 := t0
+			invoke tables.encoding_lookup
+			t0 := r0
+			t0:32 := t0:32
+			r0 := t0
+			goto .L24
+			.L50:
+			// @loc encoding.hydro:207
+			r_s4 := r_s0
+			// @loc encoding.hydro:208
+			.L54:
+			if r_s0 >=u r_s3 then
+				goto .L55
+			end
+			// @loc encoding.hydro:209
+			t0 = mem8[r_s1 + r_s0]
+			r_s2 := t0
+			// @loc encoding.hydro:210
+			if r_s2 == 9 then
+				goto .L57
+			end
+			if r_s2 == 10 then
+				goto .L57
+			end
+			if r_s2 == 12 then
+				goto .L57
+			end
+			if r_s2 == 13 then
+				goto .L57
+			end
+			if r_s2 == 32 then
+				goto .L57
+			end
+			if r_s2 ~= 59 then
+				goto .L56
+			end
+			.L57:
+			// @loc encoding.hydro:211
+			goto .L55
+			.L56:
+			// @loc encoding.hydro:213
+			r_s0 += 1
+			goto .L54
+			.L55:
+			// @loc encoding.hydro:215
+			t0 := r_s1
+			t0 += r_s4
+			a0 := t0
+			t0 := r_s0
+			t0 -= r_s4
+			a1 := t0
+			invoke tables.encoding_lookup
+			t0 := r0
+			t0:32 := t0:32
+			r0 := t0
+			goto .L24
+			goto .L25
+			.L26:
+			// @loc encoding.hydro:217
+			r0 = 0
+			.L24:
+		end
+		ret
+	end
 
 // @hydro-local get_xml_encoding src const*u8 encoding.hydro 224 1 0 0 8 7
 // @hydro-local get_xml_encoding len u64 encoding.hydro 224 1 3 0 8 7
@@ -1296,303 +1271,303 @@ extract_meta_charset:
 // @loc encoding.hydro:224
 align 4
 get_xml_encoding:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l9: u64), align 16
-            r_s0 := a0
-            r_s3 := a1
-        // @loc encoding.hydro:225
-            if r_s3 <u 5 then
-        // @loc encoding.hydro:226
-            r0 = 0
-            goto .L58
-            end
-        // @loc encoding.hydro:228
-            t0 = mem8[r_s0]
-            if t0 ~= 60 then
-                goto .L60
-            end
-            t0 = mem8[r_s0 + 1]
-            if t0 ~= 63 then
-                goto .L60
-            end
-            t0 = mem8[r_s0 + 2]
-            if t0 ~= 120 then
-                goto .L60
-            end
-            t0 = mem8[r_s0 + 3]
-            if t0 ~= 109 then
-                goto .L60
-            end
-            t0 = mem8[r_s0 + 4]
-            if t0 == 108 then
-                goto .L59
-            end
-            .L60:
-        // @loc encoding.hydro:229
-            r0 = 0
-            goto .L58
-            .L59:
-        // @loc encoding.hydro:232
-            movi @r_s2, 18446744073709551615
-        // @loc encoding.hydro:233
-            r_s1 = 5
-        // @loc encoding.hydro:234
-            .L61:
-            if r_s1 >=u r_s3 then
-                goto .L62
-            end
-        // @loc encoding.hydro:235
-            t0 = mem8[r_s0 + r_s1]
-            if t0 == 62 then
-        // @loc encoding.hydro:236
-            t0 := r_s1
-            r_s2 := t0
-        // @loc encoding.hydro:237
-            goto .L62
-            end
-        // @loc encoding.hydro:239
-            r_s1 += 1
-            goto .L61
-            .L62:
-        // @loc encoding.hydro:241
-            if r_s2 <s 0 then
-        // @loc encoding.hydro:242
-            r0 = 0
-            goto .L58
-            end
-        // @loc encoding.hydro:244
-            t0 := r_s2
-            r_s4 := t0
-        // @loc encoding.hydro:246
-            movi @r_s2, 18446744073709551615
-        // @loc encoding.hydro:247
-            r_s1 = 5
-        // @loc encoding.hydro:248
-            .L63:
-            t0 := r_s1
-            t0 += 8
-            if t0 >u r_s4 then
-                goto .L64
-            end
-        // @loc encoding.hydro:249
-            t0 = mem8[r_s0 + r_s1]
-            if t0 ~= 101 then
-                goto .L65
-            end
-            t0 := r_s1
-            t0 += 1
-            t0 = mem8[r_s0 + t0]
-            if t0 ~= 110 then
-                goto .L65
-            end
-            t0 := r_s1
-            t0 += 2
-            t0 = mem8[r_s0 + t0]
-            if t0 ~= 99 then
-                goto .L65
-            end
-            t0 := r_s1
-            t0 += 3
-            t0 = mem8[r_s0 + t0]
-            if t0 ~= 111 then
-                goto .L65
-            end
-            t0 := r_s1
-            t0 += 4
-            t0 = mem8[r_s0 + t0]
-            if t0 ~= 100 then
-                goto .L65
-            end
-            t0 := r_s1
-            t0 += 5
-            t0 = mem8[r_s0 + t0]
-            if t0 ~= 105 then
-                goto .L65
-            end
-            t0 := r_s1
-            t0 += 6
-            t0 = mem8[r_s0 + t0]
-            if t0 ~= 110 then
-                goto .L65
-            end
-            t0 := r_s1
-            t0 += 7
-            t0 = mem8[r_s0 + t0]
-            if t0 ~= 103 then
-                goto .L65
-            end
-        // @loc encoding.hydro:252
-            t0 := r_s1
-            r_s2 := t0
-        // @loc encoding.hydro:253
-            goto .L64
-            .L65:
-        // @loc encoding.hydro:255
-            r_s1 += 1
-            goto .L63
-            .L64:
-        // @loc encoding.hydro:257
-            if r_s2 <s 0 then
-        // @loc encoding.hydro:258
-            r0 = 0
-            goto .L58
-            end
-        // @loc encoding.hydro:260
-            t0 := r_s2
-            t0 += 8
-            r_s1 := t0
-        // @loc encoding.hydro:261
-            .L66:
-            if r_s1 >=u r_s3 then
-                goto .L67
-            end
-            t0 = mem8[r_s0 + r_s1]
-            if t0 >u 32 then
-                goto .L67
-            end
-        // @loc encoding.hydro:262
-            r_s1 += 1
-            goto .L66
-            .L67:
-        // @loc encoding.hydro:264
-            if r_s1 >=u r_s3 then
-                goto .L69
-            end
-            t0 = mem8[r_s0 + r_s1]
-            if t0 == 61 then
-                goto .L68
-            end
-            .L69:
-        // @loc encoding.hydro:265
-            r0 = 0
-            goto .L58
-            .L68:
-        // @loc encoding.hydro:267
-            r_s1 += 1
-        // @loc encoding.hydro:268
-            .L70:
-            if r_s1 >=u r_s3 then
-                goto .L71
-            end
-            t0 = mem8[r_s0 + r_s1]
-            if t0 >u 32 then
-                goto .L71
-            end
-        // @loc encoding.hydro:269
-            r_s1 += 1
-            goto .L70
-            .L71:
-        // @loc encoding.hydro:271
-            if r_s1 >=u r_s3 then
-        // @loc encoding.hydro:272
-            r0 = 0
-            goto .L58
-            end
-        // @loc encoding.hydro:274
-            t0 = mem8[r_s0 + r_s1]
-            r_s4 := t0
-        // @loc encoding.hydro:275
-            if r_s4 == 34 then
-                goto .L72
-            end
-            if r_s4 == 39 then
-                goto .L72
-            end
-        // @loc encoding.hydro:276
-            r0 = 0
-            goto .L58
-            .L72:
-        // @loc encoding.hydro:278
-            r_s1 += 1
-        // @loc encoding.hydro:279
-            movi @t0, 18446744073709551615
-            mem64[stack + frame.l9] = t0
-        // @loc encoding.hydro:280
-            r_s2 := r_s1
-        // @loc encoding.hydro:281
-            .L73:
-            if r_s2 >=u r_s3 then
-                goto .L74
-            end
-        // @loc encoding.hydro:282
-            t0 = mem8[r_s0 + r_s2]
-            if t0 == r_s4 then
-        // @loc encoding.hydro:283
-            t0 := r_s2
-            mem64[stack + frame.l9] = t0
-        // @loc encoding.hydro:284
-            goto .L74
-            end
-        // @loc encoding.hydro:286
-            r_s2 += 1
-            goto .L73
-            .L74:
-        // @loc encoding.hydro:288
-            t0 = mem64[stack + frame.l9]
-            if t0 <s 0 then
-        // @loc encoding.hydro:289
-            r0 = 0
-            goto .L58
-            end
-        // @loc encoding.hydro:291
-            t0 = mem64[stack + frame.l9]
-            r_s3 := t0
-        // @loc encoding.hydro:293
-            r_s2 := r_s1
-        // @loc encoding.hydro:294
-            .L75:
-            if r_s2 >=u r_s3 then
-                goto .L76
-            end
-        // @loc encoding.hydro:295
-            t0 = mem8[r_s0 + r_s2]
-            if t0 <=u 32 then
-        // @loc encoding.hydro:296
-            r0 = 0
-            goto .L58
-            end
-        // @loc encoding.hydro:298
-            r_s2 += 1
-            goto .L75
-            .L76:
-        // @loc encoding.hydro:300
-            t0 := r_s0
-            t0 += r_s1
-            a0 := t0
-            t0 := r_s3
-            t0 -= r_s1
-            a1 := t0
-            invoke tables.encoding_lookup
-            t0 := r0
-            t0:32 := t0:32
-            r_s0 := t0
-        // @loc encoding.hydro:301
-            if r_s0 == 0 then
-        // @loc encoding.hydro:302
-            r0 = 0
-            goto .L58
-            end
-        // @loc encoding.hydro:304
-            if r_s0 == 2 then
-                goto .L78
-            end
-            if r_s0 ~= 3 then
-                goto .L77
-            end
-            .L78:
-        // @loc encoding.hydro:305
-            r_s0 = 1
-            .L77:
-        // @loc encoding.hydro:307
-            r0 := r_s0
-        .L58:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l9: u64), align 16
+			r_s0 := a0
+			r_s3 := a1
+			// @loc encoding.hydro:225
+			if r_s3 <u 5 then
+				// @loc encoding.hydro:226
+				r0 = 0
+				goto .L58
+			end
+			// @loc encoding.hydro:228
+			t0 = mem8[r_s0]
+			if t0 ~= 60 then
+				goto .L60
+			end
+			t0 = mem8[r_s0 + 1]
+			if t0 ~= 63 then
+				goto .L60
+			end
+			t0 = mem8[r_s0 + 2]
+			if t0 ~= 120 then
+				goto .L60
+			end
+			t0 = mem8[r_s0 + 3]
+			if t0 ~= 109 then
+				goto .L60
+			end
+			t0 = mem8[r_s0 + 4]
+			if t0 == 108 then
+				goto .L59
+			end
+			.L60:
+			// @loc encoding.hydro:229
+			r0 = 0
+			goto .L58
+			.L59:
+			// @loc encoding.hydro:232
+			movi @r_s2, 18446744073709551615
+			// @loc encoding.hydro:233
+			r_s1 = 5
+			// @loc encoding.hydro:234
+			.L61:
+			if r_s1 >=u r_s3 then
+				goto .L62
+			end
+			// @loc encoding.hydro:235
+			t0 = mem8[r_s0 + r_s1]
+			if t0 == 62 then
+				// @loc encoding.hydro:236
+				t0 := r_s1
+				r_s2 := t0
+				// @loc encoding.hydro:237
+				goto .L62
+			end
+			// @loc encoding.hydro:239
+			r_s1 += 1
+			goto .L61
+			.L62:
+			// @loc encoding.hydro:241
+			if r_s2 <s 0 then
+				// @loc encoding.hydro:242
+				r0 = 0
+				goto .L58
+			end
+			// @loc encoding.hydro:244
+			t0 := r_s2
+			r_s4 := t0
+			// @loc encoding.hydro:246
+			movi @r_s2, 18446744073709551615
+			// @loc encoding.hydro:247
+			r_s1 = 5
+			// @loc encoding.hydro:248
+			.L63:
+			t0 := r_s1
+			t0 += 8
+			if t0 >u r_s4 then
+				goto .L64
+			end
+			// @loc encoding.hydro:249
+			t0 = mem8[r_s0 + r_s1]
+			if t0 ~= 101 then
+				goto .L65
+			end
+			t0 := r_s1
+			t0 += 1
+			t0 = mem8[r_s0 + t0]
+			if t0 ~= 110 then
+				goto .L65
+			end
+			t0 := r_s1
+			t0 += 2
+			t0 = mem8[r_s0 + t0]
+			if t0 ~= 99 then
+				goto .L65
+			end
+			t0 := r_s1
+			t0 += 3
+			t0 = mem8[r_s0 + t0]
+			if t0 ~= 111 then
+				goto .L65
+			end
+			t0 := r_s1
+			t0 += 4
+			t0 = mem8[r_s0 + t0]
+			if t0 ~= 100 then
+				goto .L65
+			end
+			t0 := r_s1
+			t0 += 5
+			t0 = mem8[r_s0 + t0]
+			if t0 ~= 105 then
+				goto .L65
+			end
+			t0 := r_s1
+			t0 += 6
+			t0 = mem8[r_s0 + t0]
+			if t0 ~= 110 then
+				goto .L65
+			end
+			t0 := r_s1
+			t0 += 7
+			t0 = mem8[r_s0 + t0]
+			if t0 ~= 103 then
+				goto .L65
+			end
+			// @loc encoding.hydro:252
+			t0 := r_s1
+			r_s2 := t0
+			// @loc encoding.hydro:253
+			goto .L64
+			.L65:
+			// @loc encoding.hydro:255
+			r_s1 += 1
+			goto .L63
+			.L64:
+			// @loc encoding.hydro:257
+			if r_s2 <s 0 then
+				// @loc encoding.hydro:258
+				r0 = 0
+				goto .L58
+			end
+			// @loc encoding.hydro:260
+			t0 := r_s2
+			t0 += 8
+			r_s1 := t0
+			// @loc encoding.hydro:261
+			.L66:
+			if r_s1 >=u r_s3 then
+				goto .L67
+			end
+			t0 = mem8[r_s0 + r_s1]
+			if t0 >u 32 then
+				goto .L67
+			end
+			// @loc encoding.hydro:262
+			r_s1 += 1
+			goto .L66
+			.L67:
+			// @loc encoding.hydro:264
+			if r_s1 >=u r_s3 then
+				goto .L69
+			end
+			t0 = mem8[r_s0 + r_s1]
+			if t0 == 61 then
+				goto .L68
+			end
+			.L69:
+			// @loc encoding.hydro:265
+			r0 = 0
+			goto .L58
+			.L68:
+			// @loc encoding.hydro:267
+			r_s1 += 1
+			// @loc encoding.hydro:268
+			.L70:
+			if r_s1 >=u r_s3 then
+				goto .L71
+			end
+			t0 = mem8[r_s0 + r_s1]
+			if t0 >u 32 then
+				goto .L71
+			end
+			// @loc encoding.hydro:269
+			r_s1 += 1
+			goto .L70
+			.L71:
+			// @loc encoding.hydro:271
+			if r_s1 >=u r_s3 then
+				// @loc encoding.hydro:272
+				r0 = 0
+				goto .L58
+			end
+			// @loc encoding.hydro:274
+			t0 = mem8[r_s0 + r_s1]
+			r_s4 := t0
+			// @loc encoding.hydro:275
+			if r_s4 == 34 then
+				goto .L72
+			end
+			if r_s4 == 39 then
+				goto .L72
+			end
+			// @loc encoding.hydro:276
+			r0 = 0
+			goto .L58
+			.L72:
+			// @loc encoding.hydro:278
+			r_s1 += 1
+			// @loc encoding.hydro:279
+			movi @t0, 18446744073709551615
+			mem64[stack + frame.l9] = t0
+			// @loc encoding.hydro:280
+			r_s2 := r_s1
+			// @loc encoding.hydro:281
+			.L73:
+			if r_s2 >=u r_s3 then
+				goto .L74
+			end
+			// @loc encoding.hydro:282
+			t0 = mem8[r_s0 + r_s2]
+			if t0 == r_s4 then
+				// @loc encoding.hydro:283
+				t0 := r_s2
+				mem64[stack + frame.l9] = t0
+				// @loc encoding.hydro:284
+				goto .L74
+			end
+			// @loc encoding.hydro:286
+			r_s2 += 1
+			goto .L73
+			.L74:
+			// @loc encoding.hydro:288
+			t0 = mem64[stack + frame.l9]
+			if t0 <s 0 then
+				// @loc encoding.hydro:289
+				r0 = 0
+				goto .L58
+			end
+			// @loc encoding.hydro:291
+			t0 = mem64[stack + frame.l9]
+			r_s3 := t0
+			// @loc encoding.hydro:293
+			r_s2 := r_s1
+			// @loc encoding.hydro:294
+			.L75:
+			if r_s2 >=u r_s3 then
+				goto .L76
+			end
+			// @loc encoding.hydro:295
+			t0 = mem8[r_s0 + r_s2]
+			if t0 <=u 32 then
+				// @loc encoding.hydro:296
+				r0 = 0
+				goto .L58
+			end
+			// @loc encoding.hydro:298
+			r_s2 += 1
+			goto .L75
+			.L76:
+			// @loc encoding.hydro:300
+			t0 := r_s0
+			t0 += r_s1
+			a0 := t0
+			t0 := r_s3
+			t0 -= r_s1
+			a1 := t0
+			invoke tables.encoding_lookup
+			t0 := r0
+			t0:32 := t0:32
+			r_s0 := t0
+			// @loc encoding.hydro:301
+			if r_s0 == 0 then
+				// @loc encoding.hydro:302
+				r0 = 0
+				goto .L58
+			end
+			// @loc encoding.hydro:304
+			if r_s0 == 2 then
+				goto .L78
+			end
+			if r_s0 ~= 3 then
+				goto .L77
+			end
+			.L78:
+			// @loc encoding.hydro:305
+			r_s0 = 1
+			.L77:
+			// @loc encoding.hydro:307
+			r0 := r_s0
+			.L58:
+		end
+		ret
+	end
 
 // @hydro-local _prescan_get_attr st *PrescanState encoding.hydro 316 1 0 0 8 7
 // @hydro-local _prescan_get_attr b0 u8 encoding.hydro 319 1 1 0 1 6
@@ -1612,3056 +1587,3018 @@ get_xml_encoding:
 // @loc encoding.hydro:316
 align 4
 _prescan_get_attr:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u64, l3: u64, l4: u64, l10: u64, e0: u64), align 16
-            r_s0 := a0
-        // @loc encoding.hydro:318
-            .L80:
-            t0 = mem64[r_s0 + 16]
-            t1 = mem64[r_s0 + 8]
-            if t0 >=u t1 then
-                goto .L81
-            end
-        // @loc encoding.hydro:319
-            t0 = mem64[r_s0]
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[r_s0 + 16]
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem8[t0]
-            r_s1 := t0
-        // @loc encoding.hydro:320
-            if r_s1 == 9 then
-                goto .L83
-            end
-            if r_s1 == 10 then
-                goto .L83
-            end
-            if r_s1 == 12 then
-                goto .L83
-            end
-            if r_s1 == 13 then
-                goto .L83
-            end
-            if r_s1 == 32 then
-                goto .L83
-            end
-            if r_s1 ~= 47 then
-                goto .L82
-            end
-            .L83:
-        // @loc encoding.hydro:321
-            t0 = mem64[r_s0 + 16]
-            t0 += 1
-            mem64[r_s0 + 16] = t0
-            goto .L84
-            .L82:
-        // @loc encoding.hydro:323
-            goto .L81
-            .L84:
-            goto .L80
-            .L81:
-        // @loc encoding.hydro:326
-            t0 = mem64[r_s0 + 16]
-            t1 = mem64[r_s0 + 8]
-            if t0 >=u t1 then
-        // @loc encoding.hydro:327
-            t0 = 1
-            mem8[r_s0 + 48] = t0
-        // @loc encoding.hydro:328
-            r0 = 2
-            goto .L79
-            end
-        // @loc encoding.hydro:330
-            t0 = mem64[r_s0]
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[r_s0 + 16]
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem8[t0]
-            if t0 == 62 then
-        // @loc encoding.hydro:331
-            r0 = 0
-            goto .L79
-            end
-        // @loc encoding.hydro:333
-            t0 = 1
-            mem64[stack + frame.l2] = t0
-        // @loc encoding.hydro:334
-            t0 = 1
-            mem64[stack + frame.l3] = t0
-        // @loc encoding.hydro:335
-            t0 = 1
-            mem64[stack + frame.l4] = t0
-        // @loc encoding.hydro:336
-            r_s2 = 0
-        // @loc encoding.hydro:337
-            r_s4 = 0
-        // @loc encoding.hydro:338
-            .L85:
-        // @loc encoding.hydro:339
-            if r_s4 == 0 then
-        // @loc encoding.hydro:340
-            t0 = mem64[r_s0 + 16]
-            t1 = mem64[r_s0 + 8]
-            if t0 >=u t1 then
-        // @loc encoding.hydro:341
-            t0 = 1
-            mem8[r_s0 + 48] = t0
-        // @loc encoding.hydro:342
-            r0 = 2
-            goto .L79
-            end
-        // @loc encoding.hydro:344
-            t0 = mem64[r_s0]
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[r_s0 + 16]
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem8[t0]
-            r_s1 := t0
-        // @loc encoding.hydro:345
-            if r_s1 ~= 61 then
-                goto .L87
-            end
-            if r_s2 <=u 0 then
-                goto .L87
-            end
-        // @loc encoding.hydro:346
-            t0 = mem64[r_s0 + 16]
-            t0 += 1
-            mem64[r_s0 + 16] = t0
-        // @loc encoding.hydro:347
-            r_s4 = 2
-        // @loc encoding.hydro:348
-            goto .L85
-            .L87:
-        // @loc encoding.hydro:350
-            if r_s1 == 9 then
-                goto .L89
-            end
-            if r_s1 == 10 then
-                goto .L89
-            end
-            if r_s1 == 12 then
-                goto .L89
-            end
-            if r_s1 == 13 then
-                goto .L89
-            end
-            if r_s1 ~= 32 then
-                goto .L88
-            end
-            .L89:
-        // @loc encoding.hydro:351
-            r_s4 = 1
-        // @loc encoding.hydro:352
-            goto .L85
-            .L88:
-        // @loc encoding.hydro:354
-            if r_s1 == 47 then
-                goto .L91
-            end
-            if r_s1 ~= 62 then
-                goto .L90
-            end
-            .L91:
-        // @loc encoding.hydro:355
-            t0 = mem64[r_s0 + 16]
-            mem64[r_s0 + 32] = t0
-        // @loc encoding.hydro:356
-            t0 = 0
-            mem64[r_s0 + 40] = t0
-        // @loc encoding.hydro:357
-            goto .L86
-            .L90:
-        // @loc encoding.hydro:359
-            if r_s1 <u 65 then
-                goto .L93
-            end
-            if r_s1 >u 90 then
-                goto .L93
-            end
-            t0 := r_s1
-            t0 += 32
-            t0 = zext8(t0)
-            t0 = zext8(t0)
-            goto .L92
-            .L93:
-            t0 := r_s1
-            .L92:
-            r_s1 := t0
-        // @loc encoding.hydro:360
-            t0 = mem64[stack + frame.l2]
-            if t0 ~= 0 then
-        // @loc encoding.hydro:361
-            if r_s2 >=u 10 then
-                goto .L95
-            end
-            a0 := r_s2
-            invoke _http_char
-            t0 := r0
-            t0 = zext8(t0)
-            if r_s1 == t0 then
-                goto .L94
-            end
-            .L95:
-        // @loc encoding.hydro:362
-            t0 = 0
-            mem64[stack + frame.l2] = t0
-            .L94:
-            end
-        // @loc encoding.hydro:365
-            t0 = mem64[stack + frame.l3]
-            if t0 ~= 0 then
-        // @loc encoding.hydro:366
-            if r_s2 >=u 7 then
-                goto .L97
-            end
-            a0 := r_s2
-            invoke _content_char
-            t0 := r0
-            t0 = zext8(t0)
-            if r_s1 == t0 then
-                goto .L96
-            end
-            .L97:
-        // @loc encoding.hydro:367
-            t0 = 0
-            mem64[stack + frame.l3] = t0
-            .L96:
-            end
-        // @loc encoding.hydro:370
-            t0 = mem64[stack + frame.l4]
-            if t0 ~= 0 then
-        // @loc encoding.hydro:371
-            if r_s2 >=u 7 then
-                goto .L99
-            end
-            a0 := r_s2
-            invoke _charset_char
-            t0 := r0
-            t0 = zext8(t0)
-            if r_s1 == t0 then
-                goto .L98
-            end
-            .L99:
-        // @loc encoding.hydro:372
-            t0 = 0
-            mem64[stack + frame.l4] = t0
-            .L98:
-            end
-        // @loc encoding.hydro:375
-            r_s2 += 1
-        // @loc encoding.hydro:376
-            t0 = mem64[r_s0 + 16]
-            t0 += 1
-            mem64[r_s0 + 16] = t0
-        // @loc encoding.hydro:377
-            goto .L85
-            end
-        // @loc encoding.hydro:379
-            if r_s4 == 1 then
-        // @loc encoding.hydro:380
-            .L100:
-            t0 = mem64[r_s0 + 16]
-            t1 = mem64[r_s0 + 8]
-            if t0 >=u t1 then
-                goto .L101
-            end
-            t0 = mem64[r_s0]
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[r_s0 + 16]
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem8[t0]
-            mem64[stack + frame.e0] = t0
-            if t0 == 9 then
-                goto .L102
-            end
-            t0 = mem64[stack + frame.e0]
-            if t0 == 10 then
-                goto .L102
-            end
-            t0 = mem64[stack + frame.e0]
-            if t0 == 12 then
-                goto .L102
-            end
-            t0 = mem64[stack + frame.e0]
-            if t0 == 13 then
-                goto .L102
-            end
-            t0 = mem64[stack + frame.e0]
-            if t0 ~= 32 then
-                goto .L101
-            end
-            .L102:
-        // @loc encoding.hydro:381
-            t0 = mem64[r_s0 + 16]
-            t0 += 1
-            mem64[r_s0 + 16] = t0
-            goto .L100
-            .L101:
-        // @loc encoding.hydro:383
-            t0 = mem64[r_s0 + 16]
-            t1 = mem64[r_s0 + 8]
-            if t0 >=u t1 then
-        // @loc encoding.hydro:384
-            t0 = 1
-            mem8[r_s0 + 48] = t0
-        // @loc encoding.hydro:385
-            r0 = 2
-            goto .L79
-            end
-        // @loc encoding.hydro:387
-            t0 = mem64[r_s0]
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[r_s0 + 16]
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem8[t0]
-            if t0 ~= 61 then
-        // @loc encoding.hydro:388
-            t0 = mem64[r_s0 + 16]
-            mem64[r_s0 + 32] = t0
-        // @loc encoding.hydro:389
-            t0 = 0
-            mem64[r_s0 + 40] = t0
-        // @loc encoding.hydro:390
-            goto .L86
-            end
-        // @loc encoding.hydro:392
-            t0 = mem64[r_s0 + 16]
-            t0 += 1
-            mem64[r_s0 + 16] = t0
-        // @loc encoding.hydro:393
-            r_s4 = 2
-        // @loc encoding.hydro:394
-            goto .L85
-            end
-        // @loc encoding.hydro:397
-            .L103:
-            t0 = mem64[r_s0 + 16]
-            t1 = mem64[r_s0 + 8]
-            if t0 >=u t1 then
-                goto .L104
-            end
-            t0 = mem64[r_s0]
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[r_s0 + 16]
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem8[t0]
-            mem64[stack + frame.e0] = t0
-            if t0 == 9 then
-                goto .L105
-            end
-            t0 = mem64[stack + frame.e0]
-            if t0 == 10 then
-                goto .L105
-            end
-            t0 = mem64[stack + frame.e0]
-            if t0 == 12 then
-                goto .L105
-            end
-            t0 = mem64[stack + frame.e0]
-            if t0 == 13 then
-                goto .L105
-            end
-            t0 = mem64[stack + frame.e0]
-            if t0 ~= 32 then
-                goto .L104
-            end
-            .L105:
-        // @loc encoding.hydro:398
-            t0 = mem64[r_s0 + 16]
-            t0 += 1
-            mem64[r_s0 + 16] = t0
-            goto .L103
-            .L104:
-        // @loc encoding.hydro:400
-            t0 = mem64[r_s0 + 16]
-            t1 = mem64[r_s0 + 8]
-            if t0 >=u t1 then
-        // @loc encoding.hydro:401
-            t0 = 1
-            mem8[r_s0 + 48] = t0
-        // @loc encoding.hydro:402
-            r0 = 2
-            goto .L79
-            end
-        // @loc encoding.hydro:404
-            t0 = mem64[r_s0]
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[r_s0 + 16]
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem8[t0]
-            r_s1 := t0
-        // @loc encoding.hydro:405
-            if r_s1 == 34 then
-                goto .L107
-            end
-            if r_s1 ~= 39 then
-                goto .L106
-            end
-            .L107:
-        // @loc encoding.hydro:406
-            t0 := r_s1
-            mem64[stack + frame.l10] = t0
-        // @loc encoding.hydro:407
-            t0 = mem64[r_s0 + 16]
-            t0 += 1
-            mem64[r_s0 + 16] = t0
-        // @loc encoding.hydro:408
-            t0 = mem64[r_s0 + 16]
-            r_s1 := t0
-        // @loc encoding.hydro:409
-            r_s3 = 0
-        // @loc encoding.hydro:410
-            .L108:
-            t0 = mem64[r_s0 + 16]
-            t1 = mem64[r_s0 + 8]
-            if t0 >=u t1 then
-                goto .L109
-            end
-        // @loc encoding.hydro:411
-            t0 = mem64[r_s0]
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[r_s0 + 16]
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem8[t0]
-            t1 = mem64[stack + frame.l10]
-            if t0 == t1 then
-        // @loc encoding.hydro:412
-            t0 := r_s1
-            mem64[r_s0 + 32] = t0
-        // @loc encoding.hydro:413
-            t0 = mem64[r_s0 + 16]
-            t0 -= r_s1
-            mem64[r_s0 + 40] = t0
-        // @loc encoding.hydro:414
-            t0 = mem64[r_s0 + 16]
-            t0 += 1
-            mem64[r_s0 + 16] = t0
-        // @loc encoding.hydro:415
-            r_s3 = 1
-        // @loc encoding.hydro:416
-            goto .L109
-            end
-        // @loc encoding.hydro:418
-            t0 = mem64[r_s0 + 16]
-            t0 += 1
-            mem64[r_s0 + 16] = t0
-            goto .L108
-            .L109:
-        // @loc encoding.hydro:420
-            if r_s3 ~= 0 then
-                goto .L110
-            end
-        // @loc encoding.hydro:421
-            t0 = 1
-            mem8[r_s0 + 48] = t0
-        // @loc encoding.hydro:422
-            r0 = 2
-            goto .L79
-            .L110:
-        // @loc encoding.hydro:424
-            goto .L86
-            .L106:
-        // @loc encoding.hydro:427
-            t0 = mem64[r_s0 + 16]
-            r_s3 := t0
-        // @loc encoding.hydro:428
-            .L111:
-            t0 = mem64[r_s0 + 16]
-            t1 = mem64[r_s0 + 8]
-            if t0 >=u t1 then
-                goto .L112
-            end
-        // @loc encoding.hydro:429
-            t0 = mem64[r_s0]
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[r_s0 + 16]
-            t1 = mem64[stack + frame.e0]
-            t0 += t1
-            t0 = mem8[t0]
-            r_s1 := t0
-        // @loc encoding.hydro:430
-            if r_s1 == 9 then
-                goto .L114
-            end
-            if r_s1 == 10 then
-                goto .L114
-            end
-            if r_s1 == 12 then
-                goto .L114
-            end
-            if r_s1 == 13 then
-                goto .L114
-            end
-            if r_s1 == 32 then
-                goto .L114
-            end
-            if r_s1 ~= 62 then
-                goto .L113
-            end
-            .L114:
-        // @loc encoding.hydro:431
-            goto .L112
-            .L113:
-        // @loc encoding.hydro:433
-            t0 = mem64[r_s0 + 16]
-            t0 += 1
-            mem64[r_s0 + 16] = t0
-            goto .L111
-            .L112:
-        // @loc encoding.hydro:435
-            t0 := r_s3
-            mem64[r_s0 + 32] = t0
-        // @loc encoding.hydro:436
-            t0 = mem64[r_s0 + 16]
-            t0 -= r_s3
-            mem64[r_s0 + 40] = t0
-        // @loc encoding.hydro:437
-            goto .L86
-            goto .L85
-            .L86:
-        // @loc encoding.hydro:439
-            if r_s2 ~= 10 then
-                goto .L115
-            end
-            t0 = mem64[stack + frame.l2]
-            if t0 == 0 then
-                goto .L115
-            end
-        // @loc encoding.hydro:440
-            t0 = 1
-            mem32[r_s0 + 24] = t0
-        // @loc encoding.hydro:441
-            r0 = 1
-            goto .L79
-            .L115:
-        // @loc encoding.hydro:443
-            if r_s2 ~= 7 then
-                goto .L116
-            end
-            t0 = mem64[stack + frame.l3]
-            if t0 == 0 then
-                goto .L116
-            end
-        // @loc encoding.hydro:444
-            t0 = 2
-            mem32[r_s0 + 24] = t0
-        // @loc encoding.hydro:445
-            r0 = 1
-            goto .L79
-            .L116:
-        // @loc encoding.hydro:447
-            if r_s2 ~= 7 then
-                goto .L117
-            end
-            t0 = mem64[stack + frame.l4]
-            if t0 == 0 then
-                goto .L117
-            end
-        // @loc encoding.hydro:448
-            t0 = 3
-            mem32[r_s0 + 24] = t0
-        // @loc encoding.hydro:449
-            r0 = 1
-            goto .L79
-            .L117:
-        // @loc encoding.hydro:451
-            t0 = 0
-            mem32[r_s0 + 24] = t0
-        // @loc encoding.hydro:452
-            r0 = 1
-        .L79:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l2: u64, l3: u64, l4: u64, l10: u64, e0: u64), align 16
+			r_s0 := a0
+			// @loc encoding.hydro:318
+			.L80:
+			t0 = mem64[r_s0 + 16]
+			t1 = mem64[r_s0 + 8]
+			if t0 >=u t1 then
+				goto .L81
+			end
+			// @loc encoding.hydro:319
+			t0 = mem64[r_s0]
+			mem64[stack + frame.e0] = t0
+			t0 = mem64[r_s0 + 16]
+			t1 = mem64[stack + frame.e0]
+			t0 += t1
+			t0 = mem8[t0]
+			r_s1 := t0
+			// @loc encoding.hydro:320
+			if r_s1 == 9 then
+				goto .L83
+			end
+			if r_s1 == 10 then
+				goto .L83
+			end
+			if r_s1 == 12 then
+				goto .L83
+			end
+			if r_s1 == 13 then
+				goto .L83
+			end
+			if r_s1 == 32 then
+				goto .L83
+			end
+			if r_s1 ~= 47 then
+				goto .L82
+			end
+			.L83:
+			// @loc encoding.hydro:321
+			t0 = mem64[r_s0 + 16]
+			t0 += 1
+			mem64[r_s0 + 16] = t0
+			goto .L84
+			.L82:
+			// @loc encoding.hydro:323
+			goto .L81
+			.L84:
+			goto .L80
+			.L81:
+			// @loc encoding.hydro:326
+			t0 = mem64[r_s0 + 16]
+			t1 = mem64[r_s0 + 8]
+			if t0 >=u t1 then
+				// @loc encoding.hydro:327
+				t0 = 1
+				mem8[r_s0 + 48] = t0
+				// @loc encoding.hydro:328
+				r0 = 2
+				goto .L79
+			end
+			// @loc encoding.hydro:330
+			t0 = mem64[r_s0]
+			mem64[stack + frame.e0] = t0
+			t0 = mem64[r_s0 + 16]
+			t1 = mem64[stack + frame.e0]
+			t0 += t1
+			t0 = mem8[t0]
+			if t0 == 62 then
+				// @loc encoding.hydro:331
+				r0 = 0
+				goto .L79
+			end
+			// @loc encoding.hydro:333
+			t0 = 1
+			mem64[stack + frame.l2] = t0
+			// @loc encoding.hydro:334
+			t0 = 1
+			mem64[stack + frame.l3] = t0
+			// @loc encoding.hydro:335
+			t0 = 1
+			mem64[stack + frame.l4] = t0
+			// @loc encoding.hydro:336
+			r_s2 = 0
+			// @loc encoding.hydro:337
+			r_s4 = 0
+			// @loc encoding.hydro:338
+			.L85:
+			// @loc encoding.hydro:339
+			if r_s4 == 0 then
+				// @loc encoding.hydro:340
+				t0 = mem64[r_s0 + 16]
+				t1 = mem64[r_s0 + 8]
+				if t0 >=u t1 then
+					// @loc encoding.hydro:341
+					t0 = 1
+					mem8[r_s0 + 48] = t0
+					// @loc encoding.hydro:342
+					r0 = 2
+					goto .L79
+				end
+				// @loc encoding.hydro:344
+				t0 = mem64[r_s0]
+				mem64[stack + frame.e0] = t0
+				t0 = mem64[r_s0 + 16]
+				t1 = mem64[stack + frame.e0]
+				t0 += t1
+				t0 = mem8[t0]
+				r_s1 := t0
+				// @loc encoding.hydro:345
+				if r_s1 ~= 61 then
+					goto .L87
+				end
+				if r_s2 <=u 0 then
+					goto .L87
+				end
+				// @loc encoding.hydro:346
+				t0 = mem64[r_s0 + 16]
+				t0 += 1
+				mem64[r_s0 + 16] = t0
+				// @loc encoding.hydro:347
+				r_s4 = 2
+				// @loc encoding.hydro:348
+				goto .L85
+				.L87:
+				// @loc encoding.hydro:350
+				if r_s1 == 9 then
+					goto .L89
+				end
+				if r_s1 == 10 then
+					goto .L89
+				end
+				if r_s1 == 12 then
+					goto .L89
+				end
+				if r_s1 == 13 then
+					goto .L89
+				end
+				if r_s1 ~= 32 then
+					goto .L88
+				end
+				.L89:
+				// @loc encoding.hydro:351
+				r_s4 = 1
+				// @loc encoding.hydro:352
+				goto .L85
+				.L88:
+				// @loc encoding.hydro:354
+				if r_s1 == 47 then
+					goto .L91
+				end
+				if r_s1 ~= 62 then
+					goto .L90
+				end
+				.L91:
+				// @loc encoding.hydro:355
+				t0 = mem64[r_s0 + 16]
+				mem64[r_s0 + 32] = t0
+				// @loc encoding.hydro:356
+				t0 = 0
+				mem64[r_s0 + 40] = t0
+				// @loc encoding.hydro:357
+				goto .L86
+				.L90:
+				// @loc encoding.hydro:359
+				if r_s1 <u 65 then
+					goto .L93
+				end
+				if r_s1 >u 90 then
+					goto .L93
+				end
+				t0 := r_s1
+				t0 += 32
+				t0 = zext8(t0)
+				goto .L92
+				.L93:
+				t0 := r_s1
+				.L92:
+				r_s1 := t0
+				// @loc encoding.hydro:360
+				t0 = mem64[stack + frame.l2]
+				if t0 ~= 0 then
+					// @loc encoding.hydro:361
+					if r_s2 >=u 10 then
+						goto .L95
+					end
+					a0 := r_s2
+					invoke _http_char
+					t0 := r0
+					t0 = zext8(t0)
+					if r_s1 == t0 then
+						goto .L94
+					end
+					.L95:
+					// @loc encoding.hydro:362
+					t0 = 0
+					mem64[stack + frame.l2] = t0
+					.L94:
+				end
+				// @loc encoding.hydro:365
+				t0 = mem64[stack + frame.l3]
+				if t0 ~= 0 then
+					// @loc encoding.hydro:366
+					if r_s2 >=u 7 then
+						goto .L97
+					end
+					a0 := r_s2
+					invoke _content_char
+					t0 := r0
+					t0 = zext8(t0)
+					if r_s1 == t0 then
+						goto .L96
+					end
+					.L97:
+					// @loc encoding.hydro:367
+					t0 = 0
+					mem64[stack + frame.l3] = t0
+					.L96:
+				end
+				// @loc encoding.hydro:370
+				t0 = mem64[stack + frame.l4]
+				if t0 ~= 0 then
+					// @loc encoding.hydro:371
+					if r_s2 >=u 7 then
+						goto .L99
+					end
+					a0 := r_s2
+					invoke _charset_char
+					t0 := r0
+					t0 = zext8(t0)
+					if r_s1 == t0 then
+						goto .L98
+					end
+					.L99:
+					// @loc encoding.hydro:372
+					t0 = 0
+					mem64[stack + frame.l4] = t0
+					.L98:
+				end
+				// @loc encoding.hydro:375
+				r_s2 += 1
+				// @loc encoding.hydro:376
+				t0 = mem64[r_s0 + 16]
+				t0 += 1
+				mem64[r_s0 + 16] = t0
+				// @loc encoding.hydro:377
+				goto .L85
+			end
+			// @loc encoding.hydro:379
+			if r_s4 == 1 then
+				// @loc encoding.hydro:380
+				.L100:
+				t0 = mem64[r_s0 + 16]
+				t1 = mem64[r_s0 + 8]
+				if t0 >=u t1 then
+					goto .L101
+				end
+				t0 = mem64[r_s0]
+				mem64[stack + frame.e0] = t0
+				t0 = mem64[r_s0 + 16]
+				t1 = mem64[stack + frame.e0]
+				t0 += t1
+				t0 = mem8[t0]
+				mem64[stack + frame.e0] = t0
+				if t0 == 9 then
+					goto .L102
+				end
+				t0 = mem64[stack + frame.e0]
+				if t0 == 10 then
+					goto .L102
+				end
+				t0 = mem64[stack + frame.e0]
+				if t0 == 12 then
+					goto .L102
+				end
+				t0 = mem64[stack + frame.e0]
+				if t0 == 13 then
+					goto .L102
+				end
+				t0 = mem64[stack + frame.e0]
+				if t0 ~= 32 then
+					goto .L101
+				end
+				.L102:
+				// @loc encoding.hydro:381
+				t0 = mem64[r_s0 + 16]
+				t0 += 1
+				mem64[r_s0 + 16] = t0
+				goto .L100
+				.L101:
+				// @loc encoding.hydro:383
+				t0 = mem64[r_s0 + 16]
+				t1 = mem64[r_s0 + 8]
+				if t0 >=u t1 then
+					// @loc encoding.hydro:384
+					t0 = 1
+					mem8[r_s0 + 48] = t0
+					// @loc encoding.hydro:385
+					r0 = 2
+					goto .L79
+				end
+				// @loc encoding.hydro:387
+				t0 = mem64[r_s0]
+				mem64[stack + frame.e0] = t0
+				t0 = mem64[r_s0 + 16]
+				t1 = mem64[stack + frame.e0]
+				t0 += t1
+				t0 = mem8[t0]
+				if t0 ~= 61 then
+					// @loc encoding.hydro:388
+					t0 = mem64[r_s0 + 16]
+					mem64[r_s0 + 32] = t0
+					// @loc encoding.hydro:389
+					t0 = 0
+					mem64[r_s0 + 40] = t0
+					// @loc encoding.hydro:390
+					goto .L86
+				end
+				// @loc encoding.hydro:392
+				t0 = mem64[r_s0 + 16]
+				t0 += 1
+				mem64[r_s0 + 16] = t0
+				// @loc encoding.hydro:393
+				r_s4 = 2
+				// @loc encoding.hydro:394
+				goto .L85
+			end
+			// @loc encoding.hydro:397
+			.L103:
+			t0 = mem64[r_s0 + 16]
+			t1 = mem64[r_s0 + 8]
+			if t0 >=u t1 then
+				goto .L104
+			end
+			t0 = mem64[r_s0]
+			mem64[stack + frame.e0] = t0
+			t0 = mem64[r_s0 + 16]
+			t1 = mem64[stack + frame.e0]
+			t0 += t1
+			t0 = mem8[t0]
+			mem64[stack + frame.e0] = t0
+			if t0 == 9 then
+				goto .L105
+			end
+			t0 = mem64[stack + frame.e0]
+			if t0 == 10 then
+				goto .L105
+			end
+			t0 = mem64[stack + frame.e0]
+			if t0 == 12 then
+				goto .L105
+			end
+			t0 = mem64[stack + frame.e0]
+			if t0 == 13 then
+				goto .L105
+			end
+			t0 = mem64[stack + frame.e0]
+			if t0 ~= 32 then
+				goto .L104
+			end
+			.L105:
+			// @loc encoding.hydro:398
+			t0 = mem64[r_s0 + 16]
+			t0 += 1
+			mem64[r_s0 + 16] = t0
+			goto .L103
+			.L104:
+			// @loc encoding.hydro:400
+			t0 = mem64[r_s0 + 16]
+			t1 = mem64[r_s0 + 8]
+			if t0 >=u t1 then
+				// @loc encoding.hydro:401
+				t0 = 1
+				mem8[r_s0 + 48] = t0
+				// @loc encoding.hydro:402
+				r0 = 2
+				goto .L79
+			end
+			// @loc encoding.hydro:404
+			t0 = mem64[r_s0]
+			mem64[stack + frame.e0] = t0
+			t0 = mem64[r_s0 + 16]
+			t1 = mem64[stack + frame.e0]
+			t0 += t1
+			t0 = mem8[t0]
+			r_s1 := t0
+			// @loc encoding.hydro:405
+			if r_s1 == 34 then
+				goto .L107
+			end
+			if r_s1 ~= 39 then
+				goto .L106
+			end
+			.L107:
+			// @loc encoding.hydro:406
+			t0 := r_s1
+			mem64[stack + frame.l10] = t0
+			// @loc encoding.hydro:407
+			t0 = mem64[r_s0 + 16]
+			t0 += 1
+			mem64[r_s0 + 16] = t0
+			// @loc encoding.hydro:408
+			t0 = mem64[r_s0 + 16]
+			r_s1 := t0
+			// @loc encoding.hydro:409
+			r_s3 = 0
+			// @loc encoding.hydro:410
+			.L108:
+			t0 = mem64[r_s0 + 16]
+			t1 = mem64[r_s0 + 8]
+			if t0 >=u t1 then
+				goto .L109
+			end
+			// @loc encoding.hydro:411
+			t0 = mem64[r_s0]
+			mem64[stack + frame.e0] = t0
+			t0 = mem64[r_s0 + 16]
+			t1 = mem64[stack + frame.e0]
+			t0 += t1
+			t0 = mem8[t0]
+			t1 = mem64[stack + frame.l10]
+			if t0 == t1 then
+				// @loc encoding.hydro:412
+				t0 := r_s1
+				mem64[r_s0 + 32] = t0
+				// @loc encoding.hydro:413
+				t0 = mem64[r_s0 + 16]
+				t0 -= r_s1
+				mem64[r_s0 + 40] = t0
+				// @loc encoding.hydro:414
+				t0 = mem64[r_s0 + 16]
+				t0 += 1
+				mem64[r_s0 + 16] = t0
+				// @loc encoding.hydro:415
+				r_s3 = 1
+				// @loc encoding.hydro:416
+				goto .L109
+			end
+			// @loc encoding.hydro:418
+			t0 = mem64[r_s0 + 16]
+			t0 += 1
+			mem64[r_s0 + 16] = t0
+			goto .L108
+			.L109:
+			// @loc encoding.hydro:420
+			if r_s3 ~= 0 then
+				goto .L110
+			end
+			// @loc encoding.hydro:421
+			t0 = 1
+			mem8[r_s0 + 48] = t0
+			// @loc encoding.hydro:422
+			r0 = 2
+			goto .L79
+			.L110:
+			// @loc encoding.hydro:424
+			goto .L86
+			.L106:
+			// @loc encoding.hydro:427
+			t0 = mem64[r_s0 + 16]
+			r_s3 := t0
+			// @loc encoding.hydro:428
+			.L111:
+			t0 = mem64[r_s0 + 16]
+			t1 = mem64[r_s0 + 8]
+			if t0 >=u t1 then
+				goto .L112
+			end
+			// @loc encoding.hydro:429
+			t0 = mem64[r_s0]
+			mem64[stack + frame.e0] = t0
+			t0 = mem64[r_s0 + 16]
+			t1 = mem64[stack + frame.e0]
+			t0 += t1
+			t0 = mem8[t0]
+			r_s1 := t0
+			// @loc encoding.hydro:430
+			if r_s1 == 9 then
+				goto .L114
+			end
+			if r_s1 == 10 then
+				goto .L114
+			end
+			if r_s1 == 12 then
+				goto .L114
+			end
+			if r_s1 == 13 then
+				goto .L114
+			end
+			if r_s1 == 32 then
+				goto .L114
+			end
+			if r_s1 ~= 62 then
+				goto .L113
+			end
+			.L114:
+			// @loc encoding.hydro:431
+			goto .L112
+			.L113:
+			// @loc encoding.hydro:433
+			t0 = mem64[r_s0 + 16]
+			t0 += 1
+			mem64[r_s0 + 16] = t0
+			goto .L111
+			.L112:
+			// @loc encoding.hydro:435
+			t0 := r_s3
+			mem64[r_s0 + 32] = t0
+			// @loc encoding.hydro:436
+			t0 = mem64[r_s0 + 16]
+			t0 -= r_s3
+			mem64[r_s0 + 40] = t0
+			// @loc encoding.hydro:437
+			goto .L86
+			goto .L85
+			.L86:
+			// @loc encoding.hydro:439
+			if r_s2 ~= 10 then
+				goto .L115
+			end
+			t0 = mem64[stack + frame.l2]
+			if t0 == 0 then
+				goto .L115
+			end
+			// @loc encoding.hydro:440
+			t0 = 1
+			mem32[r_s0 + 24] = t0
+			// @loc encoding.hydro:441
+			r0 = 1
+			goto .L79
+			.L115:
+			// @loc encoding.hydro:443
+			if r_s2 ~= 7 then
+				goto .L116
+			end
+			t0 = mem64[stack + frame.l3]
+			if t0 == 0 then
+				goto .L116
+			end
+			// @loc encoding.hydro:444
+			t0 = 2
+			mem32[r_s0 + 24] = t0
+			// @loc encoding.hydro:445
+			r0 = 1
+			goto .L79
+			.L116:
+			// @loc encoding.hydro:447
+			if r_s2 ~= 7 then
+				goto .L117
+			end
+			t0 = mem64[stack + frame.l4]
+			if t0 == 0 then
+				goto .L117
+			end
+			// @loc encoding.hydro:448
+			t0 = 3
+			mem32[r_s0 + 24] = t0
+			// @loc encoding.hydro:449
+			r0 = 1
+			goto .L79
+			.L117:
+			// @loc encoding.hydro:451
+			t0 = 0
+			mem32[r_s0 + 24] = t0
+			// @loc encoding.hydro:452
+			r0 = 1
+			.L79:
+		end
+		ret
+	end
 
-// @hydro-local _http_char idx u64 encoding.hydro 455 1 0 0 8 7
-// @hydro-local _http_char s const*u8 encoding.hydro 456 1 1 0 8 6
+// @hydro-local _http_char idx u64 encoding.hydro 455 2 0 0 8 7
+// @hydro-local _http_char s const*u8 encoding.hydro 456 2 3 0 8 6
 // @loc encoding.hydro:455
 align 4
 _http_char:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1
-        frame save abi.s0, abi.s1, align 16
-            r_s0 := a0
-        // @loc encoding.hydro:456
-            addr.near @t0, _hstr_1587
-            r_s1 := t0
-        // @loc encoding.hydro:457
-            t0 = mem8[r_s1 + r_s0]
-            r0 := t0
-        .L118:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s5 @ abi.arg0, r_s8 @ abi.arg3
+		// @loc encoding.hydro:456
+		addr.near @t0, _hstr_1587
+		r_s8 := t0
+		// @loc encoding.hydro:457
+		t0 = mem8[r_s8 + r_s5]
+		r0 := t0
+		.L118:
+		ret
+	end
 
-// @hydro-local _content_char idx u64 encoding.hydro 460 1 0 0 8 7
-// @hydro-local _content_char s const*u8 encoding.hydro 461 1 1 0 8 6
+// @hydro-local _content_char idx u64 encoding.hydro 460 2 0 0 8 7
+// @hydro-local _content_char s const*u8 encoding.hydro 461 2 3 0 8 6
 // @loc encoding.hydro:460
 align 4
 _content_char:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1
-        frame save abi.s0, abi.s1, align 16
-            r_s0 := a0
-        // @loc encoding.hydro:461
-            addr.near @t0, _hstr_1603
-            r_s1 := t0
-        // @loc encoding.hydro:462
-            t0 = mem8[r_s1 + r_s0]
-            r0 := t0
-        .L119:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s5 @ abi.arg0, r_s8 @ abi.arg3
+		// @loc encoding.hydro:461
+		addr.near @t0, _hstr_1603
+		r_s8 := t0
+		// @loc encoding.hydro:462
+		t0 = mem8[r_s8 + r_s5]
+		r0 := t0
+		.L119:
+		ret
+	end
 
-// @hydro-local _charset_char idx u64 encoding.hydro 465 1 0 0 8 7
-// @hydro-local _charset_char s const*u8 encoding.hydro 466 1 1 0 8 6
+// @hydro-local _charset_char idx u64 encoding.hydro 465 2 0 0 8 7
+// @hydro-local _charset_char s const*u8 encoding.hydro 466 2 3 0 8 6
 // @loc encoding.hydro:465
 align 4
 _charset_char:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1
-        frame save abi.s0, abi.s1, align 16
-            r_s0 := a0
-        // @loc encoding.hydro:466
-            addr.near @t0, _hstr_1619
-            r_s1 := t0
-        // @loc encoding.hydro:467
-            t0 = mem8[r_s1 + r_s0]
-            r0 := t0
-        .L120:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s5 @ abi.arg0, r_s8 @ abi.arg3
+		// @loc encoding.hydro:466
+		addr.near @t0, _hstr_1619
+		r_s8 := t0
+		// @loc encoding.hydro:467
+		t0 = mem8[r_s8 + r_s5]
+		r0 := t0
+		.L120:
+		ret
+	end
 
 // @hydro-local prescan_meta doc *dom.Doc encoding.hydro 470 1 0 0 8 7
 // @hydro-local prescan_meta src const*u8 encoding.hydro 470 1 1 0 8 7
 // @hydro-local prescan_meta len u64 encoding.hydro 470 1 2 0 8 7
 // @hydro-local prescan_meta _doc *dom.Doc encoding.hydro 471 0 0 0 8 2
 // @hydro-local prescan_meta limit u64 encoding.hydro 472 1 2 0 8 6
-// @hydro-local prescan_meta pos u64 encoding.hydro 487 1 0 0 8 6
-// @hydro-local prescan_meta c u8 encoding.hydro 489 1 3 0 1 6
-// @hydro-local prescan_meta closed bool encoding.hydro 497 1 4 0 1 6
-// @hydro-local prescan_meta i u64 encoding.hydro 498 1 3 0 8 6
-// @hydro-local prescan_meta delim u8 encoding.hydro 516 1 3 0 1 6
-// @hydro-local prescan_meta st PrescanState encoding.hydro 519 0 0 8 56 2
-// @hydro-local prescan_meta got_pragma bool encoding.hydro 523 0 0 64 1 2
-// @hydro-local prescan_meta need_pragma u32 encoding.hydro 524 0 0 72 4 2
-// @hydro-local prescan_meta charset_id u32 encoding.hydro 525 1 3 0 4 6
-// @hydro-local prescan_meta seen_http bool encoding.hydro 526 0 0 80 1 2
-// @hydro-local prescan_meta seen_content bool encoding.hydro 527 0 0 88 1 2
-// @hydro-local prescan_meta seen_charset bool encoding.hydro 528 0 0 96 1 2
-// @hydro-local prescan_meta r u32 encoding.hydro 531 1 4 0 4 6
-// @hydro-local prescan_meta kind u32 encoding.hydro 538 1 4 0 4 6
-// @hydro-local prescan_meta vp const*u8 encoding.hydro 545 0 0 104 8 2
-// @hydro-local prescan_meta vp const*u8 encoding.hydro 554 1 4 0 8 6
-// @hydro-local prescan_meta e u32 encoding.hydro 555 1 4 0 4 6
-// @hydro-local prescan_meta vp const*u8 encoding.hydro 565 1 4 0 8 6
-// @hydro-local prescan_meta n1 u8 encoding.hydro 598 1 3 0 1 6
-// @hydro-local prescan_meta tag_alpha bool encoding.hydro 599 0 0 112 1 2
-// @hydro-local prescan_meta tag_pos u64 encoding.hydro 600 0 0 120 8 2
-// @hydro-local prescan_meta n2 u8 encoding.hydro 604 1 4 0 1 6
-// @hydro-local prescan_meta b u8 encoding.hydro 618 1 3 0 1 6
-// @hydro-local prescan_meta st2 PrescanState encoding.hydro 628 0 0 128 56 2
-// @hydro-local prescan_meta r2 u32 encoding.hydro 633 1 3 0 4 6
-// @hydro-local prescan_meta n2 u8 encoding.hydro 650 1 3 0 1 6
-// @hydro-local prescan_meta gt i64 encoding.hydro 652 1 4 0 8 6
-// @hydro-local prescan_meta i2 u64 encoding.hydro 653 1 3 0 8 6
+// @hydro-local prescan_meta pos u64 encoding.hydro 490 1 0 0 8 6
+// @hydro-local prescan_meta c u8 encoding.hydro 492 1 3 0 1 6
+// @hydro-local prescan_meta closed bool encoding.hydro 500 1 4 0 1 6
+// @hydro-local prescan_meta i u64 encoding.hydro 501 1 3 0 8 6
+// @hydro-local prescan_meta delim u8 encoding.hydro 519 1 3 0 1 6
+// @hydro-local prescan_meta st PrescanState encoding.hydro 522 0 0 8 56 2
+// @hydro-local prescan_meta got_pragma bool encoding.hydro 526 0 0 64 1 2
+// @hydro-local prescan_meta need_pragma u32 encoding.hydro 527 0 0 72 4 2
+// @hydro-local prescan_meta charset_id u32 encoding.hydro 528 1 3 0 4 6
+// @hydro-local prescan_meta seen_http bool encoding.hydro 529 0 0 80 1 2
+// @hydro-local prescan_meta seen_content bool encoding.hydro 530 0 0 88 1 2
+// @hydro-local prescan_meta seen_charset bool encoding.hydro 531 0 0 96 1 2
+// @hydro-local prescan_meta r u32 encoding.hydro 534 1 4 0 4 6
+// @hydro-local prescan_meta kind u32 encoding.hydro 541 1 4 0 4 6
+// @hydro-local prescan_meta vp const*u8 encoding.hydro 548 0 0 104 8 2
+// @hydro-local prescan_meta vp const*u8 encoding.hydro 557 1 4 0 8 6
+// @hydro-local prescan_meta e u32 encoding.hydro 558 1 4 0 4 6
+// @hydro-local prescan_meta vp const*u8 encoding.hydro 568 1 4 0 8 6
+// @hydro-local prescan_meta n1 u8 encoding.hydro 601 1 3 0 1 6
+// @hydro-local prescan_meta tag_alpha bool encoding.hydro 602 0 0 112 1 2
+// @hydro-local prescan_meta tag_pos u64 encoding.hydro 603 0 0 120 8 2
+// @hydro-local prescan_meta n2 u8 encoding.hydro 607 1 4 0 1 6
+// @hydro-local prescan_meta b u8 encoding.hydro 621 1 3 0 1 6
+// @hydro-local prescan_meta st2 PrescanState encoding.hydro 631 0 0 128 56 2
+// @hydro-local prescan_meta r2 u32 encoding.hydro 636 1 3 0 4 6
+// @hydro-local prescan_meta n2 u8 encoding.hydro 653 1 3 0 1 6
+// @hydro-local prescan_meta gt i64 encoding.hydro 655 1 4 0 8 6
+// @hydro-local prescan_meta i2 u64 encoding.hydro 656 1 3 0 8 6
 // @loc encoding.hydro:470
 align 4
 prescan_meta:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l3: u64, l10: u8[56], l11: u64, l12: u64, l14: u64, l15: u64, l16: u64, l19: u64, l24: u64, l25: u64, l28: u8[56], e0: u64), align 16
-            r_s0 := a0
-            r_s1 := a1
-            r_s2 := a2
-        // @loc encoding.hydro:471
-            t0 := r_s0
-            mem64[stack + frame.l3] = t0
-        // @loc encoding.hydro:472
-        // @loc encoding.hydro:473
-            if r_s2 == 0 then
-        // @loc encoding.hydro:474
-            r0 = 0
-            goto .L121
-            end
-        // @loc encoding.hydro:477
-            if r_s2 >=u 6 then
-        // @loc encoding.hydro:478
-            t0 = mem8[r_s1]
-            if t0 ~= 60 then
-                goto .L122
-            end
-            t0 = mem8[r_s1 + 1]
-            if t0 ~= 0 then
-                goto .L122
-            end
-            t0 = mem8[r_s1 + 2]
-            if t0 ~= 63 then
-                goto .L122
-            end
-            t0 = mem8[r_s1 + 3]
-            if t0 ~= 0 then
-                goto .L122
-            end
-            t0 = mem8[r_s1 + 4]
-            if t0 ~= 120 then
-                goto .L122
-            end
-            t0 = mem8[r_s1 + 5]
-            if t0 ~= 0 then
-                goto .L122
-            end
-        // @loc encoding.hydro:480
-            r0 = 2
-            goto .L121
-            .L122:
-        // @loc encoding.hydro:482
-            t0 = mem8[r_s1]
-            if t0 ~= 0 then
-                goto .L123
-            end
-            t0 = mem8[r_s1 + 1]
-            if t0 ~= 60 then
-                goto .L123
-            end
-            t0 = mem8[r_s1 + 2]
-            if t0 ~= 0 then
-                goto .L123
-            end
-            t0 = mem8[r_s1 + 3]
-            if t0 ~= 63 then
-                goto .L123
-            end
-            t0 = mem8[r_s1 + 4]
-            if t0 ~= 0 then
-                goto .L123
-            end
-            t0 = mem8[r_s1 + 5]
-            if t0 ~= 120 then
-                goto .L123
-            end
-        // @loc encoding.hydro:484
-            r0 = 3
-            goto .L121
-            .L123:
-            end
-        // @loc encoding.hydro:487
-            r_s0 = 0
-        // @loc encoding.hydro:488
-            .L124:
-            if r_s0 >=u r_s2 then
-                goto .L125
-            end
-        // @loc encoding.hydro:489
-            t0 = mem8[r_s1 + r_s0]
-            r_s3 := t0
-        // @loc encoding.hydro:490
-            if r_s3 ~= 60 then
-        // @loc encoding.hydro:491
-            r_s0 += 1
-        // @loc encoding.hydro:492
-            goto .L124
-            end
-        // @loc encoding.hydro:495
-            t0 := r_s0
-            t0 += 4
-            if t0 >u r_s2 then
-                goto .L126
-            end
-            t0 := r_s0
-            t0 += 1
-            t0 = mem8[r_s1 + t0]
-            if t0 ~= 33 then
-                goto .L126
-            end
-            t0 := r_s0
-            t0 += 2
-            t0 = mem8[r_s1 + t0]
-            if t0 ~= 45 then
-                goto .L126
-            end
-            t0 := r_s0
-            t0 += 3
-            t0 = mem8[r_s1 + t0]
-            if t0 ~= 45 then
-                goto .L126
-            end
-        // @loc encoding.hydro:497
-            r_s4 = 0
-        // @loc encoding.hydro:498
-            t0 := r_s0
-            t0 += 2
-            r_s3 := t0
-        // @loc encoding.hydro:499
-            .L127:
-            t0 := r_s3
-            t0 += 3
-            if t0 >u r_s2 then
-                goto .L128
-            end
-        // @loc encoding.hydro:500
-            t0 = mem8[r_s1 + r_s3]
-            if t0 ~= 45 then
-                goto .L129
-            end
-            t0 := r_s3
-            t0 += 1
-            t0 = mem8[r_s1 + t0]
-            if t0 ~= 45 then
-                goto .L129
-            end
-            t0 := r_s3
-            t0 += 2
-            t0 = mem8[r_s1 + t0]
-            if t0 ~= 62 then
-                goto .L129
-            end
-        // @loc encoding.hydro:501
-            t0 := r_s3
-            t0 += 3
-            r_s0 := t0
-        // @loc encoding.hydro:502
-            r_s4 = 1
-        // @loc encoding.hydro:503
-            goto .L128
-            .L129:
-        // @loc encoding.hydro:505
-            r_s3 += 1
-            goto .L127
-            .L128:
-        // @loc encoding.hydro:507
-            if r_s4 ~= 0 then
-                goto .L130
-            end
-        // @loc encoding.hydro:508
-            a0 := r_s1
-            a1 := r_s2
-            invoke get_xml_encoding
-            goto .L121
-            .L130:
-        // @loc encoding.hydro:510
-            goto .L124
-            .L126:
-        // @loc encoding.hydro:513
-            t0 := r_s0
-            t0 += 6
-            if t0 <=u r_s2 then
-        // @loc encoding.hydro:514
-            t0 := r_s0
-            t0 += 1
-            t0 = mem8[r_s1 + t0]
-            mem64[stack + frame.e0] = t0
-            if t0 <u 65 then
-                goto .L133
-            end
-            t0 = mem64[stack + frame.e0]
-            if t0 >u 90 then
-                goto .L133
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 32
-            t0 = zext8(t0)
-            t0 = zext8(t0)
-            goto .L132
-            .L133:
-            t0 = mem64[stack + frame.e0]
-            .L132:
-            if t0 ~= 109 then
-                goto .L131
-            end
-            t0 := r_s0
-            t0 += 2
-            t0 = mem8[r_s1 + t0]
-            mem64[stack + frame.e0] = t0
-            if t0 <u 65 then
-                goto .L135
-            end
-            t0 = mem64[stack + frame.e0]
-            if t0 >u 90 then
-                goto .L135
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 32
-            t0 = zext8(t0)
-            t0 = zext8(t0)
-            goto .L134
-            .L135:
-            t0 = mem64[stack + frame.e0]
-            .L134:
-            if t0 ~= 101 then
-                goto .L131
-            end
-            t0 := r_s0
-            t0 += 3
-            t0 = mem8[r_s1 + t0]
-            mem64[stack + frame.e0] = t0
-            if t0 <u 65 then
-                goto .L137
-            end
-            t0 = mem64[stack + frame.e0]
-            if t0 >u 90 then
-                goto .L137
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 32
-            t0 = zext8(t0)
-            t0 = zext8(t0)
-            goto .L136
-            .L137:
-            t0 = mem64[stack + frame.e0]
-            .L136:
-            if t0 ~= 116 then
-                goto .L131
-            end
-            t0 := r_s0
-            t0 += 4
-            t0 = mem8[r_s1 + t0]
-            mem64[stack + frame.e0] = t0
-            if t0 <u 65 then
-                goto .L139
-            end
-            t0 = mem64[stack + frame.e0]
-            if t0 >u 90 then
-                goto .L139
-            end
-            t0 = mem64[stack + frame.e0]
-            t0 += 32
-            t0 = zext8(t0)
-            t0 = zext8(t0)
-            goto .L138
-            .L139:
-            t0 = mem64[stack + frame.e0]
-            .L138:
-            if t0 ~= 97 then
-                goto .L131
-            end
-        // @loc encoding.hydro:516
-            t0 := r_s0
-            t0 += 5
-            t0 = mem8[r_s1 + t0]
-            r_s3 := t0
-        // @loc encoding.hydro:517
-            if r_s3 == 9 then
-                goto .L141
-            end
-            if r_s3 == 10 then
-                goto .L141
-            end
-            if r_s3 == 12 then
-                goto .L141
-            end
-            if r_s3 == 13 then
-                goto .L141
-            end
-            if r_s3 == 32 then
-                goto .L141
-            end
-            if r_s3 ~= 47 then
-                goto .L140
-            end
-            .L141:
-        // @loc encoding.hydro:518
-            r_s0 += 5
-        // @loc encoding.hydro:519
-            addr_stack @t0, frame.l10
-            mem64[stack + frame.e0] = t0
-            t0 := r_s1
-            t1 = mem64[stack + frame.e0]
-            mem64[t1] = t0
-            t0 := r_s2
-            t1 = mem64[stack + frame.e0]
-            t1 += 8
-            mem64[t1] = t0
-            t0 := r_s0
-            t1 = mem64[stack + frame.e0]
-            t1 += 16
-            mem64[t1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e0]
-            t1 += 24
-            mem32[t1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e0]
-            t1 += 32
-            mem64[t1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e0]
-            t1 += 40
-            mem64[t1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e0]
-            t1 += 48
-            mem8[t1] = t0
-        // @loc encoding.hydro:523
-            t0 = 0
-            mem64[stack + frame.l11] = t0
-        // @loc encoding.hydro:524
-            t0 = 0
-            mem64[stack + frame.l12] = t0
-        // @loc encoding.hydro:525
-            r_s3 = 0
-        // @loc encoding.hydro:526
-            t0 = 0
-            mem64[stack + frame.l14] = t0
-        // @loc encoding.hydro:527
-            t0 = 0
-            mem64[stack + frame.l15] = t0
-        // @loc encoding.hydro:528
-            t0 = 0
-            mem64[stack + frame.l16] = t0
-        // @loc encoding.hydro:530
-            .L142:
-        // @loc encoding.hydro:531
-            addr_stack @t0, frame.l10
-            a0 := t0
-            invoke _prescan_get_attr
-            t0 := r0
-            t0:32 := t0:32
-            r_s4 := t0
-        // @loc encoding.hydro:532
-            if r_s4 == 2 then
-        // @loc encoding.hydro:533
-            a0 := r_s1
-            a1 := r_s2
-            invoke get_xml_encoding
-            goto .L121
-            end
-        // @loc encoding.hydro:535
-            if r_s4 == 0 then
-        // @loc encoding.hydro:536
-            goto .L143
-            end
-        // @loc encoding.hydro:538
-            addr_stack @t0, frame.l10
-            t0 = mem32[t0 + 24]
-            r_s4 := t0
-        // @loc encoding.hydro:539
-            if r_s4 ~= 0 then
-        // @loc encoding.hydro:540
-            if r_s4 == 1 then
-        // @loc encoding.hydro:541
-            t0 = mem64[stack + frame.l14]
-            if t0 ~= 0 then
-        // @loc encoding.hydro:542
-            goto .L142
-            end
-        // @loc encoding.hydro:544
-            t0 = 1
-            mem64[stack + frame.l14] = t0
-        // @loc encoding.hydro:545
-            t0 := r_s1
-            mem64[stack + frame.e0] = t0
-            addr_stack @t0, frame.l10
-            t0 = mem64[t0 + 32]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            t0 += t1
-            mem64[stack + frame.l19] = t0
-        // @loc encoding.hydro:546
-            a0 := t0
-            addr_stack @t0, frame.l10
-            t0 = mem64[t0 + 40]
-            a1 := t0
-            addr.near @t0, _hstr_2004
-            a2 := t0
-            a3 = 12
-            invoke _eq_ci
-            t0 := r0
-            if t0 ~= 0 then
-        // @loc encoding.hydro:547
-            t0 = 1
-            mem64[stack + frame.l11] = t0
-            end
-            else
-        // @loc encoding.hydro:549
-            if r_s4 == 2 then
-        // @loc encoding.hydro:550
-            t0 = mem64[stack + frame.l15]
-            if t0 ~= 0 then
-        // @loc encoding.hydro:551
-            goto .L142
-            end
-        // @loc encoding.hydro:553
-            t0 = 1
-            mem64[stack + frame.l15] = t0
-        // @loc encoding.hydro:554
-            t0 := r_s1
-            mem64[stack + frame.e0] = t0
-            addr_stack @t0, frame.l10
-            t0 = mem64[t0 + 32]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            t0 += t1
-            r_s4 := t0
-        // @loc encoding.hydro:555
-            a0 := r_s4
-            addr_stack @t0, frame.l10
-            t0 = mem64[t0 + 40]
-            a1 := t0
-            invoke extract_meta_charset
-            t0 := r0
-            t0:32 := t0:32
-            r_s4 := t0
-        // @loc encoding.hydro:556
-            if r_s4 == 0 then
-                goto .L144
-            end
-            if r_s3 ~= 0 then
-                goto .L144
-            end
-        // @loc encoding.hydro:557
-            r_s3 := r_s4
-        // @loc encoding.hydro:558
-            t0 = 1
-            mem64[stack + frame.l12] = t0
-            .L144:
-            else
-        // @loc encoding.hydro:561
-            t0 = mem64[stack + frame.l16]
-            if t0 ~= 0 then
-        // @loc encoding.hydro:562
-            goto .L142
-            end
-        // @loc encoding.hydro:564
-            t0 = 1
-            mem64[stack + frame.l16] = t0
-        // @loc encoding.hydro:565
-            t0 := r_s1
-            mem64[stack + frame.e0] = t0
-            addr_stack @t0, frame.l10
-            t0 = mem64[t0 + 32]
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            t0 += t1
-            r_s4 := t0
-        // @loc encoding.hydro:566
-            a0 := r_s4
-            addr_stack @t0, frame.l10
-            t0 = mem64[t0 + 40]
-            a1 := t0
-            invoke tables.encoding_lookup
-            t0 := r0
-            t0:32 := t0:32
-            r_s3 := t0
-        // @loc encoding.hydro:567
-            t0 = 2
-            mem64[stack + frame.l12] = t0
-            end
-            end
-            end
-            goto .L142
-            .L143:
-        // @loc encoding.hydro:572
-            t0 = mem64[stack + frame.l12]
-            if t0 == 0 then
-            else
-        // @loc encoding.hydro:574
-            t0 = mem64[stack + frame.l12]
-            if t0 ~= 1 then
-                goto .L145
-            end
-            t0 = mem64[stack + frame.l11]
-            if t0 ~= 0 then
-                goto .L145
-            end
-            goto .L146
-            .L145:
-        // @loc encoding.hydro:576
-            if r_s3 == 0 then
-            else
-        // @loc encoding.hydro:579
-            if r_s3 == 2 then
-                goto .L148
-            end
-            if r_s3 ~= 3 then
-                goto .L147
-            end
-            .L148:
-        // @loc encoding.hydro:580
-            r_s3 = 1
-            .L147:
-        // @loc encoding.hydro:582
-            if r_s3 == 5 then
-        // @loc encoding.hydro:583
-            r_s3 = 26
-            end
-        // @loc encoding.hydro:585
-            r0 := r_s3
-            goto .L121
-            end
-            .L146:
-            end
-        // @loc encoding.hydro:588
-            addr_stack @t0, frame.l10
-            t0 = mem64[t0 + 16]
-            r_s0 := t0
-        // @loc encoding.hydro:589
-            if r_s0 <u r_s2 then
-        // @loc encoding.hydro:590
-            r_s0 += 1
-            end
-        // @loc encoding.hydro:592
-            goto .L124
-            .L140:
-            .L131:
-            end
-        // @loc encoding.hydro:597
-            t0 := r_s0
-            t0 += 1
-            if t0 <u r_s2 then
-        // @loc encoding.hydro:598
-            t0 := r_s0
-            t0 += 1
-            t0 = mem8[r_s1 + t0]
-            r_s3 := t0
-        // @loc encoding.hydro:599
-            t0 = 0
-            mem64[stack + frame.l24] = t0
-        // @loc encoding.hydro:600
-            t0 := r_s0
-            t0 += 1
-            mem64[stack + frame.l25] = t0
-        // @loc encoding.hydro:601
-            if r_s3 == 47 then
-        // @loc encoding.hydro:602
-            t0 := r_s0
-            t0 += 2
-            if t0 <u r_s2 then
-        // @loc encoding.hydro:603
-            t0 := r_s0
-            t0 += 2
-            mem64[stack + frame.l25] = t0
-        // @loc encoding.hydro:604
-            t0 := r_s0
-            t0 += 2
-            t0 = mem8[r_s1 + t0]
-            r_s4 := t0
-        // @loc encoding.hydro:605
-            if r_s4 <u 65 then
-                goto .L151
-            end
-            if r_s4 <=u 90 then
-                goto .L150
-            end
-            .L151:
-            if r_s4 <u 97 then
-                goto .L149
-            end
-            if r_s4 >u 122 then
-                goto .L149
-            end
-            .L150:
-        // @loc encoding.hydro:606
-            t0 = 1
-            mem64[stack + frame.l24] = t0
-            .L149:
-            end
-            else
-        // @loc encoding.hydro:610
-            if r_s3 <u 65 then
-                goto .L154
-            end
-            if r_s3 <=u 90 then
-                goto .L153
-            end
-            .L154:
-            if r_s3 <u 97 then
-                goto .L152
-            end
-            if r_s3 >u 122 then
-                goto .L152
-            end
-            .L153:
-        // @loc encoding.hydro:611
-            t0 = 1
-            mem64[stack + frame.l24] = t0
-            .L152:
-            end
-        // @loc encoding.hydro:614
-            t0 = mem64[stack + frame.l24]
-            if t0 ~= 0 then
-        // @loc encoding.hydro:616
-            r_s0 = mem64[stack + frame.l25]
-        // @loc encoding.hydro:617
-            .L155:
-            if r_s0 >=u r_s2 then
-                goto .L156
-            end
-        // @loc encoding.hydro:618
-            t0 = mem8[r_s1 + r_s0]
-            r_s3 := t0
-        // @loc encoding.hydro:619
-            if r_s3 == 9 then
-                goto .L158
-            end
-            if r_s3 == 10 then
-                goto .L158
-            end
-            if r_s3 == 12 then
-                goto .L158
-            end
-            if r_s3 == 13 then
-                goto .L158
-            end
-            if r_s3 == 32 then
-                goto .L158
-            end
-            if r_s3 ~= 62 then
-                goto .L157
-            end
-            .L158:
-        // @loc encoding.hydro:620
-            goto .L156
-            .L157:
-        // @loc encoding.hydro:622
-            r_s0 += 1
-            goto .L155
-            .L156:
-        // @loc encoding.hydro:624
-            if r_s0 >=u r_s2 then
-        // @loc encoding.hydro:625
-            a0 := r_s1
-            a1 := r_s2
-            invoke get_xml_encoding
-            goto .L121
-            end
-        // @loc encoding.hydro:628
-            addr_stack @t0, frame.l28
-            mem64[stack + frame.e0] = t0
-            t0 := r_s1
-            t1 = mem64[stack + frame.e0]
-            mem64[t1] = t0
-            t0 := r_s2
-            t1 = mem64[stack + frame.e0]
-            t1 += 8
-            mem64[t1] = t0
-            t0 := r_s0
-            t1 = mem64[stack + frame.e0]
-            t1 += 16
-            mem64[t1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e0]
-            t1 += 24
-            mem32[t1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e0]
-            t1 += 32
-            mem64[t1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e0]
-            t1 += 40
-            mem64[t1] = t0
-            t0 = 0
-            t1 = mem64[stack + frame.e0]
-            t1 += 48
-            mem8[t1] = t0
-        // @loc encoding.hydro:632
-            .L159:
-        // @loc encoding.hydro:633
-            addr_stack @t0, frame.l28
-            a0 := t0
-            invoke _prescan_get_attr
-            t0 := r0
-            t0:32 := t0:32
-            r_s3 := t0
-        // @loc encoding.hydro:634
-            if r_s3 == 2 then
-        // @loc encoding.hydro:635
-            a0 := r_s1
-            a1 := r_s2
-            invoke get_xml_encoding
-            goto .L121
-            end
-        // @loc encoding.hydro:637
-            if r_s3 == 0 then
-        // @loc encoding.hydro:638
-            goto .L160
-            end
-            goto .L159
-            .L160:
-        // @loc encoding.hydro:641
-            addr_stack @t0, frame.l28
-            t0 = mem64[t0 + 16]
-            r_s0 := t0
-        // @loc encoding.hydro:642
-            if r_s0 <u r_s2 then
-        // @loc encoding.hydro:643
-            r_s0 += 1
-            end
-        // @loc encoding.hydro:645
-            goto .L124
-            end
-            end
-        // @loc encoding.hydro:649
-            t0 := r_s0
-            t0 += 1
-            if t0 <u r_s2 then
-        // @loc encoding.hydro:650
-            t0 := r_s0
-            t0 += 1
-            t0 = mem8[r_s1 + t0]
-            r_s3 := t0
-        // @loc encoding.hydro:651
-            if r_s3 == 33 then
-                goto .L162
-            end
-            if r_s3 == 47 then
-                goto .L162
-            end
-            if r_s3 ~= 63 then
-                goto .L161
-            end
-            .L162:
-        // @loc encoding.hydro:652
-            movi @r_s4, 18446744073709551615
-        // @loc encoding.hydro:653
-            t0 := r_s0
-            t0 += 1
-            r_s3 := t0
-        // @loc encoding.hydro:654
-            .L163:
-            if r_s3 >=u r_s2 then
-                goto .L164
-            end
-        // @loc encoding.hydro:655
-            t0 = mem8[r_s1 + r_s3]
-            if t0 == 62 then
-        // @loc encoding.hydro:656
-            t0 := r_s3
-            r_s4 := t0
-        // @loc encoding.hydro:657
-            goto .L164
-            end
-        // @loc encoding.hydro:659
-            r_s3 += 1
-            goto .L163
-            .L164:
-        // @loc encoding.hydro:661
-            if r_s4 <s 0 then
-        // @loc encoding.hydro:662
-            a0 := r_s1
-            a1 := r_s2
-            invoke get_xml_encoding
-            goto .L121
-            end
-        // @loc encoding.hydro:664
-            t0 := r_s4
-            t0 += 1
-            r_s0 := t0
-        // @loc encoding.hydro:665
-            goto .L124
-            .L161:
-            end
-        // @loc encoding.hydro:669
-            r_s0 += 1
-            goto .L124
-            .L125:
-        // @loc encoding.hydro:671
-            a0 := r_s1
-            a1 := r_s2
-            invoke get_xml_encoding
-        .L121:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l3: u64, l10: u8[56], l11: u64, l12: u64, l14: u64, l15: u64, l16: u64, l19: u64, l24: u64, l25: u64, l28: u8[56], e0: u64), align 16
+			r_s0 := a0
+			r_s1 := a1
+			r_s2 := a2
+			// @loc encoding.hydro:471
+			t0 := r_s0
+			mem64[stack + frame.l3] = t0
+			// @loc encoding.hydro:472
+			// @loc encoding.hydro:473
+			t0 = 16384
+			if r_s2 >u t0 then
+				// @loc encoding.hydro:474
+				r_s2 = 16384
+			end
+			// @loc encoding.hydro:476
+			if r_s2 == 0 then
+				// @loc encoding.hydro:477
+				r0 = 0
+				goto .L121
+			end
+			// @loc encoding.hydro:480
+			if r_s2 >=u 6 then
+				// @loc encoding.hydro:481
+				t0 = mem8[r_s1]
+				if t0 ~= 60 then
+					goto .L122
+				end
+				t0 = mem8[r_s1 + 1]
+				if t0 ~= 0 then
+					goto .L122
+				end
+				t0 = mem8[r_s1 + 2]
+				if t0 ~= 63 then
+					goto .L122
+				end
+				t0 = mem8[r_s1 + 3]
+				if t0 ~= 0 then
+					goto .L122
+				end
+				t0 = mem8[r_s1 + 4]
+				if t0 ~= 120 then
+					goto .L122
+				end
+				t0 = mem8[r_s1 + 5]
+				if t0 ~= 0 then
+					goto .L122
+				end
+				// @loc encoding.hydro:483
+				r0 = 2
+				goto .L121
+				.L122:
+				// @loc encoding.hydro:485
+				t0 = mem8[r_s1]
+				if t0 ~= 0 then
+					goto .L123
+				end
+				t0 = mem8[r_s1 + 1]
+				if t0 ~= 60 then
+					goto .L123
+				end
+				t0 = mem8[r_s1 + 2]
+				if t0 ~= 0 then
+					goto .L123
+				end
+				t0 = mem8[r_s1 + 3]
+				if t0 ~= 63 then
+					goto .L123
+				end
+				t0 = mem8[r_s1 + 4]
+				if t0 ~= 0 then
+					goto .L123
+				end
+				t0 = mem8[r_s1 + 5]
+				if t0 ~= 120 then
+					goto .L123
+				end
+				// @loc encoding.hydro:487
+				r0 = 3
+				goto .L121
+				.L123:
+			end
+			// @loc encoding.hydro:490
+			r_s0 = 0
+			// @loc encoding.hydro:491
+			.L124:
+			if r_s0 >=u r_s2 then
+				goto .L125
+			end
+			// @loc encoding.hydro:492
+			t0 = mem8[r_s1 + r_s0]
+			r_s3 := t0
+			// @loc encoding.hydro:493
+			if r_s3 ~= 60 then
+				// @loc encoding.hydro:494
+				r_s0 += 1
+				// @loc encoding.hydro:495
+				goto .L124
+			end
+			// @loc encoding.hydro:498
+			t0 := r_s0
+			t0 += 4
+			if t0 >u r_s2 then
+				goto .L126
+			end
+			t0 := r_s0
+			t0 += 1
+			t0 = mem8[r_s1 + t0]
+			if t0 ~= 33 then
+				goto .L126
+			end
+			t0 := r_s0
+			t0 += 2
+			t0 = mem8[r_s1 + t0]
+			if t0 ~= 45 then
+				goto .L126
+			end
+			t0 := r_s0
+			t0 += 3
+			t0 = mem8[r_s1 + t0]
+			if t0 ~= 45 then
+				goto .L126
+			end
+			// @loc encoding.hydro:500
+			r_s4 = 0
+			// @loc encoding.hydro:501
+			t0 := r_s0
+			t0 += 2
+			r_s3 := t0
+			// @loc encoding.hydro:502
+			.L127:
+			t0 := r_s3
+			t0 += 3
+			if t0 >u r_s2 then
+				goto .L128
+			end
+			// @loc encoding.hydro:503
+			t0 = mem8[r_s1 + r_s3]
+			if t0 ~= 45 then
+				goto .L129
+			end
+			t0 := r_s3
+			t0 += 1
+			t0 = mem8[r_s1 + t0]
+			if t0 ~= 45 then
+				goto .L129
+			end
+			t0 := r_s3
+			t0 += 2
+			t0 = mem8[r_s1 + t0]
+			if t0 ~= 62 then
+				goto .L129
+			end
+			// @loc encoding.hydro:504
+			t0 := r_s3
+			t0 += 3
+			r_s0 := t0
+			// @loc encoding.hydro:505
+			r_s4 = 1
+			// @loc encoding.hydro:506
+			goto .L128
+			.L129:
+			// @loc encoding.hydro:508
+			r_s3 += 1
+			goto .L127
+			.L128:
+			// @loc encoding.hydro:510
+			if r_s4 ~= 0 then
+				goto .L130
+			end
+			// @loc encoding.hydro:511
+			a0 := r_s1
+			a1 := r_s2
+			invoke get_xml_encoding
+			goto .L121
+			.L130:
+			// @loc encoding.hydro:513
+			goto .L124
+			.L126:
+			// @loc encoding.hydro:516
+			t0 := r_s0
+			t0 += 6
+			if t0 <=u r_s2 then
+				// @loc encoding.hydro:517
+				t0 := r_s0
+				t0 += 1
+				t0 = mem8[r_s1 + t0]
+				mem64[stack + frame.e0] = t0
+				if t0 <u 65 then
+					goto .L133
+				end
+				t0 = mem64[stack + frame.e0]
+				if t0 >u 90 then
+					goto .L133
+				end
+				t0 = mem64[stack + frame.e0]
+				t0 += 32
+				t0 = zext8(t0)
+				goto .L132
+				.L133:
+				t0 = mem64[stack + frame.e0]
+				.L132:
+				if t0 ~= 109 then
+					goto .L131
+				end
+				t0 := r_s0
+				t0 += 2
+				t0 = mem8[r_s1 + t0]
+				mem64[stack + frame.e0] = t0
+				if t0 <u 65 then
+					goto .L135
+				end
+				t0 = mem64[stack + frame.e0]
+				if t0 >u 90 then
+					goto .L135
+				end
+				t0 = mem64[stack + frame.e0]
+				t0 += 32
+				t0 = zext8(t0)
+				goto .L134
+				.L135:
+				t0 = mem64[stack + frame.e0]
+				.L134:
+				if t0 ~= 101 then
+					goto .L131
+				end
+				t0 := r_s0
+				t0 += 3
+				t0 = mem8[r_s1 + t0]
+				mem64[stack + frame.e0] = t0
+				if t0 <u 65 then
+					goto .L137
+				end
+				t0 = mem64[stack + frame.e0]
+				if t0 >u 90 then
+					goto .L137
+				end
+				t0 = mem64[stack + frame.e0]
+				t0 += 32
+				t0 = zext8(t0)
+				goto .L136
+				.L137:
+				t0 = mem64[stack + frame.e0]
+				.L136:
+				if t0 ~= 116 then
+					goto .L131
+				end
+				t0 := r_s0
+				t0 += 4
+				t0 = mem8[r_s1 + t0]
+				mem64[stack + frame.e0] = t0
+				if t0 <u 65 then
+					goto .L139
+				end
+				t0 = mem64[stack + frame.e0]
+				if t0 >u 90 then
+					goto .L139
+				end
+				t0 = mem64[stack + frame.e0]
+				t0 += 32
+				t0 = zext8(t0)
+				goto .L138
+				.L139:
+				t0 = mem64[stack + frame.e0]
+				.L138:
+				if t0 ~= 97 then
+					goto .L131
+				end
+				// @loc encoding.hydro:519
+				t0 := r_s0
+				t0 += 5
+				t0 = mem8[r_s1 + t0]
+				r_s3 := t0
+				// @loc encoding.hydro:520
+				if r_s3 == 9 then
+					goto .L141
+				end
+				if r_s3 == 10 then
+					goto .L141
+				end
+				if r_s3 == 12 then
+					goto .L141
+				end
+				if r_s3 == 13 then
+					goto .L141
+				end
+				if r_s3 == 32 then
+					goto .L141
+				end
+				if r_s3 ~= 47 then
+					goto .L140
+				end
+				.L141:
+				// @loc encoding.hydro:521
+				r_s0 += 5
+				// @loc encoding.hydro:522
+				addr_stack @t0, frame.l10
+				mem64[stack + frame.e0] = t0
+				t0 := r_s1
+				t1 = mem64[stack + frame.e0]
+				mem64[t1] = t0
+				t0 := r_s2
+				t1 = mem64[stack + frame.e0]
+				t1 += 8
+				mem64[t1] = t0
+				t0 := r_s0
+				t1 = mem64[stack + frame.e0]
+				t1 += 16
+				mem64[t1] = t0
+				t0 = 0
+				t1 = mem64[stack + frame.e0]
+				t1 += 24
+				mem32[t1] = t0
+				t0 = 0
+				t1 = mem64[stack + frame.e0]
+				t1 += 32
+				mem64[t1] = t0
+				t0 = 0
+				t1 = mem64[stack + frame.e0]
+				t1 += 40
+				mem64[t1] = t0
+				t0 = 0
+				t1 = mem64[stack + frame.e0]
+				t1 += 48
+				mem8[t1] = t0
+				// @loc encoding.hydro:526
+				t0 = 0
+				mem64[stack + frame.l11] = t0
+				// @loc encoding.hydro:527
+				t0 = 0
+				mem64[stack + frame.l12] = t0
+				// @loc encoding.hydro:528
+				r_s3 = 0
+				// @loc encoding.hydro:529
+				t0 = 0
+				mem64[stack + frame.l14] = t0
+				// @loc encoding.hydro:530
+				t0 = 0
+				mem64[stack + frame.l15] = t0
+				// @loc encoding.hydro:531
+				t0 = 0
+				mem64[stack + frame.l16] = t0
+				// @loc encoding.hydro:533
+				.L142:
+				// @loc encoding.hydro:534
+				addr_stack @t0, frame.l10
+				a0 := t0
+				invoke _prescan_get_attr
+				t0 := r0
+				t0:32 := t0:32
+				r_s4 := t0
+				// @loc encoding.hydro:535
+				if r_s4 == 2 then
+					// @loc encoding.hydro:536
+					a0 := r_s1
+					a1 := r_s2
+					invoke get_xml_encoding
+					goto .L121
+				end
+				// @loc encoding.hydro:538
+				if r_s4 == 0 then
+					// @loc encoding.hydro:539
+					goto .L143
+				end
+				// @loc encoding.hydro:541
+				addr_stack @t0, frame.l10
+				t0 = mem32[t0 + 24]
+				r_s4 := t0
+				// @loc encoding.hydro:542
+				if r_s4 ~= 0 then
+					// @loc encoding.hydro:543
+					if r_s4 == 1 then
+						// @loc encoding.hydro:544
+						t0 = mem64[stack + frame.l14]
+						if t0 ~= 0 then
+							// @loc encoding.hydro:545
+							goto .L142
+						end
+						// @loc encoding.hydro:547
+						t0 = 1
+						mem64[stack + frame.l14] = t0
+						// @loc encoding.hydro:548
+						t0 := r_s1
+						mem64[stack + frame.e0] = t0
+						addr_stack @t0, frame.l10
+						t0 = mem64[t0 + 32]
+						t1 := t0
+						t0 = mem64[stack + frame.e0]
+						t0 += t1
+						mem64[stack + frame.l19] = t0
+						// @loc encoding.hydro:549
+						a0 := t0
+						addr_stack @t0, frame.l10
+						t0 = mem64[t0 + 40]
+						a1 := t0
+						addr.near @t0, _hstr_2012
+						a2 := t0
+						a3 = 12
+						invoke _eq_ci
+						t0 := r0
+						if t0 ~= 0 then
+							// @loc encoding.hydro:550
+							t0 = 1
+							mem64[stack + frame.l11] = t0
+						end
+					else
+						// @loc encoding.hydro:552
+						if r_s4 == 2 then
+							// @loc encoding.hydro:553
+							t0 = mem64[stack + frame.l15]
+							if t0 ~= 0 then
+								// @loc encoding.hydro:554
+								goto .L142
+							end
+							// @loc encoding.hydro:556
+							t0 = 1
+							mem64[stack + frame.l15] = t0
+							// @loc encoding.hydro:557
+							t0 := r_s1
+							mem64[stack + frame.e0] = t0
+							addr_stack @t0, frame.l10
+							t0 = mem64[t0 + 32]
+							t1 := t0
+							t0 = mem64[stack + frame.e0]
+							t0 += t1
+							r_s4 := t0
+							// @loc encoding.hydro:558
+							a0 := r_s4
+							addr_stack @t0, frame.l10
+							t0 = mem64[t0 + 40]
+							a1 := t0
+							invoke extract_meta_charset
+							t0 := r0
+							t0:32 := t0:32
+							r_s4 := t0
+							// @loc encoding.hydro:559
+							if r_s4 == 0 then
+								goto .L144
+							end
+							if r_s3 ~= 0 then
+								goto .L144
+							end
+							// @loc encoding.hydro:560
+							r_s3 := r_s4
+							// @loc encoding.hydro:561
+							t0 = 1
+							mem64[stack + frame.l12] = t0
+							.L144:
+						else
+							// @loc encoding.hydro:564
+							t0 = mem64[stack + frame.l16]
+							if t0 ~= 0 then
+								// @loc encoding.hydro:565
+								goto .L142
+							end
+							// @loc encoding.hydro:567
+							t0 = 1
+							mem64[stack + frame.l16] = t0
+							// @loc encoding.hydro:568
+							t0 := r_s1
+							mem64[stack + frame.e0] = t0
+							addr_stack @t0, frame.l10
+							t0 = mem64[t0 + 32]
+							t1 := t0
+							t0 = mem64[stack + frame.e0]
+							t0 += t1
+							r_s4 := t0
+							// @loc encoding.hydro:569
+							a0 := r_s4
+							addr_stack @t0, frame.l10
+							t0 = mem64[t0 + 40]
+							a1 := t0
+							invoke tables.encoding_lookup
+							t0 := r0
+							t0:32 := t0:32
+							r_s3 := t0
+							// @loc encoding.hydro:570
+							t0 = 2
+							mem64[stack + frame.l12] = t0
+						end
+					end
+				end
+				goto .L142
+				.L143:
+				// @loc encoding.hydro:575
+				t0 = mem64[stack + frame.l12]
+				if t0 == 0 then
+				else
+					// @loc encoding.hydro:577
+					t0 = mem64[stack + frame.l12]
+					if t0 ~= 1 then
+						goto .L145
+					end
+					t0 = mem64[stack + frame.l11]
+					if t0 ~= 0 then
+						goto .L145
+					end
+					goto .L146
+					.L145:
+					// @loc encoding.hydro:579
+					if r_s3 == 0 then
+					else
+						// @loc encoding.hydro:582
+						if r_s3 == 2 then
+							goto .L148
+						end
+						if r_s3 ~= 3 then
+							goto .L147
+						end
+						.L148:
+						// @loc encoding.hydro:583
+						r_s3 = 1
+						.L147:
+						// @loc encoding.hydro:585
+						if r_s3 == 5 then
+							// @loc encoding.hydro:586
+							r_s3 = 26
+						end
+						// @loc encoding.hydro:588
+						r0 := r_s3
+						goto .L121
+					end
+					.L146:
+				end
+				// @loc encoding.hydro:591
+				addr_stack @t0, frame.l10
+				t0 = mem64[t0 + 16]
+				r_s0 := t0
+				// @loc encoding.hydro:592
+				if r_s0 <u r_s2 then
+					// @loc encoding.hydro:593
+					r_s0 += 1
+				end
+				// @loc encoding.hydro:595
+				goto .L124
+				.L140:
+				.L131:
+			end
+			// @loc encoding.hydro:600
+			t0 := r_s0
+			t0 += 1
+			if t0 <u r_s2 then
+				// @loc encoding.hydro:601
+				t0 := r_s0
+				t0 += 1
+				t0 = mem8[r_s1 + t0]
+				r_s3 := t0
+				// @loc encoding.hydro:602
+				t0 = 0
+				mem64[stack + frame.l24] = t0
+				// @loc encoding.hydro:603
+				t0 := r_s0
+				t0 += 1
+				mem64[stack + frame.l25] = t0
+				// @loc encoding.hydro:604
+				if r_s3 == 47 then
+					// @loc encoding.hydro:605
+					t0 := r_s0
+					t0 += 2
+					if t0 <u r_s2 then
+						// @loc encoding.hydro:606
+						t0 := r_s0
+						t0 += 2
+						mem64[stack + frame.l25] = t0
+						// @loc encoding.hydro:607
+						t0 := r_s0
+						t0 += 2
+						t0 = mem8[r_s1 + t0]
+						r_s4 := t0
+						// @loc encoding.hydro:608
+						if r_s4 <u 65 then
+							goto .L151
+						end
+						if r_s4 <=u 90 then
+							goto .L150
+						end
+						.L151:
+						if r_s4 <u 97 then
+							goto .L149
+						end
+						if r_s4 >u 122 then
+							goto .L149
+						end
+						.L150:
+						// @loc encoding.hydro:609
+						t0 = 1
+						mem64[stack + frame.l24] = t0
+						.L149:
+					end
+				else
+					// @loc encoding.hydro:613
+					if r_s3 <u 65 then
+						goto .L154
+					end
+					if r_s3 <=u 90 then
+						goto .L153
+					end
+					.L154:
+					if r_s3 <u 97 then
+						goto .L152
+					end
+					if r_s3 >u 122 then
+						goto .L152
+					end
+					.L153:
+					// @loc encoding.hydro:614
+					t0 = 1
+					mem64[stack + frame.l24] = t0
+					.L152:
+				end
+				// @loc encoding.hydro:617
+				t0 = mem64[stack + frame.l24]
+				if t0 ~= 0 then
+					// @loc encoding.hydro:619
+					r_s0 = mem64[stack + frame.l25]
+					// @loc encoding.hydro:620
+					.L155:
+					if r_s0 >=u r_s2 then
+						goto .L156
+					end
+					// @loc encoding.hydro:621
+					t0 = mem8[r_s1 + r_s0]
+					r_s3 := t0
+					// @loc encoding.hydro:622
+					if r_s3 == 9 then
+						goto .L158
+					end
+					if r_s3 == 10 then
+						goto .L158
+					end
+					if r_s3 == 12 then
+						goto .L158
+					end
+					if r_s3 == 13 then
+						goto .L158
+					end
+					if r_s3 == 32 then
+						goto .L158
+					end
+					if r_s3 ~= 62 then
+						goto .L157
+					end
+					.L158:
+					// @loc encoding.hydro:623
+					goto .L156
+					.L157:
+					// @loc encoding.hydro:625
+					r_s0 += 1
+					goto .L155
+					.L156:
+					// @loc encoding.hydro:627
+					if r_s0 >=u r_s2 then
+						// @loc encoding.hydro:628
+						a0 := r_s1
+						a1 := r_s2
+						invoke get_xml_encoding
+						goto .L121
+					end
+					// @loc encoding.hydro:631
+					addr_stack @t0, frame.l28
+					mem64[stack + frame.e0] = t0
+					t0 := r_s1
+					t1 = mem64[stack + frame.e0]
+					mem64[t1] = t0
+					t0 := r_s2
+					t1 = mem64[stack + frame.e0]
+					t1 += 8
+					mem64[t1] = t0
+					t0 := r_s0
+					t1 = mem64[stack + frame.e0]
+					t1 += 16
+					mem64[t1] = t0
+					t0 = 0
+					t1 = mem64[stack + frame.e0]
+					t1 += 24
+					mem32[t1] = t0
+					t0 = 0
+					t1 = mem64[stack + frame.e0]
+					t1 += 32
+					mem64[t1] = t0
+					t0 = 0
+					t1 = mem64[stack + frame.e0]
+					t1 += 40
+					mem64[t1] = t0
+					t0 = 0
+					t1 = mem64[stack + frame.e0]
+					t1 += 48
+					mem8[t1] = t0
+					// @loc encoding.hydro:635
+					.L159:
+					// @loc encoding.hydro:636
+					addr_stack @t0, frame.l28
+					a0 := t0
+					invoke _prescan_get_attr
+					t0 := r0
+					t0:32 := t0:32
+					r_s3 := t0
+					// @loc encoding.hydro:637
+					if r_s3 == 2 then
+						// @loc encoding.hydro:638
+						a0 := r_s1
+						a1 := r_s2
+						invoke get_xml_encoding
+						goto .L121
+					end
+					// @loc encoding.hydro:640
+					if r_s3 == 0 then
+						// @loc encoding.hydro:641
+						goto .L160
+					end
+					goto .L159
+					.L160:
+					// @loc encoding.hydro:644
+					addr_stack @t0, frame.l28
+					t0 = mem64[t0 + 16]
+					r_s0 := t0
+					// @loc encoding.hydro:645
+					if r_s0 <u r_s2 then
+						// @loc encoding.hydro:646
+						r_s0 += 1
+					end
+					// @loc encoding.hydro:648
+					goto .L124
+				end
+			end
+			// @loc encoding.hydro:652
+			t0 := r_s0
+			t0 += 1
+			if t0 <u r_s2 then
+				// @loc encoding.hydro:653
+				t0 := r_s0
+				t0 += 1
+				t0 = mem8[r_s1 + t0]
+				r_s3 := t0
+				// @loc encoding.hydro:654
+				if r_s3 == 33 then
+					goto .L162
+				end
+				if r_s3 == 47 then
+					goto .L162
+				end
+				if r_s3 ~= 63 then
+					goto .L161
+				end
+				.L162:
+				// @loc encoding.hydro:655
+				movi @r_s4, 18446744073709551615
+				// @loc encoding.hydro:656
+				t0 := r_s0
+				t0 += 1
+				r_s3 := t0
+				// @loc encoding.hydro:657
+				.L163:
+				if r_s3 >=u r_s2 then
+					goto .L164
+				end
+				// @loc encoding.hydro:658
+				t0 = mem8[r_s1 + r_s3]
+				if t0 == 62 then
+					// @loc encoding.hydro:659
+					t0 := r_s3
+					r_s4 := t0
+					// @loc encoding.hydro:660
+					goto .L164
+				end
+				// @loc encoding.hydro:662
+				r_s3 += 1
+				goto .L163
+				.L164:
+				// @loc encoding.hydro:664
+				if r_s4 <s 0 then
+					// @loc encoding.hydro:665
+					a0 := r_s1
+					a1 := r_s2
+					invoke get_xml_encoding
+					goto .L121
+				end
+				// @loc encoding.hydro:667
+				t0 := r_s4
+				t0 += 1
+				r_s0 := t0
+				// @loc encoding.hydro:668
+				goto .L124
+				.L161:
+			end
+			// @loc encoding.hydro:672
+			r_s0 += 1
+			goto .L124
+			.L125:
+			// @loc encoding.hydro:674
+			a0 := r_s1
+			a1 := r_s2
+			invoke get_xml_encoding
+			.L121:
+		end
+		ret
+	end
 
-// @hydro-local sniff doc *dom.Doc encoding.hydro 678 1 4 0 8 7
-// @hydro-local sniff src const*u8 encoding.hydro 678 1 0 0 8 7
-// @hydro-local sniff len u64 encoding.hydro 678 1 1 0 8 7
-// @hydro-local sniff transport_enc u32 encoding.hydro 678 1 2 0 4 7
-// @hydro-local sniff enc u32 encoding.hydro 679 1 3 0 4 6
-// @hydro-local sniff bom u32 encoding.hydro 679 0 0 0 4 2
-// @hydro-local sniff meta u32 encoding.hydro 686 1 0 0 4 6
-// @loc encoding.hydro:678
+// @hydro-local sniff doc *dom.Doc encoding.hydro 681 1 4 0 8 7
+// @hydro-local sniff src const*u8 encoding.hydro 681 1 0 0 8 7
+// @hydro-local sniff len u64 encoding.hydro 681 1 1 0 8 7
+// @hydro-local sniff transport_enc u32 encoding.hydro 681 1 2 0 4 7
+// @hydro-local sniff enc u32 encoding.hydro 682 1 3 0 4 6
+// @hydro-local sniff bom u32 encoding.hydro 682 0 0 0 4 2
+// @hydro-local sniff meta u32 encoding.hydro 689 1 0 0 4 6
+// @loc encoding.hydro:681
 align 4
 sniff:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l5: u64, e0: u64), align 16
-            r_s4 := a0
-            r_s0 := a1
-            r_s1 := a2
-            r_s2 := a3
-            r_s2:32 := r_s2:32
-        // @loc encoding.hydro:679
-            a0 := r_s0
-            a1 := r_s1
-            invoke detect_bom
-            t0 := r0
-            t0:32 := t0:32
-            r_s3 := t0
-            t0 := r1
-            t0:32 := t0:32
-            mem64[stack + frame.l5] = t0
-        // @loc encoding.hydro:680
-            if r_s3 ~= 0 then
-        // @loc encoding.hydro:681
-            t0 := r_s3
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[stack + frame.l5]
-            r1 := t0
-            r0 = mem64[stack + frame.e0]
-            goto .L165
-            end
-        // @loc encoding.hydro:683
-            if r_s2 ~= 0 then
-        // @loc encoding.hydro:684
-            t0 := r_s2
-            mem64[stack + frame.e0] = t0
-            t0 = 0
-            r1 := t0
-            r0 = mem64[stack + frame.e0]
-            goto .L165
-            end
-        // @loc encoding.hydro:686
-            a0 := r_s4
-            a1 := r_s0
-            a2 := r_s1
-            invoke prescan_meta
-            t0 := r0
-            t0:32 := t0:32
-            r_s0 := t0
-        // @loc encoding.hydro:687
-            if r_s0 ~= 0 then
-        // @loc encoding.hydro:688
-            t0 := r_s0
-            mem64[stack + frame.e0] = t0
-            t0 = 0
-            r1 := t0
-            r0 = mem64[stack + frame.e0]
-            goto .L165
-            end
-        // @loc encoding.hydro:690
-            t0 = 26
-            mem64[stack + frame.e0] = t0
-            t0 = 0
-            r1 := t0
-            r0 = mem64[stack + frame.e0]
-        .L165:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l5: u64, e0: u64), align 16
+			r_s4 := a0
+			r_s0 := a1
+			r_s1 := a2
+			r_s2 := a3
+			r_s2:32 := r_s2:32
+			// @loc encoding.hydro:682
+			a0 := r_s0
+			a1 := r_s1
+			invoke detect_bom
+			t0 := r0
+			t0:32 := t0:32
+			r_s3 := t0
+			t0 := r1
+			t0:32 := t0:32
+			mem64[stack + frame.l5] = t0
+			// @loc encoding.hydro:683
+			if r_s3 ~= 0 then
+				// @loc encoding.hydro:684
+				t0 := r_s3
+				mem64[stack + frame.e0] = t0
+				t0 = mem64[stack + frame.l5]
+				r1 := t0
+				r0 = mem64[stack + frame.e0]
+				goto .L165
+			end
+			// @loc encoding.hydro:686
+			if r_s2 ~= 0 then
+				// @loc encoding.hydro:687
+				t0 := r_s2
+				mem64[stack + frame.e0] = t0
+				t0 = 0
+				r1 := t0
+				r0 = mem64[stack + frame.e0]
+				goto .L165
+			end
+			// @loc encoding.hydro:689
+			a0 := r_s4
+			a1 := r_s0
+			a2 := r_s1
+			invoke prescan_meta
+			t0 := r0
+			t0:32 := t0:32
+			r_s0 := t0
+			// @loc encoding.hydro:690
+			if r_s0 ~= 0 then
+				// @loc encoding.hydro:691
+				t0 := r_s0
+				mem64[stack + frame.e0] = t0
+				t0 = 0
+				r1 := t0
+				r0 = mem64[stack + frame.e0]
+				goto .L165
+			end
+			// @loc encoding.hydro:693
+			t0 = 26
+			mem64[stack + frame.e0] = t0
+			t0 = 0
+			r1 := t0
+			r0 = mem64[stack + frame.e0]
+			.L165:
+		end
+		ret
+	end
 
-// @hydro-local _is_all_ascii src const*u8 encoding.hydro 697 1 1 0 8 7
-// @hydro-local _is_all_ascii len u64 encoding.hydro 697 1 2 0 8 7
-// @hydro-local _is_all_ascii i u64 encoding.hydro 698 1 0 0 8 6
-// @hydro-local _is_all_ascii wp const*u64 encoding.hydro 700 1 3 0 8 6
-// @hydro-local _is_all_ascii w u64 encoding.hydro 701 1 3 0 8 6
-// @loc encoding.hydro:697
+// @hydro-local _is_all_ascii src const*u8 encoding.hydro 700 2 0 0 8 7
+// @hydro-local _is_all_ascii len u64 encoding.hydro 700 2 1 0 8 7
+// @hydro-local _is_all_ascii i u64 encoding.hydro 701 2 3 0 8 6
+// @hydro-local _is_all_ascii wp const*u64 encoding.hydro 703 2 2 0 8 6
+// @hydro-local _is_all_ascii w u64 encoding.hydro 704 2 2 0 8 6
+// @loc encoding.hydro:700
 align 4
 _is_all_ascii:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
-        frame save abi.s0, abi.s1, abi.s2, abi.s3, align 16
-            r_s1 := a0
-            r_s2 := a1
-        // @loc encoding.hydro:698
-            r_s0 = 0
-        // @loc encoding.hydro:699
-            .L167:
-            t0 := r_s0
-            t0 += 8
-            if t0 >u r_s2 then
-                goto .L168
-            end
-        // @loc encoding.hydro:700
-            t0 := r_s1
-            t0 += r_s0
-            r_s3 := t0
-        // @loc encoding.hydro:701
-            t0 = mem64[r_s3]
-            r_s3 := t0
-        // @loc encoding.hydro:702
-            t0 := r_s3
-            movi @t1, 9259542123273814144
-            t0 &= t1
-            if t0 ~= 0 then
-        // @loc encoding.hydro:703
-            r0 = 0
-            goto .L166
-            end
-        // @loc encoding.hydro:705
-            r_s0 += 8
-            goto .L167
-            .L168:
-        // @loc encoding.hydro:707
-            .L169:
-            if r_s0 >=u r_s2 then
-                goto .L170
-            end
-        // @loc encoding.hydro:708
-            t0 = mem8[r_s1 + r_s0]
-            if t0 >=u 128 then
-        // @loc encoding.hydro:709
-            r0 = 0
-            goto .L166
-            end
-        // @loc encoding.hydro:711
-            r_s0 += 1
-            goto .L169
-            .L170:
-        // @loc encoding.hydro:713
-            r0 = 1
-        .L166:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s5 @ abi.arg0, r_s6 @ abi.arg1, r_s7 @ abi.arg2, r_s8 @ abi.arg3
+		// @loc encoding.hydro:701
+		r_s8 = 0
+		// @loc encoding.hydro:702
+		.L167:
+		t0 := r_s8
+		t0 += 8
+		if t0 >u r_s6 then
+			goto .L168
+		end
+		// @loc encoding.hydro:703
+		t0 := r_s5
+		t0 += r_s8
+		r_s7 := t0
+		// @loc encoding.hydro:704
+		t0 = mem64[r_s7]
+		r_s7 := t0
+		// @loc encoding.hydro:705
+		t0 := r_s7
+		movi @t1, 9259542123273814144
+		t0 &= t1
+		if t0 ~= 0 then
+			// @loc encoding.hydro:706
+			r0 = 0
+			goto .L166
+		end
+		// @loc encoding.hydro:708
+		r_s8 += 8
+		goto .L167
+		.L168:
+		// @loc encoding.hydro:710
+		.L169:
+		if r_s8 >=u r_s6 then
+			goto .L170
+		end
+		// @loc encoding.hydro:711
+		t0 = mem8[r_s5 + r_s8]
+		if t0 >=u 128 then
+			// @loc encoding.hydro:712
+			r0 = 0
+			goto .L166
+		end
+		// @loc encoding.hydro:714
+		r_s8 += 1
+		goto .L169
+		.L170:
+		// @loc encoding.hydro:716
+		r0 = 1
+		.L166:
+		ret
+	end
 
-// @hydro-local _is_valid_utf8 src const*u8 encoding.hydro 716 1 1 0 8 7
-// @hydro-local _is_valid_utf8 len u64 encoding.hydro 716 1 3 0 8 7
-// @hydro-local _is_valid_utf8 i u64 encoding.hydro 717 1 0 0 8 6
-// @hydro-local _is_valid_utf8 wp const*u64 encoding.hydro 720 1 2 0 8 6
-// @hydro-local _is_valid_utf8 w u64 encoding.hydro 721 1 2 0 8 6
-// @hydro-local _is_valid_utf8 b u8 encoding.hydro 730 1 2 0 1 6
-// @hydro-local _is_valid_utf8 b1 u8 encoding.hydro 737 1 4 0 1 6
-// @hydro-local _is_valid_utf8 b1 u8 encoding.hydro 746 1 4 0 1 6
-// @hydro-local _is_valid_utf8 b2 u8 encoding.hydro 747 0 0 0 1 2
-// @hydro-local _is_valid_utf8 b1 u8 encoding.hydro 756 1 4 0 1 6
-// @hydro-local _is_valid_utf8 b2 u8 encoding.hydro 757 0 0 8 1 2
-// @hydro-local _is_valid_utf8 b1 u8 encoding.hydro 766 1 4 0 1 6
-// @hydro-local _is_valid_utf8 b2 u8 encoding.hydro 767 0 0 16 1 2
-// @hydro-local _is_valid_utf8 b1 u8 encoding.hydro 776 1 4 0 1 6
-// @hydro-local _is_valid_utf8 b2 u8 encoding.hydro 777 0 0 24 1 2
-// @hydro-local _is_valid_utf8 b3 u8 encoding.hydro 778 0 0 32 1 2
-// @hydro-local _is_valid_utf8 b1 u8 encoding.hydro 787 1 4 0 1 6
-// @hydro-local _is_valid_utf8 b2 u8 encoding.hydro 788 0 0 40 1 2
-// @hydro-local _is_valid_utf8 b3 u8 encoding.hydro 789 0 0 48 1 2
-// @hydro-local _is_valid_utf8 b1 u8 encoding.hydro 798 1 2 0 1 6
-// @hydro-local _is_valid_utf8 b2 u8 encoding.hydro 799 1 4 0 1 6
-// @hydro-local _is_valid_utf8 b3 u8 encoding.hydro 800 0 0 56 1 2
-// @loc encoding.hydro:716
+// @hydro-local _is_valid_utf8 src const*u8 encoding.hydro 719 2 0 0 8 7
+// @hydro-local _is_valid_utf8 len u64 encoding.hydro 719 2 1 0 8 7
+// @hydro-local _is_valid_utf8 i u64 encoding.hydro 720 2 3 0 8 6
+// @hydro-local _is_valid_utf8 wp const*u64 encoding.hydro 723 2 2 0 8 6
+// @hydro-local _is_valid_utf8 w u64 encoding.hydro 724 2 2 0 8 6
+// @hydro-local _is_valid_utf8 b u8 encoding.hydro 733 2 2 0 1 6
+// @hydro-local _is_valid_utf8 b1 u8 encoding.hydro 740 1 0 0 1 6
+// @hydro-local _is_valid_utf8 b1 u8 encoding.hydro 749 1 0 0 1 6
+// @hydro-local _is_valid_utf8 b2 u8 encoding.hydro 750 1 1 0 1 6
+// @hydro-local _is_valid_utf8 b1 u8 encoding.hydro 759 1 0 0 1 6
+// @hydro-local _is_valid_utf8 b2 u8 encoding.hydro 760 1 1 0 1 6
+// @hydro-local _is_valid_utf8 b1 u8 encoding.hydro 769 1 0 0 1 6
+// @hydro-local _is_valid_utf8 b2 u8 encoding.hydro 770 1 1 0 1 6
+// @hydro-local _is_valid_utf8 b1 u8 encoding.hydro 779 1 0 0 1 6
+// @hydro-local _is_valid_utf8 b2 u8 encoding.hydro 780 1 1 0 1 6
+// @hydro-local _is_valid_utf8 b3 u8 encoding.hydro 781 1 2 0 1 6
+// @hydro-local _is_valid_utf8 b1 u8 encoding.hydro 790 1 0 0 1 6
+// @hydro-local _is_valid_utf8 b2 u8 encoding.hydro 791 1 1 0 1 6
+// @hydro-local _is_valid_utf8 b3 u8 encoding.hydro 792 1 2 0 1 6
+// @hydro-local _is_valid_utf8 b1 u8 encoding.hydro 801 2 2 0 1 6
+// @hydro-local _is_valid_utf8 b2 u8 encoding.hydro 802 1 0 0 1 6
+// @hydro-local _is_valid_utf8 b3 u8 encoding.hydro 803 1 1 0 1 6
+// @loc encoding.hydro:719
 align 4
 _is_valid_utf8:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l8: u64, l10: u64, l12: u64, l14: u64, l15: u64, l17: u64, l18: u64, l21: u64), align 16
-            r_s1 := a0
-            r_s3 := a1
-        // @loc encoding.hydro:717
-            r_s0 = 0
-        // @loc encoding.hydro:718
-            .L172:
-            if r_s0 >=u r_s3 then
-                goto .L173
-            end
-        // @loc encoding.hydro:719
-            .L174:
-            t0 := r_s0
-            t0 += 8
-            if t0 >u r_s3 then
-                goto .L175
-            end
-        // @loc encoding.hydro:720
-            t0 := r_s1
-            t0 += r_s0
-            r_s2 := t0
-        // @loc encoding.hydro:721
-            t0 = mem64[r_s2]
-            r_s2 := t0
-        // @loc encoding.hydro:722
-            t0 := r_s2
-            movi @t1, 9259542123273814144
-            t0 &= t1
-            if t0 ~= 0 then
-        // @loc encoding.hydro:723
-            goto .L175
-            end
-        // @loc encoding.hydro:725
-            r_s0 += 8
-            goto .L174
-            .L175:
-        // @loc encoding.hydro:727
-            if r_s0 >=u r_s3 then
-        // @loc encoding.hydro:728
-            goto .L173
-            end
-        // @loc encoding.hydro:730
-            t0 = mem8[r_s1 + r_s0]
-            r_s2 := t0
-        // @loc encoding.hydro:731
-            if r_s2 <u 128 then
-        // @loc encoding.hydro:732
-            r_s0 += 1
-            else
-        // @loc encoding.hydro:733
-            if r_s2 <u 194 then
-                goto .L176
-            end
-            if r_s2 >u 223 then
-                goto .L176
-            end
-        // @loc encoding.hydro:734
-            t0 := r_s0
-            t0 += 1
-            if t0 >=u r_s3 then
-        // @loc encoding.hydro:735
-            r0 = 0
-            goto .L171
-            end
-        // @loc encoding.hydro:737
-            t0 := r_s0
-            t0 += 1
-            t0 = mem8[r_s1 + t0]
-            r_s4 := t0
-        // @loc encoding.hydro:738
-            if r_s4 <u 128 then
-                goto .L178
-            end
-            if r_s4 <=u 191 then
-                goto .L177
-            end
-            .L178:
-        // @loc encoding.hydro:739
-            r0 = 0
-            goto .L171
-            .L177:
-        // @loc encoding.hydro:741
-            r_s0 += 2
-            goto .L179
-            .L176:
-        // @loc encoding.hydro:742
-            if r_s2 == 224 then
-        // @loc encoding.hydro:743
-            t0 := r_s0
-            t0 += 2
-            if t0 >=u r_s3 then
-        // @loc encoding.hydro:744
-            r0 = 0
-            goto .L171
-            end
-        // @loc encoding.hydro:746
-            t0 := r_s0
-            t0 += 1
-            t0 = mem8[r_s1 + t0]
-            r_s4 := t0
-        // @loc encoding.hydro:747
-            t0 := r_s0
-            t0 += 2
-            t0 = mem8[r_s1 + t0]
-            mem64[stack + frame.l8] = t0
-        // @loc encoding.hydro:748
-            if r_s4 <u 160 then
-                goto .L181
-            end
-            if r_s4 >u 191 then
-                goto .L181
-            end
-            t0 = mem64[stack + frame.l8]
-            if t0 <u 128 then
-                goto .L181
-            end
-            t0 = mem64[stack + frame.l8]
-            if t0 <=u 191 then
-                goto .L180
-            end
-            .L181:
-        // @loc encoding.hydro:749
-            r0 = 0
-            goto .L171
-            .L180:
-        // @loc encoding.hydro:751
-            r_s0 += 3
-            else
-        // @loc encoding.hydro:752
-            if r_s2 <u 225 then
-                goto .L184
-            end
-            if r_s2 <=u 236 then
-                goto .L183
-            end
-            .L184:
-            if r_s2 <u 238 then
-                goto .L182
-            end
-            if r_s2 >u 239 then
-                goto .L182
-            end
-            .L183:
-        // @loc encoding.hydro:753
-            t0 := r_s0
-            t0 += 2
-            if t0 >=u r_s3 then
-        // @loc encoding.hydro:754
-            r0 = 0
-            goto .L171
-            end
-        // @loc encoding.hydro:756
-            t0 := r_s0
-            t0 += 1
-            t0 = mem8[r_s1 + t0]
-            r_s4 := t0
-        // @loc encoding.hydro:757
-            t0 := r_s0
-            t0 += 2
-            t0 = mem8[r_s1 + t0]
-            mem64[stack + frame.l10] = t0
-        // @loc encoding.hydro:758
-            if r_s4 <u 128 then
-                goto .L186
-            end
-            if r_s4 >u 191 then
-                goto .L186
-            end
-            t0 = mem64[stack + frame.l10]
-            if t0 <u 128 then
-                goto .L186
-            end
-            t0 = mem64[stack + frame.l10]
-            if t0 <=u 191 then
-                goto .L185
-            end
-            .L186:
-        // @loc encoding.hydro:759
-            r0 = 0
-            goto .L171
-            .L185:
-        // @loc encoding.hydro:761
-            r_s0 += 3
-            goto .L187
-            .L182:
-        // @loc encoding.hydro:762
-            if r_s2 == 237 then
-        // @loc encoding.hydro:763
-            t0 := r_s0
-            t0 += 2
-            if t0 >=u r_s3 then
-        // @loc encoding.hydro:764
-            r0 = 0
-            goto .L171
-            end
-        // @loc encoding.hydro:766
-            t0 := r_s0
-            t0 += 1
-            t0 = mem8[r_s1 + t0]
-            r_s4 := t0
-        // @loc encoding.hydro:767
-            t0 := r_s0
-            t0 += 2
-            t0 = mem8[r_s1 + t0]
-            mem64[stack + frame.l12] = t0
-        // @loc encoding.hydro:768
-            if r_s4 <u 128 then
-                goto .L189
-            end
-            if r_s4 >u 159 then
-                goto .L189
-            end
-            t0 = mem64[stack + frame.l12]
-            if t0 <u 128 then
-                goto .L189
-            end
-            t0 = mem64[stack + frame.l12]
-            if t0 <=u 191 then
-                goto .L188
-            end
-            .L189:
-        // @loc encoding.hydro:769
-            r0 = 0
-            goto .L171
-            .L188:
-        // @loc encoding.hydro:771
-            r_s0 += 3
-            else
-        // @loc encoding.hydro:772
-            if r_s2 == 240 then
-        // @loc encoding.hydro:773
-            t0 := r_s0
-            t0 += 3
-            if t0 >=u r_s3 then
-        // @loc encoding.hydro:774
-            r0 = 0
-            goto .L171
-            end
-        // @loc encoding.hydro:776
-            t0 := r_s0
-            t0 += 1
-            t0 = mem8[r_s1 + t0]
-            r_s4 := t0
-        // @loc encoding.hydro:777
-            t0 := r_s0
-            t0 += 2
-            t0 = mem8[r_s1 + t0]
-            mem64[stack + frame.l14] = t0
-        // @loc encoding.hydro:778
-            t0 := r_s0
-            t0 += 3
-            t0 = mem8[r_s1 + t0]
-            mem64[stack + frame.l15] = t0
-        // @loc encoding.hydro:779
-            if r_s4 <u 144 then
-                goto .L191
-            end
-            if r_s4 >u 191 then
-                goto .L191
-            end
-            t0 = mem64[stack + frame.l14]
-            if t0 <u 128 then
-                goto .L191
-            end
-            t0 = mem64[stack + frame.l14]
-            if t0 >u 191 then
-                goto .L191
-            end
-            t0 = mem64[stack + frame.l15]
-            if t0 <u 128 then
-                goto .L191
-            end
-            t0 = mem64[stack + frame.l15]
-            if t0 <=u 191 then
-                goto .L190
-            end
-            .L191:
-        // @loc encoding.hydro:780
-            r0 = 0
-            goto .L171
-            .L190:
-        // @loc encoding.hydro:782
-            r_s0 += 4
-            else
-        // @loc encoding.hydro:783
-            if r_s2 <u 241 then
-                goto .L192
-            end
-            if r_s2 >u 243 then
-                goto .L192
-            end
-        // @loc encoding.hydro:784
-            t0 := r_s0
-            t0 += 3
-            if t0 >=u r_s3 then
-        // @loc encoding.hydro:785
-            r0 = 0
-            goto .L171
-            end
-        // @loc encoding.hydro:787
-            t0 := r_s0
-            t0 += 1
-            t0 = mem8[r_s1 + t0]
-            r_s4 := t0
-        // @loc encoding.hydro:788
-            t0 := r_s0
-            t0 += 2
-            t0 = mem8[r_s1 + t0]
-            mem64[stack + frame.l17] = t0
-        // @loc encoding.hydro:789
-            t0 := r_s0
-            t0 += 3
-            t0 = mem8[r_s1 + t0]
-            mem64[stack + frame.l18] = t0
-        // @loc encoding.hydro:790
-            if r_s4 <u 128 then
-                goto .L194
-            end
-            if r_s4 >u 191 then
-                goto .L194
-            end
-            t0 = mem64[stack + frame.l17]
-            if t0 <u 128 then
-                goto .L194
-            end
-            t0 = mem64[stack + frame.l17]
-            if t0 >u 191 then
-                goto .L194
-            end
-            t0 = mem64[stack + frame.l18]
-            if t0 <u 128 then
-                goto .L194
-            end
-            t0 = mem64[stack + frame.l18]
-            if t0 <=u 191 then
-                goto .L193
-            end
-            .L194:
-        // @loc encoding.hydro:791
-            r0 = 0
-            goto .L171
-            .L193:
-        // @loc encoding.hydro:793
-            r_s0 += 4
-            goto .L195
-            .L192:
-        // @loc encoding.hydro:794
-            if r_s2 == 244 then
-        // @loc encoding.hydro:795
-            t0 := r_s0
-            t0 += 3
-            if t0 >=u r_s3 then
-        // @loc encoding.hydro:796
-            r0 = 0
-            goto .L171
-            end
-        // @loc encoding.hydro:798
-            t0 := r_s0
-            t0 += 1
-            t0 = mem8[r_s1 + t0]
-            r_s2 := t0
-        // @loc encoding.hydro:799
-            t0 := r_s0
-            t0 += 2
-            t0 = mem8[r_s1 + t0]
-            r_s4 := t0
-        // @loc encoding.hydro:800
-            t0 := r_s0
-            t0 += 3
-            t0 = mem8[r_s1 + t0]
-            mem64[stack + frame.l21] = t0
-        // @loc encoding.hydro:801
-            if r_s2 <u 128 then
-                goto .L197
-            end
-            if r_s2 >u 143 then
-                goto .L197
-            end
-            if r_s4 <u 128 then
-                goto .L197
-            end
-            if r_s4 >u 191 then
-                goto .L197
-            end
-            t0 = mem64[stack + frame.l21]
-            if t0 <u 128 then
-                goto .L197
-            end
-            t0 = mem64[stack + frame.l21]
-            if t0 <=u 191 then
-                goto .L196
-            end
-            .L197:
-        // @loc encoding.hydro:802
-            r0 = 0
-            goto .L171
-            .L196:
-        // @loc encoding.hydro:804
-            r_s0 += 4
-            else
-        // @loc encoding.hydro:806
-            r0 = 0
-            goto .L171
-            end
-            .L195:
-            end
-            end
-            .L187:
-            end
-            .L179:
-            end
-            goto .L172
-            .L173:
-        // @loc encoding.hydro:809
-            r0 = 1
-        .L171:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s5 @ abi.arg0, r_s6 @ abi.arg1, r_s7 @ abi.arg2, r_s8 @ abi.arg3
+		frame save abi.s0, abi.s1, abi.s2, align 16
+			// @loc encoding.hydro:720
+			r_s8 = 0
+			// @loc encoding.hydro:721
+			.L172:
+			if r_s8 >=u r_s6 then
+				goto .L173
+			end
+			// @loc encoding.hydro:722
+			.L174:
+			t0 := r_s8
+			t0 += 8
+			if t0 >u r_s6 then
+				goto .L175
+			end
+			// @loc encoding.hydro:723
+			t0 := r_s5
+			t0 += r_s8
+			r_s7 := t0
+			// @loc encoding.hydro:724
+			t0 = mem64[r_s7]
+			r_s7 := t0
+			// @loc encoding.hydro:725
+			t0 := r_s7
+			movi @t1, 9259542123273814144
+			t0 &= t1
+			if t0 ~= 0 then
+				// @loc encoding.hydro:726
+				goto .L175
+			end
+			// @loc encoding.hydro:728
+			r_s8 += 8
+			goto .L174
+			.L175:
+			// @loc encoding.hydro:730
+			if r_s8 >=u r_s6 then
+				// @loc encoding.hydro:731
+				goto .L173
+			end
+			// @loc encoding.hydro:733
+			t0 = mem8[r_s5 + r_s8]
+			r_s7 := t0
+			// @loc encoding.hydro:734
+			if r_s7 <u 128 then
+				// @loc encoding.hydro:735
+				r_s8 += 1
+			else
+				// @loc encoding.hydro:736
+				if r_s7 <u 194 then
+					goto .L176
+				end
+				if r_s7 >u 223 then
+					goto .L176
+				end
+				// @loc encoding.hydro:737
+				t0 := r_s8
+				t0 += 1
+				if t0 >=u r_s6 then
+					// @loc encoding.hydro:738
+					r0 = 0
+					goto .L171
+				end
+				// @loc encoding.hydro:740
+				t0 := r_s8
+				t0 += 1
+				t0 = mem8[r_s5 + t0]
+				r_s0 := t0
+				// @loc encoding.hydro:741
+				if r_s0 <u 128 then
+					goto .L178
+				end
+				if r_s0 <=u 191 then
+					goto .L177
+				end
+				.L178:
+				// @loc encoding.hydro:742
+				r0 = 0
+				goto .L171
+				.L177:
+				// @loc encoding.hydro:744
+				r_s8 += 2
+				goto .L179
+				.L176:
+				// @loc encoding.hydro:745
+				if r_s7 == 224 then
+					// @loc encoding.hydro:746
+					t0 := r_s8
+					t0 += 2
+					if t0 >=u r_s6 then
+						// @loc encoding.hydro:747
+						r0 = 0
+						goto .L171
+					end
+					// @loc encoding.hydro:749
+					t0 := r_s8
+					t0 += 1
+					t0 = mem8[r_s5 + t0]
+					r_s0 := t0
+					// @loc encoding.hydro:750
+					t0 := r_s8
+					t0 += 2
+					t0 = mem8[r_s5 + t0]
+					r_s1 := t0
+					// @loc encoding.hydro:751
+					if r_s0 <u 160 then
+						goto .L181
+					end
+					if r_s0 >u 191 then
+						goto .L181
+					end
+					if r_s1 <u 128 then
+						goto .L181
+					end
+					if r_s1 <=u 191 then
+						goto .L180
+					end
+					.L181:
+					// @loc encoding.hydro:752
+					r0 = 0
+					goto .L171
+					.L180:
+					// @loc encoding.hydro:754
+					r_s8 += 3
+				else
+					// @loc encoding.hydro:755
+					if r_s7 <u 225 then
+						goto .L184
+					end
+					if r_s7 <=u 236 then
+						goto .L183
+					end
+					.L184:
+					if r_s7 <u 238 then
+						goto .L182
+					end
+					if r_s7 >u 239 then
+						goto .L182
+					end
+					.L183:
+					// @loc encoding.hydro:756
+					t0 := r_s8
+					t0 += 2
+					if t0 >=u r_s6 then
+						// @loc encoding.hydro:757
+						r0 = 0
+						goto .L171
+					end
+					// @loc encoding.hydro:759
+					t0 := r_s8
+					t0 += 1
+					t0 = mem8[r_s5 + t0]
+					r_s0 := t0
+					// @loc encoding.hydro:760
+					t0 := r_s8
+					t0 += 2
+					t0 = mem8[r_s5 + t0]
+					r_s1 := t0
+					// @loc encoding.hydro:761
+					if r_s0 <u 128 then
+						goto .L186
+					end
+					if r_s0 >u 191 then
+						goto .L186
+					end
+					if r_s1 <u 128 then
+						goto .L186
+					end
+					if r_s1 <=u 191 then
+						goto .L185
+					end
+					.L186:
+					// @loc encoding.hydro:762
+					r0 = 0
+					goto .L171
+					.L185:
+					// @loc encoding.hydro:764
+					r_s8 += 3
+					goto .L187
+					.L182:
+					// @loc encoding.hydro:765
+					if r_s7 == 237 then
+						// @loc encoding.hydro:766
+						t0 := r_s8
+						t0 += 2
+						if t0 >=u r_s6 then
+							// @loc encoding.hydro:767
+							r0 = 0
+							goto .L171
+						end
+						// @loc encoding.hydro:769
+						t0 := r_s8
+						t0 += 1
+						t0 = mem8[r_s5 + t0]
+						r_s0 := t0
+						// @loc encoding.hydro:770
+						t0 := r_s8
+						t0 += 2
+						t0 = mem8[r_s5 + t0]
+						r_s1 := t0
+						// @loc encoding.hydro:771
+						if r_s0 <u 128 then
+							goto .L189
+						end
+						if r_s0 >u 159 then
+							goto .L189
+						end
+						if r_s1 <u 128 then
+							goto .L189
+						end
+						if r_s1 <=u 191 then
+							goto .L188
+						end
+						.L189:
+						// @loc encoding.hydro:772
+						r0 = 0
+						goto .L171
+						.L188:
+						// @loc encoding.hydro:774
+						r_s8 += 3
+					else
+						// @loc encoding.hydro:775
+						if r_s7 == 240 then
+							// @loc encoding.hydro:776
+							t0 := r_s8
+							t0 += 3
+							if t0 >=u r_s6 then
+								// @loc encoding.hydro:777
+								r0 = 0
+								goto .L171
+							end
+							// @loc encoding.hydro:779
+							t0 := r_s8
+							t0 += 1
+							t0 = mem8[r_s5 + t0]
+							r_s0 := t0
+							// @loc encoding.hydro:780
+							t0 := r_s8
+							t0 += 2
+							t0 = mem8[r_s5 + t0]
+							r_s1 := t0
+							// @loc encoding.hydro:781
+							t0 := r_s8
+							t0 += 3
+							t0 = mem8[r_s5 + t0]
+							r_s2 := t0
+							// @loc encoding.hydro:782
+							if r_s0 <u 144 then
+								goto .L191
+							end
+							if r_s0 >u 191 then
+								goto .L191
+							end
+							if r_s1 <u 128 then
+								goto .L191
+							end
+							if r_s1 >u 191 then
+								goto .L191
+							end
+							if r_s2 <u 128 then
+								goto .L191
+							end
+							if r_s2 <=u 191 then
+								goto .L190
+							end
+							.L191:
+							// @loc encoding.hydro:783
+							r0 = 0
+							goto .L171
+							.L190:
+							// @loc encoding.hydro:785
+							r_s8 += 4
+						else
+							// @loc encoding.hydro:786
+							if r_s7 <u 241 then
+								goto .L192
+							end
+							if r_s7 >u 243 then
+								goto .L192
+							end
+							// @loc encoding.hydro:787
+							t0 := r_s8
+							t0 += 3
+							if t0 >=u r_s6 then
+								// @loc encoding.hydro:788
+								r0 = 0
+								goto .L171
+							end
+							// @loc encoding.hydro:790
+							t0 := r_s8
+							t0 += 1
+							t0 = mem8[r_s5 + t0]
+							r_s0 := t0
+							// @loc encoding.hydro:791
+							t0 := r_s8
+							t0 += 2
+							t0 = mem8[r_s5 + t0]
+							r_s1 := t0
+							// @loc encoding.hydro:792
+							t0 := r_s8
+							t0 += 3
+							t0 = mem8[r_s5 + t0]
+							r_s2 := t0
+							// @loc encoding.hydro:793
+							if r_s0 <u 128 then
+								goto .L194
+							end
+							if r_s0 >u 191 then
+								goto .L194
+							end
+							if r_s1 <u 128 then
+								goto .L194
+							end
+							if r_s1 >u 191 then
+								goto .L194
+							end
+							if r_s2 <u 128 then
+								goto .L194
+							end
+							if r_s2 <=u 191 then
+								goto .L193
+							end
+							.L194:
+							// @loc encoding.hydro:794
+							r0 = 0
+							goto .L171
+							.L193:
+							// @loc encoding.hydro:796
+							r_s8 += 4
+							goto .L195
+							.L192:
+							// @loc encoding.hydro:797
+							if r_s7 == 244 then
+								// @loc encoding.hydro:798
+								t0 := r_s8
+								t0 += 3
+								if t0 >=u r_s6 then
+									// @loc encoding.hydro:799
+									r0 = 0
+									goto .L171
+								end
+								// @loc encoding.hydro:801
+								t0 := r_s8
+								t0 += 1
+								t0 = mem8[r_s5 + t0]
+								r_s7 := t0
+								// @loc encoding.hydro:802
+								t0 := r_s8
+								t0 += 2
+								t0 = mem8[r_s5 + t0]
+								r_s0 := t0
+								// @loc encoding.hydro:803
+								t0 := r_s8
+								t0 += 3
+								t0 = mem8[r_s5 + t0]
+								r_s1 := t0
+								// @loc encoding.hydro:804
+								if r_s7 <u 128 then
+									goto .L197
+								end
+								if r_s7 >u 143 then
+									goto .L197
+								end
+								if r_s0 <u 128 then
+									goto .L197
+								end
+								if r_s0 >u 191 then
+									goto .L197
+								end
+								if r_s1 <u 128 then
+									goto .L197
+								end
+								if r_s1 <=u 191 then
+									goto .L196
+								end
+								.L197:
+								// @loc encoding.hydro:805
+								r0 = 0
+								goto .L171
+								.L196:
+								// @loc encoding.hydro:807
+								r_s8 += 4
+							else
+								// @loc encoding.hydro:809
+								r0 = 0
+								goto .L171
+							end
+							.L195:
+						end
+					end
+					.L187:
+				end
+				.L179:
+			end
+			goto .L172
+			.L173:
+			// @loc encoding.hydro:812
+			r0 = 1
+			.L171:
+		end
+		ret
+	end
 
-// @hydro-local _decode_utf8 src const*u8 encoding.hydro 816 0 0 0 8 3
-// @hydro-local _decode_utf8 len u64 encoding.hydro 816 0 0 8 8 3
-// @hydro-local _decode_utf8 dst *u8 encoding.hydro 816 0 0 16 8 3
-// @hydro-local _decode_utf8 i u64 encoding.hydro 817 0 0 24 8 2
-// @hydro-local _decode_utf8 out u64 encoding.hydro 823 1 1 0 8 6
-// @hydro-local _decode_utf8 needed u32 encoding.hydro 824 0 0 32 4 2
-// @hydro-local _decode_utf8 seen u32 encoding.hydro 825 1 2 0 4 6
-// @hydro-local _decode_utf8 cp u32 encoding.hydro 826 1 3 0 4 6
-// @hydro-local _decode_utf8 lo u32 encoding.hydro 827 1 4 0 4 6
-// @hydro-local _decode_utf8 hi u32 encoding.hydro 828 0 0 40 4 2
-// @hydro-local _decode_utf8 b u32 encoding.hydro 830 1 0 0 4 6
-// @loc encoding.hydro:816
+// @hydro-local _decode_utf8 src const*u8 encoding.hydro 819 0 0 0 8 3
+// @hydro-local _decode_utf8 len u64 encoding.hydro 819 0 0 8 8 3
+// @hydro-local _decode_utf8 dst *u8 encoding.hydro 819 0 0 16 8 3
+// @hydro-local _decode_utf8 i u64 encoding.hydro 820 0 0 24 8 2
+// @hydro-local _decode_utf8 out u64 encoding.hydro 826 1 1 0 8 6
+// @hydro-local _decode_utf8 needed u32 encoding.hydro 827 0 0 32 4 2
+// @hydro-local _decode_utf8 seen u32 encoding.hydro 828 1 2 0 4 6
+// @hydro-local _decode_utf8 cp u32 encoding.hydro 829 1 3 0 4 6
+// @hydro-local _decode_utf8 lo u32 encoding.hydro 830 1 4 0 4 6
+// @hydro-local _decode_utf8 hi u32 encoding.hydro 831 0 0 40 4 2
+// @hydro-local _decode_utf8 b u32 encoding.hydro 833 1 0 0 4 6
+// @loc encoding.hydro:819
 align 4
 _decode_utf8:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l1: u64, l2: u64, l3: u64, l5: u64, l9: u64, e0: u64), align 16
-            mem64[stack + frame.l0] = a0
-            mem64[stack + frame.l1] = a1
-            mem64[stack + frame.l2] = a2
-        // @loc encoding.hydro:817
-            t0 = 0
-            mem64[stack + frame.l3] = t0
-        // @loc encoding.hydro:818
-            t0 = mem64[stack + frame.l1]
-            if t0 >=u 3 then
-        // @loc encoding.hydro:819
-            t0 = mem64[stack + frame.l0]
-            t0 = mem8[t0]
-            if t0 ~= 239 then
-                goto .L199
-            end
-            t0 = mem64[stack + frame.l0]
-            t0 = mem8[t0 + 1]
-            if t0 ~= 187 then
-                goto .L199
-            end
-            t0 = mem64[stack + frame.l0]
-            t0 = mem8[t0 + 2]
-            if t0 ~= 191 then
-                goto .L199
-            end
-        // @loc encoding.hydro:820
-            t0 = 3
-            mem64[stack + frame.l3] = t0
-            .L199:
-            end
-        // @loc encoding.hydro:823
-            r_s1 = 0
-        // @loc encoding.hydro:824
-            t0 = 0
-            mem64[stack + frame.l5] = t0
-        // @loc encoding.hydro:825
-            r_s2 = 0
-        // @loc encoding.hydro:826
-            r_s3 = 0
-        // @loc encoding.hydro:827
-            r_s4 = 128
-        // @loc encoding.hydro:828
-            t0 = 191
-            mem64[stack + frame.l9] = t0
-        // @loc encoding.hydro:829
-            .L200:
-            t0 = mem64[stack + frame.l3]
-            t1 = mem64[stack + frame.l1]
-            if t0 >=u t1 then
-                goto .L201
-            end
-        // @loc encoding.hydro:830
-            t0 = mem64[stack + frame.l3]
-            t1 = mem64[stack + frame.l0]
-            t0 = mem8[t1 + t0]
-            t0:32 := t0:32
-            r_s0 := t0
-        // @loc encoding.hydro:831
-            t0 = mem64[stack + frame.l5]
-            if t0 == 0 then
-        // @loc encoding.hydro:832
-            t0 = mem64[stack + frame.l3]
-            t0 += 1
-            mem64[stack + frame.l3] = t0
-        // @loc encoding.hydro:833
-            if r_s0 <=u 127 then
-        // @loc encoding.hydro:834
-            t0 = mem64[stack + frame.l2]
-            if t0 ~= 0 then
-        // @loc encoding.hydro:835
-            t0 := r_s0
-            t0 = zext8(t0)
-            t1 = mem64[stack + frame.l2]
-            mem8[t1 + r_s1] = t0
-            end
-        // @loc encoding.hydro:837
-            r_s1 += 1
-            else
-        // @loc encoding.hydro:838
-            if r_s0 <u 194 then
-                goto .L202
-            end
-            if r_s0 >u 223 then
-                goto .L202
-            end
-        // @loc encoding.hydro:839
-            t0 = 1
-            mem64[stack + frame.l5] = t0
-        // @loc encoding.hydro:840
-            r_s2 = 0
-        // @loc encoding.hydro:841
-            t0 := r_s0
-            t0 &= 31
-            t0:32 := t0:32
-            r_s3 := t0
-        // @loc encoding.hydro:842
-            r_s4 = 128
-        // @loc encoding.hydro:843
-            t0 = 191
-            mem64[stack + frame.l9] = t0
-            goto .L203
-            .L202:
-        // @loc encoding.hydro:844
-            if r_s0 <u 224 then
-                goto .L204
-            end
-            if r_s0 >u 239 then
-                goto .L204
-            end
-        // @loc encoding.hydro:845
-            t0 = 2
-            mem64[stack + frame.l5] = t0
-        // @loc encoding.hydro:846
-            r_s2 = 0
-        // @loc encoding.hydro:847
-            t0 := r_s0
-            t0 &= 15
-            t0:32 := t0:32
-            r_s3 := t0
-        // @loc encoding.hydro:848
-            if r_s0 == 224 then
-        // @loc encoding.hydro:849
-            r_s4 = 160
-            else
-        // @loc encoding.hydro:851
-            r_s4 = 128
-            end
-        // @loc encoding.hydro:853
-            if r_s0 == 237 then
-        // @loc encoding.hydro:854
-            t0 = 159
-            mem64[stack + frame.l9] = t0
-            else
-        // @loc encoding.hydro:856
-            t0 = 191
-            mem64[stack + frame.l9] = t0
-            end
-            goto .L205
-            .L204:
-        // @loc encoding.hydro:858
-            if r_s0 <u 240 then
-                goto .L206
-            end
-            if r_s0 >u 244 then
-                goto .L206
-            end
-        // @loc encoding.hydro:859
-            t0 = 3
-            mem64[stack + frame.l5] = t0
-        // @loc encoding.hydro:860
-            r_s2 = 0
-        // @loc encoding.hydro:861
-            t0 := r_s0
-            t0 &= 7
-            t0:32 := t0:32
-            r_s3 := t0
-        // @loc encoding.hydro:862
-            if r_s0 == 240 then
-        // @loc encoding.hydro:863
-            r_s4 = 144
-            else
-        // @loc encoding.hydro:865
-            r_s4 = 128
-            end
-        // @loc encoding.hydro:867
-            if r_s0 == 244 then
-        // @loc encoding.hydro:868
-            t0 = 143
-            mem64[stack + frame.l9] = t0
-            else
-        // @loc encoding.hydro:870
-            t0 = 191
-            mem64[stack + frame.l9] = t0
-            end
-            goto .L207
-            .L206:
-        // @loc encoding.hydro:873
-            a0 = mem64[stack + frame.l2]
-            a1 := r_s1
-            a2 = 65533
-            invoke _emit_cp
-            t0 := r0
-            t0:32 := t0:32
-            r_s1 += t0
-            .L207:
-            .L205:
-            .L203:
-            end
-            else
-        // @loc encoding.hydro:876
-            if r_s0 <u r_s4 then
-                goto .L209
-            end
-            t0 = mem64[stack + frame.l9]
-            if r_s0 <=u t0 then
-                goto .L208
-            end
-            .L209:
-        // @loc encoding.hydro:877
-            a0 = mem64[stack + frame.l2]
-            a1 := r_s1
-            a2 = 65533
-            invoke _emit_cp
-            t0 := r0
-            t0:32 := t0:32
-            r_s1 += t0
-        // @loc encoding.hydro:878
-            t0 = 0
-            mem64[stack + frame.l5] = t0
-        // @loc encoding.hydro:879
-            r_s2 = 0
-        // @loc encoding.hydro:880
-            r_s3 = 0
-        // @loc encoding.hydro:881
-            r_s4 = 128
-        // @loc encoding.hydro:882
-            t0 = 191
-            mem64[stack + frame.l9] = t0
-            goto .L210
-            .L208:
-        // @loc encoding.hydro:885
-            t0 = mem64[stack + frame.l3]
-            t0 += 1
-            mem64[stack + frame.l3] = t0
-        // @loc encoding.hydro:886
-            t0 := r_s3
-            t0 <<= 6
-            t0:32 := t0:32
-            mem64[stack + frame.e0] = t0
-            t0 := r_s0
-            t0 &= 63
-            t0:32 := t0:32
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            t0 |= t1
-            r_s3 := t0
-        // @loc encoding.hydro:887
-            r_s2 += 1
-            r_s2:32 := r_s2:32
-        // @loc encoding.hydro:888
-            r_s4 = 128
-        // @loc encoding.hydro:889
-            t0 = 191
-            mem64[stack + frame.l9] = t0
-        // @loc encoding.hydro:890
-            t0 = mem64[stack + frame.l5]
-            if r_s2 == t0 then
-        // @loc encoding.hydro:891
-            a0 = mem64[stack + frame.l2]
-            a1 := r_s1
-            a2 := r_s3
-            invoke _emit_cp
-            t0 := r0
-            t0:32 := t0:32
-            r_s1 += t0
-        // @loc encoding.hydro:892
-            t0 = 0
-            mem64[stack + frame.l5] = t0
-        // @loc encoding.hydro:893
-            r_s2 = 0
-        // @loc encoding.hydro:894
-            r_s3 = 0
-            end
-            .L210:
-            end
-            goto .L200
-            .L201:
-        // @loc encoding.hydro:899
-            t0 = mem64[stack + frame.l5]
-            if t0 ~= 0 then
-        // @loc encoding.hydro:900
-            a0 = mem64[stack + frame.l2]
-            a1 := r_s1
-            a2 = 65533
-            invoke _emit_cp
-            t0 := r0
-            t0:32 := t0:32
-            r_s1 += t0
-            end
-        // @loc encoding.hydro:902
-            r0 := r_s1
-        .L198:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l1: u64, l2: u64, l3: u64, l5: u64, l9: u64, e0: u64), align 16
+			mem64[stack + frame.l0] = a0
+			mem64[stack + frame.l1] = a1
+			mem64[stack + frame.l2] = a2
+			// @loc encoding.hydro:820
+			t0 = 0
+			mem64[stack + frame.l3] = t0
+			// @loc encoding.hydro:821
+			t0 = mem64[stack + frame.l1]
+			if t0 >=u 3 then
+				// @loc encoding.hydro:822
+				t0 = mem64[stack + frame.l0]
+				t0 = mem8[t0]
+				if t0 ~= 239 then
+					goto .L199
+				end
+				t0 = mem64[stack + frame.l0]
+				t0 = mem8[t0 + 1]
+				if t0 ~= 187 then
+					goto .L199
+				end
+				t0 = mem64[stack + frame.l0]
+				t0 = mem8[t0 + 2]
+				if t0 ~= 191 then
+					goto .L199
+				end
+				// @loc encoding.hydro:823
+				t0 = 3
+				mem64[stack + frame.l3] = t0
+				.L199:
+			end
+			// @loc encoding.hydro:826
+			r_s1 = 0
+			// @loc encoding.hydro:827
+			t0 = 0
+			mem64[stack + frame.l5] = t0
+			// @loc encoding.hydro:828
+			r_s2 = 0
+			// @loc encoding.hydro:829
+			r_s3 = 0
+			// @loc encoding.hydro:830
+			r_s4 = 128
+			// @loc encoding.hydro:831
+			t0 = 191
+			mem64[stack + frame.l9] = t0
+			// @loc encoding.hydro:832
+			.L200:
+			t0 = mem64[stack + frame.l3]
+			t1 = mem64[stack + frame.l1]
+			if t0 >=u t1 then
+				goto .L201
+			end
+			// @loc encoding.hydro:833
+			t0 = mem64[stack + frame.l3]
+			t1 = mem64[stack + frame.l0]
+			t0 = mem8[t1 + t0]
+			r_s0 := t0
+			// @loc encoding.hydro:834
+			t0 = mem64[stack + frame.l5]
+			if t0 == 0 then
+				// @loc encoding.hydro:835
+				t0 = mem64[stack + frame.l3]
+				t0 += 1
+				mem64[stack + frame.l3] = t0
+				// @loc encoding.hydro:836
+				if r_s0 <=u 127 then
+					// @loc encoding.hydro:837
+					t0 = mem64[stack + frame.l2]
+					if t0 ~= 0 then
+						// @loc encoding.hydro:838
+						t0 := r_s0
+						t0 = zext8(t0)
+						t1 = mem64[stack + frame.l2]
+						mem8[t1 + r_s1] = t0
+					end
+					// @loc encoding.hydro:840
+					r_s1 += 1
+				else
+					// @loc encoding.hydro:841
+					if r_s0 <u 194 then
+						goto .L202
+					end
+					if r_s0 >u 223 then
+						goto .L202
+					end
+					// @loc encoding.hydro:842
+					t0 = 1
+					mem64[stack + frame.l5] = t0
+					// @loc encoding.hydro:843
+					r_s2 = 0
+					// @loc encoding.hydro:844
+					t0 := r_s0
+					t0 &= 31
+					t0:32 := t0:32
+					r_s3 := t0
+					// @loc encoding.hydro:845
+					r_s4 = 128
+					// @loc encoding.hydro:846
+					t0 = 191
+					mem64[stack + frame.l9] = t0
+					goto .L203
+					.L202:
+					// @loc encoding.hydro:847
+					if r_s0 <u 224 then
+						goto .L204
+					end
+					if r_s0 >u 239 then
+						goto .L204
+					end
+					// @loc encoding.hydro:848
+					t0 = 2
+					mem64[stack + frame.l5] = t0
+					// @loc encoding.hydro:849
+					r_s2 = 0
+					// @loc encoding.hydro:850
+					t0 := r_s0
+					t0 &= 15
+					t0:32 := t0:32
+					r_s3 := t0
+					// @loc encoding.hydro:851
+					if r_s0 == 224 then
+						// @loc encoding.hydro:852
+						r_s4 = 160
+					else
+						// @loc encoding.hydro:854
+						r_s4 = 128
+					end
+					// @loc encoding.hydro:856
+					if r_s0 == 237 then
+						// @loc encoding.hydro:857
+						t0 = 159
+						mem64[stack + frame.l9] = t0
+					else
+						// @loc encoding.hydro:859
+						t0 = 191
+						mem64[stack + frame.l9] = t0
+					end
+					goto .L205
+					.L204:
+					// @loc encoding.hydro:861
+					if r_s0 <u 240 then
+						goto .L206
+					end
+					if r_s0 >u 244 then
+						goto .L206
+					end
+					// @loc encoding.hydro:862
+					t0 = 3
+					mem64[stack + frame.l5] = t0
+					// @loc encoding.hydro:863
+					r_s2 = 0
+					// @loc encoding.hydro:864
+					t0 := r_s0
+					t0 &= 7
+					t0:32 := t0:32
+					r_s3 := t0
+					// @loc encoding.hydro:865
+					if r_s0 == 240 then
+						// @loc encoding.hydro:866
+						r_s4 = 144
+					else
+						// @loc encoding.hydro:868
+						r_s4 = 128
+					end
+					// @loc encoding.hydro:870
+					if r_s0 == 244 then
+						// @loc encoding.hydro:871
+						t0 = 143
+						mem64[stack + frame.l9] = t0
+					else
+						// @loc encoding.hydro:873
+						t0 = 191
+						mem64[stack + frame.l9] = t0
+					end
+					goto .L207
+					.L206:
+					// @loc encoding.hydro:876
+					a0 = mem64[stack + frame.l2]
+					a1 := r_s1
+					a2 = 65533
+					invoke _emit_cp
+					t0 := r0
+					t0:32 := t0:32
+					r_s1 += t0
+					.L207:
+					.L205:
+					.L203:
+				end
+			else
+				// @loc encoding.hydro:879
+				if r_s0 <u r_s4 then
+					goto .L209
+				end
+				t0 = mem64[stack + frame.l9]
+				if r_s0 <=u t0 then
+					goto .L208
+				end
+				.L209:
+				// @loc encoding.hydro:880
+				a0 = mem64[stack + frame.l2]
+				a1 := r_s1
+				a2 = 65533
+				invoke _emit_cp
+				t0 := r0
+				t0:32 := t0:32
+				r_s1 += t0
+				// @loc encoding.hydro:881
+				t0 = 0
+				mem64[stack + frame.l5] = t0
+				// @loc encoding.hydro:882
+				r_s2 = 0
+				// @loc encoding.hydro:883
+				r_s3 = 0
+				// @loc encoding.hydro:884
+				r_s4 = 128
+				// @loc encoding.hydro:885
+				t0 = 191
+				mem64[stack + frame.l9] = t0
+				goto .L210
+				.L208:
+				// @loc encoding.hydro:888
+				t0 = mem64[stack + frame.l3]
+				t0 += 1
+				mem64[stack + frame.l3] = t0
+				// @loc encoding.hydro:889
+				t0 := r_s3
+				t0 <<= 6
+				t0:32 := t0:32
+				mem64[stack + frame.e0] = t0
+				t0 := r_s0
+				t0 &= 63
+				t0:32 := t0:32
+				t1 := t0
+				t0 = mem64[stack + frame.e0]
+				t0 |= t1
+				r_s3 := t0
+				// @loc encoding.hydro:890
+				r_s2 += 1
+				r_s2:32 := r_s2:32
+				// @loc encoding.hydro:891
+				r_s4 = 128
+				// @loc encoding.hydro:892
+				t0 = 191
+				mem64[stack + frame.l9] = t0
+				// @loc encoding.hydro:893
+				t0 = mem64[stack + frame.l5]
+				if r_s2 == t0 then
+					// @loc encoding.hydro:894
+					a0 = mem64[stack + frame.l2]
+					a1 := r_s1
+					a2 := r_s3
+					invoke _emit_cp
+					t0 := r0
+					t0:32 := t0:32
+					r_s1 += t0
+					// @loc encoding.hydro:895
+					t0 = 0
+					mem64[stack + frame.l5] = t0
+					// @loc encoding.hydro:896
+					r_s2 = 0
+					// @loc encoding.hydro:897
+					r_s3 = 0
+				end
+				.L210:
+			end
+			goto .L200
+			.L201:
+			// @loc encoding.hydro:902
+			t0 = mem64[stack + frame.l5]
+			if t0 ~= 0 then
+				// @loc encoding.hydro:903
+				a0 = mem64[stack + frame.l2]
+				a1 := r_s1
+				a2 = 65533
+				invoke _emit_cp
+				t0 := r0
+				t0:32 := t0:32
+				r_s1 += t0
+			end
+			// @loc encoding.hydro:905
+			r0 := r_s1
+			.L198:
+		end
+		ret
+	end
 
-// @hydro-local _decode_single_byte enc_id u32 encoding.hydro 905 0 0 0 4 3
-// @hydro-local _decode_single_byte src const*u8 encoding.hydro 905 0 0 8 8 3
-// @hydro-local _decode_single_byte len u64 encoding.hydro 905 0 0 16 8 3
-// @hydro-local _decode_single_byte dst *u8 encoding.hydro 905 1 4 0 8 7
-// @hydro-local _decode_single_byte out u64 encoding.hydro 906 1 0 0 8 6
-// @hydro-local _decode_single_byte i u64 encoding.hydro 907 1 1 0 8 6
-// @hydro-local _decode_single_byte b u32 encoding.hydro 909 1 2 0 4 6
-// @hydro-local _decode_single_byte cp u32 encoding.hydro 916 1 3 0 4 6
-// @loc encoding.hydro:905
+// @hydro-local _decode_single_byte enc_id u32 encoding.hydro 908 0 0 0 4 3
+// @hydro-local _decode_single_byte src const*u8 encoding.hydro 908 0 0 8 8 3
+// @hydro-local _decode_single_byte len u64 encoding.hydro 908 0 0 16 8 3
+// @hydro-local _decode_single_byte dst *u8 encoding.hydro 908 1 4 0 8 7
+// @hydro-local _decode_single_byte out u64 encoding.hydro 909 1 0 0 8 6
+// @hydro-local _decode_single_byte i u64 encoding.hydro 910 1 1 0 8 6
+// @hydro-local _decode_single_byte b u32 encoding.hydro 912 1 2 0 4 6
+// @hydro-local _decode_single_byte cp u32 encoding.hydro 919 1 3 0 4 6
+// @loc encoding.hydro:908
 align 4
 _decode_single_byte:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l1: u64, l2: u64), align 16
-            t0 := a0
-            t0:32 := t0:32
-            mem64[stack + frame.l0] = t0
-            mem64[stack + frame.l1] = a1
-            mem64[stack + frame.l2] = a2
-            r_s4 := a3
-        // @loc encoding.hydro:906
-            r_s0 = 0
-        // @loc encoding.hydro:907
-            r_s1 = 0
-        // @loc encoding.hydro:908
-            .L212:
-            t0 = mem64[stack + frame.l2]
-            if r_s1 >=u t0 then
-                goto .L213
-            end
-        // @loc encoding.hydro:909
-            t1 = mem64[stack + frame.l1]
-            t0 = mem8[t1 + r_s1]
-            t0:32 := t0:32
-            r_s2 := t0
-        // @loc encoding.hydro:910
-            if r_s2 <u 128 then
-        // @loc encoding.hydro:911
-            t0 := r_s4
-            if t0 ~= 0 then
-        // @loc encoding.hydro:912
-            t0 := r_s2
-            t0 = zext8(t0)
-            mem8[r_s4 + r_s0] = t0
-            end
-        // @loc encoding.hydro:914
-            r_s0 += 1
-            else
-        // @loc encoding.hydro:916
-            r_s3 = 0
-        // @loc encoding.hydro:917
-            t0 = mem64[stack + frame.l0]
-            if t0 == 4 then
-        // @loc encoding.hydro:918
-            r_s3 = 65533
-            else
-        // @loc encoding.hydro:920
-            a0 = mem64[stack + frame.l0]
-            a1 := r_s2
-            invoke tables.single_byte_cp
-            t0 := r0
-            t0:32 := t0:32
-            r_s3 := t0
-            end
-        // @loc encoding.hydro:922
-            a0 := r_s4
-            a1 := r_s0
-            a2 := r_s3
-            invoke _emit_cp
-            t0 := r0
-            t0:32 := t0:32
-            r_s0 += t0
-            end
-        // @loc encoding.hydro:924
-            r_s1 += 1
-            goto .L212
-            .L213:
-        // @loc encoding.hydro:926
-            r0 := r_s0
-        .L211:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l1: u64, l2: u64), align 16
+			t0 := a0
+			t0:32 := t0:32
+			mem64[stack + frame.l0] = t0
+			mem64[stack + frame.l1] = a1
+			mem64[stack + frame.l2] = a2
+			r_s4 := a3
+			// @loc encoding.hydro:909
+			r_s0 = 0
+			// @loc encoding.hydro:910
+			r_s1 = 0
+			// @loc encoding.hydro:911
+			.L212:
+			t0 = mem64[stack + frame.l2]
+			if r_s1 >=u t0 then
+				goto .L213
+			end
+			// @loc encoding.hydro:912
+			t1 = mem64[stack + frame.l1]
+			t0 = mem8[t1 + r_s1]
+			r_s2 := t0
+			// @loc encoding.hydro:913
+			if r_s2 <u 128 then
+				// @loc encoding.hydro:914
+				t0 := r_s4
+				if t0 ~= 0 then
+					// @loc encoding.hydro:915
+					t0 := r_s2
+					t0 = zext8(t0)
+					mem8[r_s4 + r_s0] = t0
+				end
+				// @loc encoding.hydro:917
+				r_s0 += 1
+			else
+				// @loc encoding.hydro:919
+				r_s3 = 0
+				// @loc encoding.hydro:920
+				t0 = mem64[stack + frame.l0]
+				if t0 == 4 then
+					// @loc encoding.hydro:921
+					r_s3 = 65533
+				else
+					// @loc encoding.hydro:923
+					a0 = mem64[stack + frame.l0]
+					a1 := r_s2
+					invoke tables.single_byte_cp
+					t0 := r0
+					t0:32 := t0:32
+					r_s3 := t0
+				end
+				// @loc encoding.hydro:925
+				a0 := r_s4
+				a1 := r_s0
+				a2 := r_s3
+				invoke _emit_cp
+				t0 := r0
+				t0:32 := t0:32
+				r_s0 += t0
+			end
+			// @loc encoding.hydro:927
+			r_s1 += 1
+			goto .L212
+			.L213:
+			// @loc encoding.hydro:929
+			r0 := r_s0
+			.L211:
+		end
+		ret
+	end
 
-// @hydro-local _decode_utf16 be bool encoding.hydro 929 0 0 0 1 3
-// @hydro-local _decode_utf16 src const*u8 encoding.hydro 929 1 4 0 8 7
-// @hydro-local _decode_utf16 len u64 encoding.hydro 929 0 0 8 8 3
-// @hydro-local _decode_utf16 dst *u8 encoding.hydro 929 0 0 16 8 3
-// @hydro-local _decode_utf16 i u64 encoding.hydro 930 1 2 0 8 6
-// @hydro-local _decode_utf16 out u64 encoding.hydro 942 1 0 0 8 6
-// @hydro-local _decode_utf16 lead u32 encoding.hydro 943 1 3 0 4 6
-// @hydro-local _decode_utf16 unit u32 encoding.hydro 945 1 1 0 4 6
-// @hydro-local _decode_utf16 cp u32 encoding.hydro 954 0 0 24 4 2
-// @loc encoding.hydro:929
+// @hydro-local _decode_utf16 be bool encoding.hydro 932 0 0 0 1 3
+// @hydro-local _decode_utf16 src const*u8 encoding.hydro 932 1 4 0 8 7
+// @hydro-local _decode_utf16 len u64 encoding.hydro 932 0 0 8 8 3
+// @hydro-local _decode_utf16 dst *u8 encoding.hydro 932 0 0 16 8 3
+// @hydro-local _decode_utf16 i u64 encoding.hydro 933 1 2 0 8 6
+// @hydro-local _decode_utf16 out u64 encoding.hydro 945 1 0 0 8 6
+// @hydro-local _decode_utf16 lead u32 encoding.hydro 946 1 3 0 4 6
+// @hydro-local _decode_utf16 unit u32 encoding.hydro 948 1 1 0 4 6
+// @hydro-local _decode_utf16 cp u32 encoding.hydro 957 0 0 24 4 2
+// @loc encoding.hydro:932
 align 4
 _decode_utf16:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l2: u64, l3: u64, l8: u64, e0: u64), align 16
-            mem64[stack + frame.l0] = a0
-            r_s4 := a1
-            mem64[stack + frame.l2] = a2
-            mem64[stack + frame.l3] = a3
-        // @loc encoding.hydro:930
-            r_s2 = 0
-        // @loc encoding.hydro:931
-            t0 = mem64[stack + frame.l2]
-            if t0 >=u 2 then
-        // @loc encoding.hydro:932
-            t0 = mem64[stack + frame.l0]
-            if t0 ~= 0 then
-        // @loc encoding.hydro:933
-            t0 = mem8[r_s4]
-            if t0 ~= 254 then
-                goto .L215
-            end
-            t0 = mem8[r_s4 + 1]
-            if t0 ~= 255 then
-                goto .L215
-            end
-        // @loc encoding.hydro:934
-            r_s2 = 2
-            .L215:
-            else
-        // @loc encoding.hydro:937
-            t0 = mem8[r_s4]
-            if t0 ~= 255 then
-                goto .L216
-            end
-            t0 = mem8[r_s4 + 1]
-            if t0 ~= 254 then
-                goto .L216
-            end
-        // @loc encoding.hydro:938
-            r_s2 = 2
-            .L216:
-            end
-            end
-        // @loc encoding.hydro:942
-            r_s0 = 0
-        // @loc encoding.hydro:943
-            r_s3 = 0
-        // @loc encoding.hydro:944
-            .L217:
-            t0 := r_s2
-            t0 += 2
-            t1 = mem64[stack + frame.l2]
-            if t0 >u t1 then
-                goto .L218
-            end
-        // @loc encoding.hydro:945
-            r_s1 = 0
-        // @loc encoding.hydro:946
-            t0 = mem64[stack + frame.l0]
-            if t0 ~= 0 then
-        // @loc encoding.hydro:947
-            t0 = mem8[r_s4 + r_s2]
-            t0:32 := t0:32
-            t0 <<= 8
-            t0:32 := t0:32
-            mem64[stack + frame.e0] = t0
-            t0 := r_s2
-            t0 += 1
-            t0 = mem8[r_s4 + t0]
-            t0:32 := t0:32
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            t0 |= t1
-            r_s1 := t0
-            else
-        // @loc encoding.hydro:949
-            t0 = mem8[r_s4 + r_s2]
-            t0:32 := t0:32
-            mem64[stack + frame.e0] = t0
-            t0 := r_s2
-            t0 += 1
-            t0 = mem8[r_s4 + t0]
-            t0:32 := t0:32
-            t0 <<= 8
-            t0:32 := t0:32
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            t0 |= t1
-            r_s1 := t0
-            end
-        // @loc encoding.hydro:951
-            r_s2 += 2
-        // @loc encoding.hydro:952
-            if r_s3 ~= 0 then
-        // @loc encoding.hydro:953
-            t0 = 56320
-            if r_s1 <u t0 then
-                goto .L219
-            end
-            t0 = 57343
-            if r_s1 >u t0 then
-                goto .L219
-            end
-        // @loc encoding.hydro:954
-            t0 := r_s3
-            t1 = 55296
-            t0 -= t1
-            t0:32 := t0:32
-            t0 <<= 10
-            t0:32 := t0:32
-            movi @t1, 65536
-            t0 += t1
-            t0:32 := t0:32
-            mem64[stack + frame.e0] = t0
-            t0 := r_s1
-            t1 = 56320
-            t0 -= t1
-            t0:32 := t0:32
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            t0 += t1
-            t0:32 := t0:32
-            mem64[stack + frame.l8] = t0
-        // @loc encoding.hydro:955
-            a0 = mem64[stack + frame.l3]
-            a1 := r_s0
-            a2 = mem64[stack + frame.l8]
-            invoke _emit_cp
-            t0 := r0
-            t0:32 := t0:32
-            r_s0 += t0
-        // @loc encoding.hydro:956
-            r_s3 = 0
-        // @loc encoding.hydro:957
-            goto .L217
-            .L219:
-        // @loc encoding.hydro:959
-            a0 = mem64[stack + frame.l3]
-            a1 := r_s0
-            a2 = 65533
-            invoke _emit_cp
-            t0 := r0
-            t0:32 := t0:32
-            r_s0 += t0
-        // @loc encoding.hydro:960
-            r_s3 = 0
-            end
-        // @loc encoding.hydro:962
-            t0 = 55296
-            if r_s1 <u t0 then
-                goto .L220
-            end
-            t0 = 56319
-            if r_s1 >u t0 then
-                goto .L220
-            end
-        // @loc encoding.hydro:963
-            r_s3 := r_s1
-            goto .L221
-            .L220:
-        // @loc encoding.hydro:964
-            t0 = 56320
-            if r_s1 <u t0 then
-                goto .L222
-            end
-            t0 = 57343
-            if r_s1 >u t0 then
-                goto .L222
-            end
-        // @loc encoding.hydro:965
-            a0 = mem64[stack + frame.l3]
-            a1 := r_s0
-            a2 = 65533
-            invoke _emit_cp
-            t0 := r0
-            t0:32 := t0:32
-            r_s0 += t0
-            goto .L223
-            .L222:
-        // @loc encoding.hydro:967
-            a0 = mem64[stack + frame.l3]
-            a1 := r_s0
-            a2 := r_s1
-            invoke _emit_cp
-            t0 := r0
-            t0:32 := t0:32
-            r_s0 += t0
-            .L223:
-            .L221:
-            goto .L217
-            .L218:
-        // @loc encoding.hydro:970
-            if r_s3 ~= 0 then
-        // @loc encoding.hydro:971
-            a0 = mem64[stack + frame.l3]
-            a1 := r_s0
-            a2 = 65533
-            invoke _emit_cp
-            t0 := r0
-            t0:32 := t0:32
-            r_s0 += t0
-            end
-        // @loc encoding.hydro:973
-            t0 = mem64[stack + frame.l2]
-            if r_s2 <u t0 then
-        // @loc encoding.hydro:974
-            a0 = mem64[stack + frame.l3]
-            a1 := r_s0
-            a2 = 65533
-            invoke _emit_cp
-            t0 := r0
-            t0:32 := t0:32
-            r_s0 += t0
-            end
-        // @loc encoding.hydro:976
-            r0 := r_s0
-        .L214:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l2: u64, l3: u64, l8: u64, e0: u64), align 16
+			mem64[stack + frame.l0] = a0
+			r_s4 := a1
+			mem64[stack + frame.l2] = a2
+			mem64[stack + frame.l3] = a3
+			// @loc encoding.hydro:933
+			r_s2 = 0
+			// @loc encoding.hydro:934
+			t0 = mem64[stack + frame.l2]
+			if t0 >=u 2 then
+				// @loc encoding.hydro:935
+				t0 = mem64[stack + frame.l0]
+				if t0 ~= 0 then
+					// @loc encoding.hydro:936
+					t0 = mem8[r_s4]
+					if t0 ~= 254 then
+						goto .L215
+					end
+					t0 = mem8[r_s4 + 1]
+					if t0 ~= 255 then
+						goto .L215
+					end
+					// @loc encoding.hydro:937
+					r_s2 = 2
+					.L215:
+				else
+					// @loc encoding.hydro:940
+					t0 = mem8[r_s4]
+					if t0 ~= 255 then
+						goto .L216
+					end
+					t0 = mem8[r_s4 + 1]
+					if t0 ~= 254 then
+						goto .L216
+					end
+					// @loc encoding.hydro:941
+					r_s2 = 2
+					.L216:
+				end
+			end
+			// @loc encoding.hydro:945
+			r_s0 = 0
+			// @loc encoding.hydro:946
+			r_s3 = 0
+			// @loc encoding.hydro:947
+			.L217:
+			t0 := r_s2
+			t0 += 2
+			t1 = mem64[stack + frame.l2]
+			if t0 >u t1 then
+				goto .L218
+			end
+			// @loc encoding.hydro:948
+			r_s1 = 0
+			// @loc encoding.hydro:949
+			t0 = mem64[stack + frame.l0]
+			if t0 ~= 0 then
+				// @loc encoding.hydro:950
+				t0 = mem8[r_s4 + r_s2]
+				t0 <<= 8
+				t0:32 := t0:32
+				mem64[stack + frame.e0] = t0
+				t0 := r_s2
+				t0 += 1
+				t0 = mem8[r_s4 + t0]
+				t1 := t0
+				t0 = mem64[stack + frame.e0]
+				t0 |= t1
+				r_s1 := t0
+			else
+				// @loc encoding.hydro:952
+				t0 = mem8[r_s4 + r_s2]
+				mem64[stack + frame.e0] = t0
+				t0 := r_s2
+				t0 += 1
+				t0 = mem8[r_s4 + t0]
+				t0 <<= 8
+				t0:32 := t0:32
+				t1 := t0
+				t0 = mem64[stack + frame.e0]
+				t0 |= t1
+				r_s1 := t0
+			end
+			// @loc encoding.hydro:954
+			r_s2 += 2
+			// @loc encoding.hydro:955
+			if r_s3 ~= 0 then
+				// @loc encoding.hydro:956
+				t0 = 56320
+				if r_s1 <u t0 then
+					goto .L219
+				end
+				t0 = 57343
+				if r_s1 >u t0 then
+					goto .L219
+				end
+				// @loc encoding.hydro:957
+				t0 := r_s3
+				t1 = 55296
+				t0 -= t1
+				t0:32 := t0:32
+				t0 <<= 10
+				t0:32 := t0:32
+				movi @t1, 65536
+				t0 += t1
+				t0:32 := t0:32
+				mem64[stack + frame.e0] = t0
+				t0 := r_s1
+				t1 = 56320
+				t0 -= t1
+				t0:32 := t0:32
+				t1 := t0
+				t0 = mem64[stack + frame.e0]
+				t0 += t1
+				t0:32 := t0:32
+				mem64[stack + frame.l8] = t0
+				// @loc encoding.hydro:958
+				a0 = mem64[stack + frame.l3]
+				a1 := r_s0
+				a2 = mem64[stack + frame.l8]
+				invoke _emit_cp
+				t0 := r0
+				t0:32 := t0:32
+				r_s0 += t0
+				// @loc encoding.hydro:959
+				r_s3 = 0
+				// @loc encoding.hydro:960
+				goto .L217
+				.L219:
+				// @loc encoding.hydro:962
+				a0 = mem64[stack + frame.l3]
+				a1 := r_s0
+				a2 = 65533
+				invoke _emit_cp
+				t0 := r0
+				t0:32 := t0:32
+				r_s0 += t0
+				// @loc encoding.hydro:963
+				r_s3 = 0
+			end
+			// @loc encoding.hydro:965
+			t0 = 55296
+			if r_s1 <u t0 then
+				goto .L220
+			end
+			t0 = 56319
+			if r_s1 >u t0 then
+				goto .L220
+			end
+			// @loc encoding.hydro:966
+			r_s3 := r_s1
+			goto .L221
+			.L220:
+			// @loc encoding.hydro:967
+			t0 = 56320
+			if r_s1 <u t0 then
+				goto .L222
+			end
+			t0 = 57343
+			if r_s1 >u t0 then
+				goto .L222
+			end
+			// @loc encoding.hydro:968
+			a0 = mem64[stack + frame.l3]
+			a1 := r_s0
+			a2 = 65533
+			invoke _emit_cp
+			t0 := r0
+			t0:32 := t0:32
+			r_s0 += t0
+			goto .L223
+			.L222:
+			// @loc encoding.hydro:970
+			a0 = mem64[stack + frame.l3]
+			a1 := r_s0
+			a2 := r_s1
+			invoke _emit_cp
+			t0 := r0
+			t0:32 := t0:32
+			r_s0 += t0
+			.L223:
+			.L221:
+			goto .L217
+			.L218:
+			// @loc encoding.hydro:973
+			if r_s3 ~= 0 then
+				// @loc encoding.hydro:974
+				a0 = mem64[stack + frame.l3]
+				a1 := r_s0
+				a2 = 65533
+				invoke _emit_cp
+				t0 := r0
+				t0:32 := t0:32
+				r_s0 += t0
+			end
+			// @loc encoding.hydro:976
+			t0 = mem64[stack + frame.l2]
+			if r_s2 <u t0 then
+				// @loc encoding.hydro:977
+				a0 = mem64[stack + frame.l3]
+				a1 := r_s0
+				a2 = 65533
+				invoke _emit_cp
+				t0 := r0
+				t0:32 := t0:32
+				r_s0 += t0
+			end
+			// @loc encoding.hydro:979
+			r0 := r_s0
+			.L214:
+		end
+		ret
+	end
 
-// @hydro-local _transcode enc_id u32 encoding.hydro 979 1 0 0 4 7
-// @hydro-local _transcode src const*u8 encoding.hydro 979 1 3 0 8 7
-// @hydro-local _transcode len u64 encoding.hydro 979 1 1 0 8 7
-// @hydro-local _transcode dst *u8 encoding.hydro 979 1 2 0 8 7
-// @loc encoding.hydro:979
+// @hydro-local _transcode enc_id u32 encoding.hydro 982 1 0 0 4 7
+// @hydro-local _transcode src const*u8 encoding.hydro 982 1 3 0 8 7
+// @hydro-local _transcode len u64 encoding.hydro 982 1 1 0 8 7
+// @hydro-local _transcode dst *u8 encoding.hydro 982 1 2 0 8 7
+// @loc encoding.hydro:982
 align 4
 _transcode:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, align 16
-            r_s0 := a0
-            r_s0:32 := r_s0:32
-            r_s3 := a1
-            r_s1 := a2
-            r_s2 := a3
-        // @loc encoding.hydro:980
-            if r_s0 == 4 then
-        // @loc encoding.hydro:981
-            if r_s1 == 0 then
-        // @loc encoding.hydro:982
-            r0 = 0
-            goto .L224
-            end
-        // @loc encoding.hydro:984
-            a0 := r_s2
-            a1 = 0
-            a2 = 65533
-            invoke _emit_cp
-            t0 := r0
-            t0:32 := t0:32
-            r0 := t0
-            goto .L224
-            end
-        // @loc encoding.hydro:986
-            if r_s0 == 1 then
-        // @loc encoding.hydro:987
-            a0 := r_s3
-            a1 := r_s1
-            a2 := r_s2
-            invoke _decode_utf8
-            goto .L224
-            end
-        // @loc encoding.hydro:989
-            if r_s0 == 2 then
-        // @loc encoding.hydro:990
-            a0 = 0
-            a1 := r_s3
-            a2 := r_s1
-            a3 := r_s2
-            invoke _decode_utf16
-            goto .L224
-            end
-        // @loc encoding.hydro:992
-            if r_s0 == 3 then
-        // @loc encoding.hydro:993
-            a0 = 1
-            a1 := r_s3
-            a2 := r_s1
-            a3 := r_s2
-            invoke _decode_utf16
-            goto .L224
-            end
-        // @loc encoding.hydro:995
-            a0 := r_s0
-            a1 := r_s3
-            a2 := r_s1
-            a3 := r_s2
-            invoke _decode_single_byte
-        .L224:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, align 16
+			r_s0 := a0
+			r_s0:32 := r_s0:32
+			r_s3 := a1
+			r_s1 := a2
+			r_s2 := a3
+			// @loc encoding.hydro:983
+			if r_s0 == 4 then
+				// @loc encoding.hydro:984
+				if r_s1 == 0 then
+					// @loc encoding.hydro:985
+					r0 = 0
+					goto .L224
+				end
+				// @loc encoding.hydro:987
+				a0 := r_s2
+				a1 = 0
+				a2 = 65533
+				invoke _emit_cp
+				t0 := r0
+				t0:32 := t0:32
+				r0 := t0
+				goto .L224
+			end
+			// @loc encoding.hydro:989
+			if r_s0 == 1 then
+				// @loc encoding.hydro:990
+				a0 := r_s3
+				a1 := r_s1
+				a2 := r_s2
+				invoke _decode_utf8
+				goto .L224
+			end
+			// @loc encoding.hydro:992
+			if r_s0 == 2 then
+				// @loc encoding.hydro:993
+				a0 = 0
+				a1 := r_s3
+				a2 := r_s1
+				a3 := r_s2
+				invoke _decode_utf16
+				goto .L224
+			end
+			// @loc encoding.hydro:995
+			if r_s0 == 3 then
+				// @loc encoding.hydro:996
+				a0 = 1
+				a1 := r_s3
+				a2 := r_s1
+				a3 := r_s2
+				invoke _decode_utf16
+				goto .L224
+			end
+			// @loc encoding.hydro:998
+			a0 := r_s0
+			a1 := r_s3
+			a2 := r_s1
+			a3 := r_s2
+			invoke _decode_single_byte
+			.L224:
+		end
+		ret
+	end
 
-// @hydro-local decode_to_doc doc *dom.Doc encoding.hydro 998 0 0 0 8 3
-// @hydro-local decode_to_doc src const*u8 encoding.hydro 998 1 3 0 8 7
-// @hydro-local decode_to_doc len u64 encoding.hydro 998 1 4 0 8 7
-// @hydro-local decode_to_doc transport_enc u32 encoding.hydro 998 1 1 0 4 7
-// @hydro-local decode_to_doc out *DecodedInput encoding.hydro 998 1 0 0 8 7
-// @hydro-local decode_to_doc enc_id u32 encoding.hydro 999 1 1 0 4 6
-// @hydro-local decode_to_doc bom_len u32 encoding.hydro 999 1 2 0 4 6
-// @hydro-local decode_to_doc body_ptr const*u8 encoding.hydro 1000 0 0 8 8 2
-// @hydro-local decode_to_doc body_len u64 encoding.hydro 1001 0 0 16 8 2
-// @hydro-local decode_to_doc measured u64 encoding.hydro 1018 0 0 24 8 2
-// @hydro-local decode_to_doc alloc_bytes u64 encoding.hydro 1019 0 0 32 8 2
-// @hydro-local decode_to_doc buf *u8 encoding.hydro 1023 0 0 40 8 2
-// @hydro-local decode_to_doc written u64 encoding.hydro 1032 1 3 0 8 6
-// @loc encoding.hydro:998
+// @hydro-local decode_to_doc doc *dom.Doc encoding.hydro 1001 0 0 0 8 3
+// @hydro-local decode_to_doc src const*u8 encoding.hydro 1001 1 3 0 8 7
+// @hydro-local decode_to_doc len u64 encoding.hydro 1001 1 4 0 8 7
+// @hydro-local decode_to_doc transport_enc u32 encoding.hydro 1001 1 1 0 4 7
+// @hydro-local decode_to_doc out *DecodedInput encoding.hydro 1001 1 0 0 8 7
+// @hydro-local decode_to_doc enc_id u32 encoding.hydro 1002 1 1 0 4 6
+// @hydro-local decode_to_doc bom_len u32 encoding.hydro 1002 1 2 0 4 6
+// @hydro-local decode_to_doc body_ptr const*u8 encoding.hydro 1003 0 0 8 8 2
+// @hydro-local decode_to_doc body_len u64 encoding.hydro 1004 0 0 16 8 2
+// @hydro-local decode_to_doc measured u64 encoding.hydro 1021 0 0 24 8 2
+// @hydro-local decode_to_doc alloc_bytes u64 encoding.hydro 1022 0 0 32 8 2
+// @hydro-local decode_to_doc buf *u8 encoding.hydro 1026 0 0 40 8 2
+// @hydro-local decode_to_doc written u64 encoding.hydro 1035 1 3 0 8 6
+// @loc encoding.hydro:1001
 align 4
 decode_to_doc:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
-        if_abi win64_x64
-            mov @t0, [rsp + 40]
-        elseif_arch x86_64
-            mov @t0, r8
-        elseif_arch aarch64
-            mov @t0, x4
-        end
-        frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l7: u64, l8: u64, l9: u64, l10: u64, l11: u64, e0: u64), align 16
-            r_s0 := t0
-            mem64[stack + frame.l0] = a0
-            r_s3 := a1
-            r_s4 := a2
-            r_s1 := a3
-            r_s1:32 := r_s1:32
-        // @loc encoding.hydro:999
-            a0 = mem64[stack + frame.l0]
-            a1 := r_s3
-            a2 := r_s4
-            a3 := r_s1
-            invoke sniff
-            t0 := r0
-            t0:32 := t0:32
-            r_s1 := t0
-            t0 := r1
-            t0:32 := t0:32
-            r_s2 := t0
-        // @loc encoding.hydro:1000
-            t0 := r_s3
-            mem64[stack + frame.e0] = t0
-            t0 := r_s2
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            t0 += t1
-            mem64[stack + frame.l7] = t0
-        // @loc encoding.hydro:1001
-            t0 := r_s4
-            mem64[stack + frame.e0] = t0
-            t0 := r_s2
-            t1 := t0
-            t0 = mem64[stack + frame.e0]
-            t0 -= t1
-            mem64[stack + frame.l8] = t0
-        // @loc encoding.hydro:1002
-            if r_s1 ~= 1 then
-                goto .L226
-            end
-            a0 = mem64[stack + frame.l7]
-            a1 = mem64[stack + frame.l8]
-            invoke _is_valid_utf8
-            t0 := r0
-            if t0 == 0 then
-                goto .L226
-            end
-        // @loc encoding.hydro:1003
-            t0 = mem64[stack + frame.l7]
-            mem64[r_s0] = t0
-        // @loc encoding.hydro:1004
-            t0 = mem64[stack + frame.l8]
-            mem64[r_s0 + 8] = t0
-        // @loc encoding.hydro:1005
-            t0 := r_s1
-            mem32[r_s0 + 16] = t0
-        // @loc encoding.hydro:1006
-            t0 := r_s2
-            mem32[r_s0 + 20] = t0
-        // @loc encoding.hydro:1007
-            t0 = 0
-            mem64[r_s0 + 24] = t0
-        // @loc encoding.hydro:1008
-            r0 = 0
-            goto .L225
-            .L226:
-        // @loc encoding.hydro:1010
-            if r_s1 <u 5 then
-                goto .L227
-            end
-            if r_s1 >u 33 then
-                goto .L227
-            end
-            a0 = mem64[stack + frame.l7]
-            a1 = mem64[stack + frame.l8]
-            invoke _is_all_ascii
-            t0 := r0
-            if t0 == 0 then
-                goto .L227
-            end
-        // @loc encoding.hydro:1011
-            t0 = mem64[stack + frame.l7]
-            mem64[r_s0] = t0
-        // @loc encoding.hydro:1012
-            t0 = mem64[stack + frame.l8]
-            mem64[r_s0 + 8] = t0
-        // @loc encoding.hydro:1013
-            t0 := r_s1
-            mem32[r_s0 + 16] = t0
-        // @loc encoding.hydro:1014
-            t0 := r_s2
-            mem32[r_s0 + 20] = t0
-        // @loc encoding.hydro:1015
-            t0 = 0
-            mem64[r_s0 + 24] = t0
-        // @loc encoding.hydro:1016
-            r0 = 0
-            goto .L225
-            .L227:
-        // @loc encoding.hydro:1018
-            a0 := r_s1
-            a1 := r_s3
-            a2 := r_s4
-            t0 = 0
-            a3 := t0
-            invoke _transcode
-            t0 := r0
-            mem64[stack + frame.l9] = t0
-        // @loc encoding.hydro:1019
-            t0 += 1
-            mem64[stack + frame.l10] = t0
-        // @loc encoding.hydro:1020
-            if t0 <u 16 then
-        // @loc encoding.hydro:1021
-            t0 = 16
-            mem64[stack + frame.l10] = t0
-            end
-        // @loc encoding.hydro:1023
-            a0 = mem64[stack + frame.l0]
-            a1 = mem64[stack + frame.l10]
-            invoke dom._doc_alloc
-            t0 := r0
-            .L228:
-            mem64[stack + frame.l11] = t0
-        // @loc encoding.hydro:1024
-            if t0 == 0 then
-        // @loc encoding.hydro:1025
-            t0 = 0
-            mem64[r_s0] = t0
-        // @loc encoding.hydro:1026
-            t0 = 0
-            mem64[r_s0 + 8] = t0
-        // @loc encoding.hydro:1027
-            t0 := r_s1
-            mem32[r_s0 + 16] = t0
-        // @loc encoding.hydro:1028
-            t0 := r_s2
-            mem32[r_s0 + 20] = t0
-        // @loc encoding.hydro:1029
-            t0 = 0
-            mem64[r_s0 + 24] = t0
-        // @loc encoding.hydro:1030
-            r0 = 1
-            goto .L225
-            end
-        // @loc encoding.hydro:1032
-            a0 := r_s1
-            a1 := r_s3
-            a2 := r_s4
-            a3 = mem64[stack + frame.l11]
-            invoke _transcode
-            t0 := r0
-            r_s3 := t0
-        // @loc encoding.hydro:1033
-            t0 = mem64[stack + frame.l11]
-            mem64[r_s0] = t0
-        // @loc encoding.hydro:1034
-            t0 := r_s3
-            mem64[r_s0 + 8] = t0
-        // @loc encoding.hydro:1035
-            t0 := r_s1
-            mem32[r_s0 + 16] = t0
-        // @loc encoding.hydro:1036
-            t0 := r_s2
-            mem32[r_s0 + 20] = t0
-        // @loc encoding.hydro:1037
-            t0 = mem64[stack + frame.l10]
-            mem64[r_s0 + 24] = t0
-        // @loc encoding.hydro:1038
-            r0 = 0
-        .L225:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+		if_abi win64_x64
+			mov @t0, [rsp + 40]
+		elseif_arch x86_64
+			mov @t0, r8
+		elseif_arch aarch64
+			mov @t0, x4
+		end
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l0: u64, l7: u64, l8: u64, l9: u64, l10: u64, l11: u64, e0: u64), align 16
+			r_s0 := t0
+			mem64[stack + frame.l0] = a0
+			r_s3 := a1
+			r_s4 := a2
+			r_s1 := a3
+			r_s1:32 := r_s1:32
+			// @loc encoding.hydro:1002
+			a0 = mem64[stack + frame.l0]
+			a1 := r_s3
+			a2 := r_s4
+			a3 := r_s1
+			invoke sniff
+			t0 := r0
+			t0:32 := t0:32
+			r_s1 := t0
+			t0 := r1
+			t0:32 := t0:32
+			r_s2 := t0
+			// @loc encoding.hydro:1003
+			t0 := r_s3
+			mem64[stack + frame.e0] = t0
+			t0 := r_s2
+			t1 := t0
+			t0 = mem64[stack + frame.e0]
+			t0 += t1
+			mem64[stack + frame.l7] = t0
+			// @loc encoding.hydro:1004
+			t0 := r_s2
+			t1 := t0
+			t0 := r_s4
+			t0 -= t1
+			mem64[stack + frame.l8] = t0
+			// @loc encoding.hydro:1005
+			if r_s1 ~= 1 then
+				goto .L226
+			end
+			a0 = mem64[stack + frame.l7]
+			a1 = mem64[stack + frame.l8]
+			invoke _is_valid_utf8
+			t0 := r0
+			if t0 == 0 then
+				goto .L226
+			end
+			// @loc encoding.hydro:1006
+			t0 = mem64[stack + frame.l7]
+			mem64[r_s0] = t0
+			// @loc encoding.hydro:1007
+			t0 = mem64[stack + frame.l8]
+			mem64[r_s0 + 8] = t0
+			// @loc encoding.hydro:1008
+			t0 := r_s1
+			mem32[r_s0 + 16] = t0
+			// @loc encoding.hydro:1009
+			t0 := r_s2
+			mem32[r_s0 + 20] = t0
+			// @loc encoding.hydro:1010
+			t0 = 0
+			mem64[r_s0 + 24] = t0
+			// @loc encoding.hydro:1011
+			r0 = 0
+			goto .L225
+			.L226:
+			// @loc encoding.hydro:1013
+			if r_s1 <u 5 then
+				goto .L227
+			end
+			if r_s1 >u 33 then
+				goto .L227
+			end
+			a0 = mem64[stack + frame.l7]
+			a1 = mem64[stack + frame.l8]
+			invoke _is_all_ascii
+			t0 := r0
+			if t0 == 0 then
+				goto .L227
+			end
+			// @loc encoding.hydro:1014
+			t0 = mem64[stack + frame.l7]
+			mem64[r_s0] = t0
+			// @loc encoding.hydro:1015
+			t0 = mem64[stack + frame.l8]
+			mem64[r_s0 + 8] = t0
+			// @loc encoding.hydro:1016
+			t0 := r_s1
+			mem32[r_s0 + 16] = t0
+			// @loc encoding.hydro:1017
+			t0 := r_s2
+			mem32[r_s0 + 20] = t0
+			// @loc encoding.hydro:1018
+			t0 = 0
+			mem64[r_s0 + 24] = t0
+			// @loc encoding.hydro:1019
+			r0 = 0
+			goto .L225
+			.L227:
+			// @loc encoding.hydro:1021
+			a0 := r_s1
+			a1 := r_s3
+			a2 := r_s4
+			t0 = 0
+			a3 := t0
+			invoke _transcode
+			t0 := r0
+			mem64[stack + frame.l9] = t0
+			// @loc encoding.hydro:1022
+			t0 += 1
+			mem64[stack + frame.l10] = t0
+			// @loc encoding.hydro:1023
+			if t0 <u 16 then
+				// @loc encoding.hydro:1024
+				t0 = 16
+				mem64[stack + frame.l10] = t0
+			end
+			// @loc encoding.hydro:1026
+			a0 = mem64[stack + frame.l0]
+			a1 = mem64[stack + frame.l10]
+			invoke dom._doc_alloc
+			t0 := r0
+			.L228:
+			mem64[stack + frame.l11] = t0
+			// @loc encoding.hydro:1027
+			if t0 == 0 then
+				// @loc encoding.hydro:1028
+				t0 = 0
+				mem64[r_s0] = t0
+				// @loc encoding.hydro:1029
+				t0 = 0
+				mem64[r_s0 + 8] = t0
+				// @loc encoding.hydro:1030
+				t0 := r_s1
+				mem32[r_s0 + 16] = t0
+				// @loc encoding.hydro:1031
+				t0 := r_s2
+				mem32[r_s0 + 20] = t0
+				// @loc encoding.hydro:1032
+				t0 = 0
+				mem64[r_s0 + 24] = t0
+				// @loc encoding.hydro:1033
+				r0 = 1
+				goto .L225
+			end
+			// @loc encoding.hydro:1035
+			a0 := r_s1
+			a1 := r_s3
+			a2 := r_s4
+			a3 = mem64[stack + frame.l11]
+			invoke _transcode
+			t0 := r0
+			r_s3 := t0
+			// @loc encoding.hydro:1036
+			t0 = mem64[stack + frame.l11]
+			mem64[r_s0] = t0
+			// @loc encoding.hydro:1037
+			t0 := r_s3
+			mem64[r_s0 + 8] = t0
+			// @loc encoding.hydro:1038
+			t0 := r_s1
+			mem32[r_s0 + 16] = t0
+			// @loc encoding.hydro:1039
+			t0 := r_s2
+			mem32[r_s0 + 20] = t0
+			// @loc encoding.hydro:1040
+			t0 = mem64[stack + frame.l10]
+			mem64[r_s0 + 24] = t0
+			// @loc encoding.hydro:1041
+			r0 = 0
+			.L225:
+		end
+		ret
+	end
 
-// @hydro-local free_decoded doc *dom.Doc encoding.hydro 1041 1 1 0 8 7
-// @hydro-local free_decoded di *DecodedInput encoding.hydro 1041 1 0 0 8 7
-// @loc encoding.hydro:1041
+// @hydro-local free_decoded doc *dom.Doc encoding.hydro 1044 1 1 0 8 7
+// @hydro-local free_decoded di *DecodedInput encoding.hydro 1044 1 0 0 8 7
+// @loc encoding.hydro:1044
 align 4
 free_decoded:
-    do
-        let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
-        let r0 @ abi.ret0, r1 @ abi.ret1
-        let t0 @ abi.t0, t1 @ abi.t1
-        let r_s0 @ abi.s0, r_s1 @ abi.s1
-        frame save abi.lr, abi.s0, abi.s1, locals(e0: u64, e1: u64), align 16
-            r_s1 := a0
-            r_s0 := a1
-        // @loc encoding.hydro:1042
-            t0 = mem64[r_s0 + 24]
-            if t0 >u 0 then
-        // @loc encoding.hydro:1043
-            t0 = mem64[r_s0]
-            mem64[stack + frame.e0] = t0
-            t0 = mem64[r_s0 + 24]
-            mem64[stack + frame.e1] = t0
-            a0 := r_s1
-            a1 = mem64[stack + frame.e0]
-            a2 = mem64[stack + frame.e1]
-            invoke dom._doc_free
-            .L230:
-            end
-        // @loc encoding.hydro:1045
-            t0 = 0
-            mem64[r_s0] = t0
-        // @loc encoding.hydro:1046
-            t0 = 0
-            mem64[r_s0 + 8] = t0
-        // @loc encoding.hydro:1047
-            t0 = 0
-            mem32[r_s0 + 16] = t0
-        // @loc encoding.hydro:1048
-            t0 = 0
-            mem32[r_s0 + 20] = t0
-        // @loc encoding.hydro:1049
-            t0 = 0
-            mem64[r_s0 + 24] = t0
-        .L229:
-        end
-        ret
-    end
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1
+		frame save abi.lr, abi.s0, abi.s1, locals(e0: u64, e1: u64), align 16
+			r_s1 := a0
+			r_s0 := a1
+			// @loc encoding.hydro:1045
+			t0 = mem64[r_s0 + 24]
+			if t0 >u 0 then
+				// @loc encoding.hydro:1046
+				t0 = mem64[r_s0]
+				mem64[stack + frame.e0] = t0
+				t0 = mem64[r_s0 + 24]
+				mem64[stack + frame.e1] = t0
+				a0 := r_s1
+				a1 = mem64[stack + frame.e0]
+				a2 = mem64[stack + frame.e1]
+				invoke dom._doc_free
+				.L230:
+			end
+			// @loc encoding.hydro:1048
+			t0 = 0
+			mem64[r_s0] = t0
+			// @loc encoding.hydro:1049
+			t0 = 0
+			mem64[r_s0 + 8] = t0
+			// @loc encoding.hydro:1050
+			t0 = 0
+			mem32[r_s0 + 16] = t0
+			// @loc encoding.hydro:1051
+			t0 = 0
+			mem32[r_s0 + 20] = t0
+			// @loc encoding.hydro:1052
+			t0 = 0
+			mem64[r_s0 + 24] = t0
+			.L229:
+		end
+		ret
+	end
 
 end
 
 region rodata
 _hstr_1587:
-    byte "http-equiv", 0
+	byte "http-equiv", 0
 _hstr_1603:
-    byte "content", 0
+	byte "content", 0
 _hstr_1619:
-    byte "charset", 0
-_hstr_2004:
-    byte "content-type", 0
+	byte "charset", 0
+_hstr_2012:
+	byte "content-type", 0
 end
 // @hydro-provenance v1
 // @hydro-tool ver=0.1.0 commit=dev blake3=5abb370a78a4aa33746612c852d2134ac341ed4f0044608e4f542262660ee4b0 target=portable
-// @hydro-input kind=hydro path=atoms_defs.hydro ver=1.0.0 blake3=942cd5dd07e578b089029fb78a5e53193cae04c220e1474f6eeff83bc8278869
-// @hydro-input kind=hydro path=dom.hydro ver=1.0.0 blake3=c7b3686adab1d13b7f136b08855e5ad028c081af176eaff2b9b5f5194ac9d857
-// @hydro-input kind=hydro path=encoding.hydro ver=1.0.0 blake3=237871fc949bf75782eef4c705a7c57e0fef9224b77dd95f8f81ab8ab1181af7
+// @hydro-input kind=hydro path=atoms_defs.hydro ver=1.0.0 blake3=74e1146a0b7f6b948345aef8bcb1261c67d4c3bebb3565fe82d225f5fb80de5f
+// @hydro-input kind=hydro path=dom.hydro ver=1.0.0 blake3=bf1acf34ecbe12e5be7ef3fe8e005faed7adddc6b32fa4f3ecd312807043ea78
+// @hydro-input kind=hydro path=encoding.hydro ver=1.0.0 blake3=cb89daa866cc7fc5d62122d89010fb112a8f3409b7b9f4c9382a909a978d0b50
 // @hydro-input kind=hydro path=encoding_defs.hydro ver=1.0.0 blake3=5bc805058eea34bf888530c11dd847803b654ea0a67571c22fac8dfc78f77529
 // @hydro-input kind=asm path=hypertext/rt.asm ver=1.0.0 blake3=ac52fce7aaadd8d91379d064fe37b4bf3b795d28e2b69e98c8184f4ce99ca6d5
-// @hydro-input kind=asm path=hypertext/tables.asm ver=1.0.0 blake3=9de9e6ea2faebf2bd7635e7daaed1be8c901ac20217cc46d83b149860b35a494
+// @hydro-input kind=asm path=hypertext/tables.asm ver=1.0.0 blake3=9b75c4ec1d67e5d9732b6d2cb23fed868dcfdb527342badb9163071b45b9336a
 // @hydro-input kind=asm path=std/mem.asm ver=1.0.0 blake3=fd1f6813a4ebc53f61a3d3b344443c6f9a4699fafd712cd1757ffbb641b735e3
 // @hydro-provenance-end

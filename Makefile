@@ -74,7 +74,7 @@ hypertext/tokenizer.asm: src/tokenizer.hydro hypertext/atoms_defs.asm hypertext/
 hypertext/tree.asm: src/tree.hydro hypertext/atoms_defs.asm hypertext/tables.asm hypertext/dom.asm hypertext/tokenizer.asm hypertext/scan.asm
 	$(HYDRO) compile -t portable --reproducible $< -o $@
 
-hypertext/serialize.asm: src/serialize.hydro hypertext/atoms_defs.asm hypertext/tables.asm hypertext/dom.asm hypertext/rt.asm
+hypertext/serialize.asm: src/serialize.hydro hypertext/atoms_defs.asm hypertext/tables.asm hypertext/dom.asm hypertext/rt.asm hypertext/scan.asm
 	$(HYDRO) compile -t portable --reproducible $< -o $@
 
 hypertext/api.asm: src/api.hydro hypertext/dom.asm hypertext/encoding.asm hypertext/tree.asm hypertext/serialize.asm

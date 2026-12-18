@@ -81,18 +81,45 @@ export function parse_fragment_utf8(doc: *dom.Doc, context_ns: u32, context_atom
 	return root
 end
 
+function _ser_flags(scripting: u32, include_shadow: u32): u64
+	local flags: u64 = 0
+	if scripting ~= 0 then
+		flags = 1
+	end
+	if include_shadow ~= 0 then
+		flags = flags | ser.SER_FLAG_SHADOW_ROOTS
+	end
+	return flags
+end
+
 export function serialize_html(doc: *dom.Doc, root_in: u32, buf: *u8, cap: u64, scripting: u32): u64
 	local root = root_in
 	if root == 0 then
 		root = doc.root_node
 	end
-	local out: ser.Out = { fn = 0, ctx = 0, buf = buf, len = 0, cap = cap, overflow = 0, stopped = 0, scripting = scripting as u64 }
+	local out: ser.Out = { fn = 0, ctx = 0, buf = buf, len = 0, cap = cap, overflow = 0, stopped = 0, scripting = _ser_flags(scripting, 0) }
 	ser.serialize_node(doc, root, &out)
 	return out.len
 end
 
 export function serialize_fragment(doc: *dom.Doc, target: u32, buf: *u8, cap: u64, scripting: u32): u64
-	local out: ser.Out = { fn = 0, ctx = 0, buf = buf, len = 0, cap = cap, overflow = 0, stopped = 0, scripting = scripting as u64 }
+	local out: ser.Out = { fn = 0, ctx = 0, buf = buf, len = 0, cap = cap, overflow = 0, stopped = 0, scripting = _ser_flags(scripting, 0) }
+	ser.serialize_fragment(doc, target, &out)
+	return out.len
+end
+
+export function serialize_html_shadow(doc: *dom.Doc, root_in: u32, buf: *u8, cap: u64, scripting: u32, include_shadow: u32): u64
+	local root = root_in
+	if root == 0 then
+		root = doc.root_node
+	end
+	local out: ser.Out = { fn = 0, ctx = 0, buf = buf, len = 0, cap = cap, overflow = 0, stopped = 0, scripting = _ser_flags(scripting, include_shadow) }
+	ser.serialize_node(doc, root, &out)
+	return out.len
+end
+
+export function serialize_fragment_shadow(doc: *dom.Doc, target: u32, buf: *u8, cap: u64, scripting: u32, include_shadow: u32): u64
+	local out: ser.Out = { fn = 0, ctx = 0, buf = buf, len = 0, cap = cap, overflow = 0, stopped = 0, scripting = _ser_flags(scripting, include_shadow) }
 	ser.serialize_fragment(doc, target, &out)
 	return out.len
 end
@@ -108,13 +135,13 @@ export function serialize_html_cb(doc: *dom.Doc, root_in: u32, write_fn: u64, ct
 	if root == 0 then
 		root = doc.root_node
 	end
-	local out: ser.Out = { fn = write_fn, ctx = ctx, buf = 0 as *u8, len = 0, cap = 0, overflow = 0, stopped = 0, scripting = scripting as u64 }
+	local out: ser.Out = { fn = write_fn, ctx = ctx, buf = 0 as *u8, len = 0, cap = 0, overflow = 0, stopped = 0, scripting = _ser_flags(scripting, 0) }
 	ser.serialize_node(doc, root, &out)
 	return out.len
 end
 
 export function serialize_fragment_cb(doc: *dom.Doc, target: u32, write_fn: u64, ctx: u64, scripting: u32): u64
-	local out: ser.Out = { fn = write_fn, ctx = ctx, buf = 0 as *u8, len = 0, cap = 0, overflow = 0, stopped = 0, scripting = scripting as u64 }
+	local out: ser.Out = { fn = write_fn, ctx = ctx, buf = 0 as *u8, len = 0, cap = 0, overflow = 0, stopped = 0, scripting = _ser_flags(scripting, 0) }
 	ser.serialize_fragment(doc, target, &out)
 	return out.len
 end

@@ -22,6 +22,8 @@ export struct Out
 end
 const assert(sizeof(Out) == 64)
 
+export const SER_FLAG_SHADOW_ROOTS: u64 = 2
+
 struct SerState
 	owners:    *u32
 	owner_len: u64
@@ -216,7 +218,7 @@ function _is_raw_parent(doc: *const dom.Doc, parent_id: u32, scripting: u64): bo
 	if (tables.atom_flags(a) & atoms.AF_RAW_PARENT) ~= 0 then
 		return true
 	end
-	if a == atoms.ATOM_NOSCRIPT and scripting ~= 0 then
+	if a == atoms.ATOM_NOSCRIPT and (scripting & 1) ~= 0 then
 		return true
 	end
 	return false
@@ -376,6 +378,29 @@ function _emit_leaf_node(out: *Out, doc: *const dom.Doc, n: *const dom.DomNode)
 	end
 end
 
+function _emit_shadow_open(out: *Out, sf: u32)
+	_out_write(out, "<template shadowrootmode=\"" as *const u8, 26)
+	if (sf & dom.SHADOW_MODE_OPEN) ~= 0 then
+		_out_write(out, "open" as *const u8, 4)
+	else
+		_out_write(out, "closed" as *const u8, 6)
+	end
+	_out_write(out, "\"" as *const u8, 1)
+	if (sf & dom.SHADOW_DELEGATES_FOCUS) ~= 0 then
+		_out_write(out, " shadowrootdelegatesfocus=\"\"" as *const u8, 28)
+	end
+	if (sf & dom.SHADOW_SERIALIZABLE) ~= 0 then
+		_out_write(out, " shadowrootserializable=\"\"" as *const u8, 26)
+	end
+	if (sf & dom.SHADOW_SLOT_MANUAL) ~= 0 then
+		_out_write(out, " shadowrootslotassignment=\"manual\"" as *const u8, 34)
+	end
+	if (sf & dom.SHADOW_CLONABLE) ~= 0 then
+		_out_write(out, " shadowrootclonable=\"\"" as *const u8, 22)
+	end
+	_out_write(out, ">" as *const u8, 1)
+end
+
 function _ser_push_owner(doc: *dom.Doc, st: *SerState, owner: u32): bool
 	if st.owner_len >= st.owner_cap then
 		local ncap: u64 = 8
@@ -416,26 +441,41 @@ function _ser_children(doc: *dom.Doc, root: u32, out: *Out)
 			local na = n.local_name as u32
 			if ns == atoms.NS_HTML and (tables.atom_flags(na) & atoms.AF_VOID) ~= 0 then
 				// void elements have no end tag or children
-			elseif ns == atoms.NS_HTML and na == atoms.ATOM_TEMPLATE then
-				local tc = n.aux
-				local first: u32 = 0
-				if tc ~= 0 then
-					first = dom.first_child_of(doc, tc)
-				end
-				if first ~= 0 then
-					if _ser_push_owner(doc, &st, cur) then
-						cur = first
-						continue
+			else
+				if (out.scripting & SER_FLAG_SHADOW_ROOTS) ~= 0 and dom.node_is_shadow_host(n) then
+					local sr = dom.shadow_root(doc, cur)
+					local sf = dom.shadow_flags(doc, sr)
+					if sr ~= 0 and (sf & dom.SHADOW_SERIALIZABLE) ~= 0 then
+						_emit_shadow_open(out, sf)
+						local sfirst = dom.first_child_of(doc, sr)
+						if sfirst ~= 0 and _ser_push_owner(doc, &st, cur | 0x80000000) then
+							cur = sfirst
+							continue
+						end
+						_out_write(out, "</template>" as *const u8, 11)
 					end
 				end
-				_emit_end_tag_node(out, doc, n)
-			else
-				local c = n.first_child
-				if c ~= 0 then
-					cur = c
-					continue
+				if ns == atoms.NS_HTML and na == atoms.ATOM_TEMPLATE then
+					local tc = n.aux
+					local first: u32 = 0
+					if tc ~= 0 then
+						first = dom.first_child_of(doc, tc)
+					end
+					if first ~= 0 then
+						if _ser_push_owner(doc, &st, cur) then
+							cur = first
+							continue
+						end
+					end
+					_emit_end_tag_node(out, doc, n)
+				else
+					local c = n.first_child
+					if c ~= 0 then
+						cur = c
+						continue
+					end
+					_emit_end_tag_node(out, doc, n)
 				end
-				_emit_end_tag_node(out, doc, n)
 			end
 		elseif kind == atoms.NODE_DOCUMENT or kind == atoms.NODE_DOCFRAG then
 			local c = n.first_child
@@ -466,7 +506,26 @@ function _ser_children(doc: *dom.Doc, root: u32, out: *Out)
 			if (pn.kind_flags & dom.KIND_MASK) == (atoms.NODE_DOCFRAG as u16) then
 				if st.owner_len > 0 then
 					st.owner_len -= 1
-					local owner = st.owners[st.owner_len]
+					local raw_owner = st.owners[st.owner_len]
+					if (raw_owner & 0x80000000) ~= 0 then
+						local host = raw_owner & 0x7FFFFFFF
+						_out_write(out, "</template>" as *const u8, 11)
+						local hn = dom.node(doc, host)
+						if (hn as u64) == 0 then
+							cur = 0
+							break
+						end
+						local lfirst = dom.first_child_of(doc, host)
+						if lfirst ~= 0 then
+							cur = lfirst
+							break
+						end
+						_emit_end_tag_node(out, doc, hn)
+						cur = host
+						cn = hn
+						continue
+					end
+					local owner = raw_owner
 					local on = dom.node(doc, owner)
 					if (on as u64) == 0 then
 						cur = 0
@@ -490,6 +549,23 @@ function _ser_children(doc: *dom.Doc, root: u32, out: *Out)
 	end
 end
 
+function _ser_root_shadow(doc: *dom.Doc, host: u32, n: *const dom.DomNode, out: *Out)
+	if (out.scripting & SER_FLAG_SHADOW_ROOTS) == 0 then
+		return
+	end
+	if not dom.node_is_shadow_host(n) then
+		return
+	end
+	local sr = dom.shadow_root(doc, host)
+	local sf = dom.shadow_flags(doc, sr)
+	if sr == 0 or (sf & dom.SHADOW_SERIALIZABLE) == 0 then
+		return
+	end
+	_emit_shadow_open(out, sf)
+	_ser_children(doc, sr, out)
+	_out_write(out, "</template>" as *const u8, 11)
+end
+
 // Serialize a node including itself (Document/DocumentFragment serialize children).
 export function serialize_node(doc: *dom.Doc, root: u32, out: *Out)
 	if root == 0 then
@@ -509,6 +585,7 @@ export function serialize_node(doc: *dom.Doc, root: u32, out: *Out)
 					_ser_children(doc, tc, out)
 				end
 			else
+				_ser_root_shadow(doc, root, n, out)
 				_ser_children(doc, root, out)
 			end
 			_emit_end_tag_node(out, doc, n)
@@ -541,6 +618,7 @@ export function serialize_fragment(doc: *dom.Doc, target: u32, out: *Out)
 			end
 			return
 		end
+		_ser_root_shadow(doc, target, n, out)
 		_ser_children(doc, target, out)
 	elseif kind == atoms.NODE_DOCUMENT or kind == atoms.NODE_DOCFRAG then
 		_ser_children(doc, target, out)
@@ -806,7 +884,7 @@ export function dump_tree(doc: *dom.Doc, root_in: u32, out: *Out)
 			_out_write(out, nm, nml)
 			_out_write(out, ">\n" as *const u8, 2)
 			_dump_attrs(out, doc, cur, depth)
-			if n.aux ~= 0 then
+			if dom.node_is_template(n) and n.aux ~= 0 then
 				_dump_inner_line(out, depth)
 				_out_write(out, "content\n" as *const u8, 8)
 				local fc = dom.first_child_of(doc, n.aux)

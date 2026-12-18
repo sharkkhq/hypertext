@@ -471,6 +471,11 @@ def build_atoms():
     for a in sorted(SVG_ATTR_ADJUSTMENTS.keys()):
         add(a)
     add("selectedcontent")
+    add("shadowrootmode")
+    add("shadowrootdelegatesfocus")
+    add("shadowrootclonable")
+    add("shadowrootserializable")
+    add("shadowrootslotassignment")
 
     # Assign IDs 1..N
     atom_map = {}

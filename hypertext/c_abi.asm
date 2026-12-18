@@ -18,6 +18,8 @@ alias ht_parse_html            = lib.parse_html
 alias ht_parse_fragment_utf8   = lib.parse_fragment_utf8
 alias ht_serialize_html        = lib.serialize_html
 alias ht_serialize_fragment    = lib.serialize_fragment_buf
+alias ht_serialize_html_shadow = lib.serialize_html_shadow
+alias ht_serialize_fragment_shadow = lib.serialize_fragment_shadow
 alias ht_dump_tree             = lib.dump_tree
 alias ht_serialize_html_cb     = lib.serialize_html_cb
 alias ht_serialize_fragment_cb = lib.serialize_fragment_cb
@@ -43,6 +45,10 @@ alias ht_dom_create_docfrag    = lib.create_docfrag
 alias ht_dom_create_pi         = lib.create_pi
 alias ht_dom_create_doctype    = lib.create_doctype
 alias ht_dom_template_content  = lib.template_content
+alias ht_dom_attach_shadow     = lib.attach_shadow
+alias ht_dom_shadow_root       = lib.shadow_root
+alias ht_dom_shadow_flags      = lib.shadow_flags
+alias ht_dom_shadow_host       = lib.shadow_host
 alias ht_dom_doctype_extra     = lib.doctype_extra
 alias ht_dom_append_child      = lib.append_child
 alias ht_dom_insert_before     = lib.insert_before
@@ -97,6 +103,7 @@ alias ht_tree_set_pause_on_script = lib.parser_set_pause_on_script
 alias ht_tree_script_node      = lib.parser_script_node
 alias ht_tree_insert_input     = lib.parser_insert_input
 alias ht_tree_set_max_depth    = lib.parser_set_max_depth
+alias ht_tree_set_allow_declarative_shadow_roots = lib.parser_set_allow_declarative_shadow_roots
 
 // Low-level DOM field accessors (take *const DomNode)
 alias ht_dom_node_kind         = dom.node_kind
@@ -109,6 +116,8 @@ export ht_parse_html, function
 export ht_parse_fragment_utf8, function
 export ht_serialize_html, function
 export ht_serialize_fragment, function
+export ht_serialize_html_shadow, function
+export ht_serialize_fragment_shadow, function
 export ht_dump_tree, function
 export ht_serialize_html_cb, function
 export ht_serialize_fragment_cb, function
@@ -132,6 +141,10 @@ export ht_dom_create_docfrag, function
 export ht_dom_create_pi, function
 export ht_dom_create_doctype, function
 export ht_dom_template_content, function
+export ht_dom_attach_shadow, function
+export ht_dom_shadow_root, function
+export ht_dom_shadow_flags, function
+export ht_dom_shadow_host, function
 export ht_dom_doctype_extra, function
 export ht_dom_append_child, function
 export ht_dom_insert_before, function
@@ -184,6 +197,7 @@ export ht_tree_set_pause_on_script, function
 export ht_tree_script_node, function
 export ht_tree_insert_input, function
 export ht_tree_set_max_depth, function
+export ht_tree_set_allow_declarative_shadow_roots, function
 
 region rodata, alloc, align=16
 	emit lib.rodata

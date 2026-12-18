@@ -1090,9 +1090,443 @@ int main(void) {
             CHECK(stats.live == 0, "m14 bloom zero leaks");
         }
 
+        /* M15: Declarative Shadow DOM (parse, DOM API, clone, serialize) */
+        {
+            /* 1. Open & closed DSD with all flags + light DOM coexistence */
+            ht_dom_destroy(&doc);
+            CHECK(ht_dom_init(&doc, test_alloc, test_free, &stats) == 0, "m15 init");
+            const char *dsd1 =
+                "<div id=h1><template shadowrootmode=OPEN shadowrootdelegatesfocus shadowrootclonable "
+                "shadowrootserializable shadowrootslotassignment=manual><span>shadow</span></template>"
+                "<p>light</p></div>"
+                "<article id=h2><template shadowrootmode=closed><b>s2</b></template><i>l2</i></article>";
+            uint32_t r15 = ht_parse_utf8(&doc, (const uint8_t *)dsd1, strlen(dsd1), 1);
+            CHECK(r15 != 0, "m15 parse dsd1");
+            uint32_t p_atom15 = ht_dom_intern_atom(&doc, (const uint8_t *)"p", 1);
+            uint32_t div_atom15 = ht_dom_intern_atom(&doc, (const uint8_t *)"div", 3);
+            uint32_t tpl_atom15 = ht_dom_intern_atom(&doc, (const uint8_t *)"template", 8);
+            uint32_t span_atom15 = ht_dom_intern_atom(&doc, (const uint8_t *)"span", 4);
+            uint32_t i_atom15 = ht_dom_intern_atom(&doc, (const uint8_t *)"i", 1);
+
+            uint32_t h1 = ht_dom_get_element_by_id(&doc, 0, (const uint8_t *)"h1", 2);
+            CHECK(h1 != 0, "m15 h1 found");
+            uint32_t sr1 = ht_dom_shadow_root(&doc, h1);
+            CHECK(sr1 != 0, "m15 h1 shadow root attached");
+            CHECK(ht_dom_node_kind(ht_dom_node(&doc, sr1)) == HT_NODE_DOCFRAG,
+                  "m15 shadow root is docfrag");
+            uint32_t sf1 = ht_dom_shadow_flags(&doc, sr1);
+            CHECK(sf1 == (HT_SHADOW_DECLARATIVE | HT_SHADOW_MODE_OPEN | HT_SHADOW_DELEGATES_FOCUS |
+                          HT_SHADOW_CLONABLE | HT_SHADOW_SERIALIZABLE | HT_SHADOW_SLOT_MANUAL),
+                  "m15 h1 all shadow flags");
+            CHECK(ht_dom_shadow_host(&doc, sr1) == h1, "m15 sr1 host lookup");
+            CHECK(ht_dom_shadow_root(&doc, sr1) == 0, "m15 shadow root is not a host");
+            CHECK(ht_dom_shadow_host(&doc, h1) == 0 && ht_dom_shadow_flags(&doc, h1) == 0,
+                  "m15 non-shadow lookups return 0");
+            CHECK(ht_dom_find_element(&doc, h1, HT_NS_HTML, tpl_atom15) == 0,
+                  "m15 no template child left on h1");
+            uint32_t h1c = ht_dom_first_child_of(&doc, h1);
+            CHECK(h1c != 0 && ht_dom_node_name_atom(ht_dom_node(&doc, h1c)) == p_atom15 &&
+                  ht_dom_next_sibling_of(&doc, h1c) == 0,
+                  "m15 h1 light DOM just <p>");
+            CHECK(ht_dom_find_element(&doc, sr1, HT_NS_HTML, span_atom15) != 0,
+                  "m15 h1 shadow content span");
+            char tbuf[128];
+            uint64_t tlen15 = ht_dom_text_content(&doc, sr1, (uint8_t *)tbuf, sizeof tbuf);
+            CHECK(eq_bytes(tbuf, tlen15, "shadow"), "m15 h1 shadow text");
+
+            uint32_t h2 = ht_dom_get_element_by_id(&doc, 0, (const uint8_t *)"h2", 2);
+            CHECK(h2 != 0, "m15 h2 found");
+            uint32_t sr2 = ht_dom_shadow_root(&doc, h2);
+            CHECK(sr2 != 0 && sr2 != sr1, "m15 h2 shadow root");
+            CHECK(ht_dom_shadow_flags(&doc, sr2) ==
+                  (HT_SHADOW_DECLARATIVE | HT_SHADOW_MODE_CLOSED),
+                  "m15 h2 closed shadow flags");
+            CHECK(ht_dom_shadow_host(&doc, sr2) == h2, "m15 sr2 host lookup");
+            CHECK(ht_dom_find_element(&doc, h2, HT_NS_HTML, tpl_atom15) == 0,
+                  "m15 no template child left on h2");
+            uint32_t h2c = ht_dom_first_child_of(&doc, h2);
+            CHECK(h2c != 0 && ht_dom_node_name_atom(ht_dom_node(&doc, h2c)) == i_atom15 &&
+                  ht_dom_next_sibling_of(&doc, h2c) == 0,
+                  "m15 h2 light DOM just <i>");
+            tlen15 = ht_dom_text_content(&doc, sr2, (uint8_t *)tbuf, sizeof tbuf);
+            CHECK(eq_bytes(tbuf, tlen15, "s2"), "m15 h2 shadow text");
+            ht_dom_destroy(&doc);
+            CHECK(stats.live == 0, "m15 flags zero leaks");
+
+            /* 2. Nested DSD parse + include_shadow serialize roundtrip */
+            CHECK(ht_dom_init(&doc, test_alloc, test_free, &stats) == 0, "m15 nested init");
+            const char *nested_html =
+                "<div id=outer><template shadowrootmode=open shadowrootserializable>"
+                "<span id=innerHost><template shadowrootmode=open shadowrootserializable>"
+                "<b>deep</b></template><em>inner-light</em></span>"
+                "</template><p>outer-light</p></div>";
+            r15 = ht_parse_utf8(&doc, (const uint8_t *)nested_html, strlen(nested_html), 1);
+            CHECK(r15 != 0, "m15 nested parse");
+            uint32_t outer_host = ht_dom_get_element_by_id(&doc, 0, (const uint8_t *)"outer", 5);
+            uint32_t outer_sr = ht_dom_shadow_root(&doc, outer_host);
+            CHECK(outer_sr != 0, "m15 outer shadow root");
+            uint32_t inner_host = ht_dom_get_element_by_id(&doc, outer_sr, (const uint8_t *)"innerHost", 9);
+            CHECK(inner_host != 0 && inner_host != outer_host, "m15 inner host in shadow DOM");
+            uint32_t inner_sr = ht_dom_shadow_root(&doc, inner_host);
+            CHECK(inner_sr != 0 && inner_sr != outer_sr, "m15 inner shadow root");
+            CHECK(ht_dom_shadow_flags(&doc, inner_sr) ==
+                  (HT_SHADOW_DECLARATIVE | HT_SHADOW_MODE_OPEN | HT_SHADOW_SERIALIZABLE),
+                  "m15 inner shadow flags");
+            tlen15 = ht_dom_text_content(&doc, inner_sr, (uint8_t *)tbuf, sizeof tbuf);
+            CHECK(eq_bytes(tbuf, tlen15, "deep"), "m15 inner shadow text");
+
+            const char *exp_nested_shadow =
+                "<html><head></head><body><div id=\"outer\">"
+                "<template shadowrootmode=\"open\" shadowrootserializable=\"\">"
+                "<span id=\"innerHost\">"
+                "<template shadowrootmode=\"open\" shadowrootserializable=\"\">"
+                "<b>deep</b></template><em>inner-light</em></span>"
+                "</template><p>outer-light</p></div></body></html>";
+            uint8_t saved[1024];
+            uint64_t nl = ht_serialize_html_shadow(&doc, 0, saved, sizeof saved - 1, 1, 1);
+            CHECK(nl < sizeof saved, "m15 nested shadow serialize len");
+            saved[nl] = 0;
+            CHECK(eq_bytes((const char *)saved, nl, exp_nested_shadow),
+                  "m15 nested shadow serialize");
+            uint64_t nl0 = ht_serialize_html_shadow(&doc, 0, out, sizeof out - 1, 1, 0);
+            out[nl0] = 0;
+            CHECK(eq_bytes((const char *)out, nl0,
+                           "<html><head></head><body><div id=\"outer\"><p>outer-light</p></div></body></html>"),
+                  "m15 nested serialize include_shadow=0 omits shadow");
+            /* Re-parse the include_shadow output and confirm identical serialization */
+            ht_dom_destroy(&doc);
+            CHECK(stats.live == 0, "m15 nested destroy zero leaks");
+            CHECK(ht_dom_init(&doc, test_alloc, test_free, &stats) == 0, "m15 nested reinit");
+            r15 = ht_parse_utf8(&doc, saved, nl, 1);
+            CHECK(r15 != 0, "m15 nested reparse");
+            uint64_t nl2 = ht_serialize_html_shadow(&doc, 0, out, sizeof out - 1, 1, 1);
+            out[nl2] = 0;
+            CHECK(nl2 == nl && eq_bytes((const char *)out, nl2, exp_nested_shadow),
+                  "m15 nested serialize roundtrip");
+            ht_dom_destroy(&doc);
+            CHECK(stats.live == 0, "m15 nested roundtrip zero leaks");
+
+            /* 3. Deep 64-level nested DSD (iterative O(1)-stack) + roundtrip */
+            CHECK(ht_dom_init(&doc, test_alloc, test_free, &stats) == 0, "m15 deep init");
+            char deep_html[16384];
+            size_t dp = 0;
+            for (int i = 0; i < 64; i++) {
+                dp += (size_t)snprintf(deep_html + dp, sizeof deep_html - dp,
+                    "<div><template shadowrootmode=open shadowrootserializable>");
+            }
+            dp += (size_t)snprintf(deep_html + dp, sizeof deep_html - dp, "<span>deepest</span>");
+            for (int i = 0; i < 64; i++) {
+                dp += (size_t)snprintf(deep_html + dp, sizeof deep_html - dp,
+                    "</template></div>");
+            }
+            r15 = ht_parse_utf8(&doc, (const uint8_t *)deep_html, dp, 1);
+            CHECK(r15 != 0, "m15 deep parse");
+            uint32_t dhost = ht_dom_find_element(&doc, r15, HT_NS_HTML, div_atom15);
+            CHECK(dhost != 0, "m15 deep outer div");
+            for (int i = 0; i < 64; i++) {
+                uint32_t dsr = ht_dom_shadow_root(&doc, dhost);
+                CHECK(dsr != 0, "m15 deep shadow root at level");
+                CHECK(ht_dom_shadow_flags(&doc, dsr) ==
+                      (HT_SHADOW_DECLARATIVE | HT_SHADOW_MODE_OPEN | HT_SHADOW_SERIALIZABLE),
+                      "m15 deep shadow flags");
+                uint32_t dfc = ht_dom_first_child_of(&doc, dsr);
+                CHECK(dfc != 0, "m15 deep content child");
+                if (i < 63) {
+                    CHECK(ht_dom_node_kind(ht_dom_node(&doc, dfc)) == HT_NODE_ELEMENT &&
+                          ht_dom_node_name_atom(ht_dom_node(&doc, dfc)) == div_atom15 &&
+                          ht_dom_shadow_root(&doc, dfc) != 0,
+                          "m15 deep nested host div");
+                    dhost = dfc;
+                } else {
+                    CHECK(ht_dom_node_kind(ht_dom_node(&doc, dfc)) == HT_NODE_ELEMENT &&
+                          ht_dom_node_name_atom(ht_dom_node(&doc, dfc)) == span_atom15,
+                          "m15 deep innermost span");
+                    tlen15 = ht_dom_text_content(&doc, dsr, (uint8_t *)tbuf, sizeof tbuf);
+                    CHECK(eq_bytes(tbuf, tlen15, "deepest"), "m15 deep innermost text");
+                }
+            }
+            uint8_t *deep_buf = (uint8_t *)malloc(16384);
+            CHECK(deep_buf != NULL, "m15 deep malloc");
+            uint64_t dlen1 = ht_serialize_html_shadow(&doc, 0, deep_buf, 16383, 1, 1);
+            CHECK(dlen1 < 16384, "m15 deep serialize len");
+            ht_dom_destroy(&doc);
+            CHECK(stats.live == 0, "m15 deep destroy zero leaks");
+            CHECK(ht_dom_init(&doc, test_alloc, test_free, &stats) == 0, "m15 deep reinit");
+            r15 = ht_parse_utf8(&doc, deep_buf, dlen1, 1);
+            CHECK(r15 != 0, "m15 deep reparse");
+            uint8_t *deep_buf2 = (uint8_t *)malloc(16384);
+            CHECK(deep_buf2 != NULL, "m15 deep malloc2");
+            uint64_t dlen2 = ht_serialize_html_shadow(&doc, 0, deep_buf2, 16383, 1, 1);
+            CHECK(dlen2 == dlen1 && memcmp(deep_buf, deep_buf2, (size_t)dlen1) == 0,
+                  "m15 deep serialize roundtrip");
+            free(deep_buf);
+            free(deep_buf2);
+            ht_dom_destroy(&doc);
+            CHECK(stats.live == 0, "m15 deep roundtrip zero leaks");
+
+            /* 4. Invalid hosts (<table>, <html>) and duplicate shadow root fallback */
+            CHECK(ht_dom_init(&doc, test_alloc, test_free, &stats) == 0, "m15 invalid init");
+            const char *bad_html =
+                "<table id=t><template shadowrootmode=open><b>x</b></template></table>"
+                "<div id=dup><template shadowrootmode=open><b>first</b></template>"
+                "<template shadowrootmode=closed><i>second</i></template></div>";
+            r15 = ht_parse_utf8(&doc, (const uint8_t *)bad_html, strlen(bad_html), 1);
+            CHECK(r15 != 0, "m15 invalid parse");
+            uint32_t table = ht_dom_get_element_by_id(&doc, 0, (const uint8_t *)"t", 1);
+            CHECK(table != 0, "m15 table found");
+            CHECK(ht_dom_shadow_root(&doc, table) == 0, "m15 table is not shadow host");
+            uint32_t t_tpl = ht_dom_find_element(&doc, table, HT_NS_HTML, tpl_atom15);
+            CHECK(t_tpl != 0, "m15 table falls back to template element");
+            uint32_t t_tc = ht_dom_template_content(&doc, t_tpl);
+            CHECK(t_tc != 0, "m15 table fallback template content");
+            tlen15 = ht_dom_text_content(&doc, t_tc, (uint8_t *)tbuf, sizeof tbuf);
+            CHECK(eq_bytes(tbuf, tlen15, "x"), "m15 table fallback content");
+
+            uint32_t dup = ht_dom_get_element_by_id(&doc, 0, (const uint8_t *)"dup", 3);
+            uint32_t dup_sr = ht_dom_shadow_root(&doc, dup);
+            CHECK(dup_sr != 0, "m15 dup first shadow root");
+            CHECK(ht_dom_shadow_flags(&doc, dup_sr) == (HT_SHADOW_DECLARATIVE | HT_SHADOW_MODE_OPEN),
+                  "m15 dup keeps first open shadow root");
+            tlen15 = ht_dom_text_content(&doc, dup_sr, (uint8_t *)tbuf, sizeof tbuf);
+            CHECK(eq_bytes(tbuf, tlen15, "first"), "m15 dup first content");
+            uint32_t dup_child = ht_dom_first_child_of(&doc, dup);
+            CHECK(dup_child != 0 &&
+                  ht_dom_node_name_atom(ht_dom_node(&doc, dup_child)) == tpl_atom15 &&
+                  ht_dom_next_sibling_of(&doc, dup_child) == 0,
+                  "m15 dup falls back to template light child");
+            uint32_t dup_tc = ht_dom_template_content(&doc, dup_child);
+            CHECK(dup_tc != 0, "m15 dup fallback template content");
+            tlen15 = ht_dom_text_content(&doc, dup_tc, (uint8_t *)tbuf, sizeof tbuf);
+            CHECK(eq_bytes(tbuf, tlen15, "second"), "m15 dup fallback content");
+            ht_dom_destroy(&doc);
+            CHECK(stats.live == 0, "m15 invalid zero leaks");
+
+            CHECK(ht_dom_init(&doc, test_alloc, test_free, &stats) == 0, "m15 html host init");
+            const char *html_host = "<template shadowrootmode=open><p>h</p></template>";
+            r15 = ht_parse_utf8(&doc, (const uint8_t *)html_host, strlen(html_host), 1);
+            CHECK(r15 != 0, "m15 html host parse");
+            CHECK(ht_dom_shadow_root(&doc, r15) == 0, "m15 <html> root rejects shadow root");
+            CHECK(ht_dom_find_element(&doc, r15, HT_NS_HTML, tpl_atom15) != 0,
+                  "m15 <html> host falls back to template in head");
+            ht_dom_destroy(&doc);
+            CHECK(stats.live == 0, "m15 html host zero leaks");
+
+            /* 5. Fragment parsing: default allow_dsd=false vs explicit opt-in */
+            CHECK(ht_dom_init(&doc, test_alloc, test_free, &stats) == 0, "m15 frag init");
+            ht_parser_t fp;
+            const char *frag_tpl = "<template shadowrootmode=open><p>frag</p></template>";
+            CHECK(ht_tree_fragment_init(&fp, &doc, HT_NS_HTML, div_atom15, 1) == 0,
+                  "m15 frag parser init");
+            CHECK(ht_tree_feed(&fp, (const uint8_t *)frag_tpl, strlen(frag_tpl)) == 0,
+                  "m15 frag feed");
+            ht_tree_end(&fp);
+            uint32_t fst;
+            do { fst = ht_tree_run(&fp); } while (fst == HT_PARSE_STATUS_NEED_MORE);
+            CHECK(fst == HT_PARSE_STATUS_DONE, "m15 frag default done");
+            uint32_t froot = ht_tree_root(&fp);
+            CHECK(ht_dom_shadow_root(&doc, froot) == 0,
+                  "m15 fragment default disables DSD");
+            uint32_t fchild = ht_dom_first_child_of(&doc, froot);
+            CHECK(fchild != 0 &&
+                  ht_dom_node_name_atom(ht_dom_node(&doc, fchild)) == tpl_atom15,
+                  "m15 fragment default keeps template element");
+            uint32_t ftc = ht_dom_template_content(&doc, fchild);
+            CHECK(ftc != 0, "m15 fragment default template content");
+            tlen15 = ht_dom_text_content(&doc, ftc, (uint8_t *)tbuf, sizeof tbuf);
+            CHECK(eq_bytes(tbuf, tlen15, "frag"), "m15 fragment default content");
+            ht_tree_destroy(&fp);
+
+            const char *frag_host =
+                "<div id=fh><template shadowrootmode=open><p>frag</p></template></div>";
+            CHECK(ht_tree_fragment_init(&fp, &doc, HT_NS_HTML, div_atom15, 1) == 0,
+                  "m15 frag allow init");
+            ht_tree_set_allow_declarative_shadow_roots(&fp, 1);
+            CHECK(ht_tree_feed(&fp, (const uint8_t *)frag_host, strlen(frag_host)) == 0,
+                  "m15 frag allow feed");
+            ht_tree_end(&fp);
+            do { fst = ht_tree_run(&fp); } while (fst == HT_PARSE_STATUS_NEED_MORE);
+            CHECK(fst == HT_PARSE_STATUS_DONE, "m15 frag allow done");
+            froot = ht_tree_root(&fp);
+            uint32_t fh = ht_dom_get_element_by_id(&doc, froot, (const uint8_t *)"fh", 2);
+            CHECK(fh != 0, "m15 frag host found");
+            uint32_t fhsr = ht_dom_shadow_root(&doc, fh);
+            CHECK(fhsr != 0, "m15 fragment allow_dsd attaches shadow root");
+            CHECK(ht_dom_shadow_flags(&doc, fhsr) ==
+                  (HT_SHADOW_DECLARATIVE | HT_SHADOW_MODE_OPEN),
+                  "m15 fragment shadow flags");
+            tlen15 = ht_dom_text_content(&doc, fhsr, (uint8_t *)tbuf, sizeof tbuf);
+            CHECK(eq_bytes(tbuf, tlen15, "frag"), "m15 fragment shadow content");
+            ht_tree_destroy(&fp);
+
+            CHECK(ht_tree_fragment_init(&fp, &doc, HT_NS_HTML, div_atom15, 1) == 0,
+                  "m15 frag root init");
+            ht_tree_set_allow_declarative_shadow_roots(&fp, 1);
+            CHECK(ht_tree_feed(&fp, (const uint8_t *)frag_tpl, strlen(frag_tpl)) == 0,
+                  "m15 frag root feed");
+            ht_tree_end(&fp);
+            do { fst = ht_tree_run(&fp); } while (fst == HT_PARSE_STATUS_NEED_MORE);
+            CHECK(fst == HT_PARSE_STATUS_DONE, "m15 frag root done");
+            froot = ht_tree_root(&fp);
+            CHECK(ht_dom_shadow_root(&doc, froot) == 0,
+                  "m15 fragment root element cannot host shadow root");
+            uint32_t frc = ht_dom_first_child_of(&doc, froot);
+            CHECK(frc != 0 &&
+                  ht_dom_node_name_atom(ht_dom_node(&doc, frc)) == tpl_atom15,
+                  "m15 fragment root keeps template element");
+            ht_tree_destroy(&fp);
+            ht_dom_destroy(&doc);
+            CHECK(stats.live == 0, "m15 fragment zero leaks");
+
+            /* 6. Clone node: clonable shadow root cloned, non-clonable omitted */
+            CHECK(ht_dom_init(&doc, test_alloc, test_free, &stats) == 0, "m15 clone init");
+            const char *clone_html =
+                "<div id=c1><template shadowrootmode=open shadowrootclonable>"
+                "<span>cloneme</span></template><p>l1</p></div>"
+                "<div id=c2><template shadowrootmode=open>"
+                "<span>noclone</span></template><p>l2</p></div>";
+            r15 = ht_parse_utf8(&doc, (const uint8_t *)clone_html, strlen(clone_html), 1);
+            CHECK(r15 != 0, "m15 clone parse");
+            uint32_t c1 = ht_dom_get_element_by_id(&doc, 0, (const uint8_t *)"c1", 2);
+            uint32_t c1sr = ht_dom_shadow_root(&doc, c1);
+            CHECK(c1 != 0 && c1sr != 0, "m15 c1 shadow host");
+            uint32_t cc1 = ht_dom_clone_node(&doc, c1, 1);
+            CHECK(cc1 != 0 && cc1 != c1, "m15 c1 clone");
+            uint32_t ccsr = ht_dom_shadow_root(&doc, cc1);
+            CHECK(ccsr != 0 && ccsr != c1sr, "m15 clone gets distinct shadow root");
+            CHECK(ht_dom_shadow_host(&doc, ccsr) == cc1, "m15 cloned shadow root host");
+            CHECK(ht_dom_shadow_flags(&doc, ccsr) == ht_dom_shadow_flags(&doc, c1sr),
+                  "m15 cloned shadow root flags");
+            tlen15 = ht_dom_text_content(&doc, ccsr, (uint8_t *)tbuf, sizeof tbuf);
+            CHECK(eq_bytes(tbuf, tlen15, "cloneme"), "m15 cloned shadow root content");
+            tlen15 = ht_dom_text_content(&doc, cc1, (uint8_t *)tbuf, sizeof tbuf);
+            CHECK(eq_bytes(tbuf, tlen15, "l1"), "m15 cloned light DOM content");
+
+            uint32_t c2 = ht_dom_get_element_by_id(&doc, 0, (const uint8_t *)"c2", 2);
+            uint32_t c2sr = ht_dom_shadow_root(&doc, c2);
+            CHECK(c2 != 0 && c2sr != 0, "m15 c2 shadow host");
+            uint32_t cc2 = ht_dom_clone_node(&doc, c2, 1);
+            CHECK(cc2 != 0 && cc2 != c2, "m15 c2 clone");
+            CHECK(ht_dom_shadow_root(&doc, cc2) == 0,
+                  "m15 non-clonable shadow root not cloned");
+            CHECK(ht_dom_shadow_root(&doc, c2) == c2sr,
+                  "m15 original non-clonable shadow root intact");
+            tlen15 = ht_dom_text_content(&doc, cc2, (uint8_t *)tbuf, sizeof tbuf);
+            CHECK(eq_bytes(tbuf, tlen15, "l2"), "m15 non-clonable clone keeps light DOM");
+
+            /* Manual DOM API: attach_shadow validation + accessors */
+            uint32_t t2_atom = ht_dom_intern_atom(&doc, (const uint8_t *)"table", 5);
+            uint32_t table2 = ht_dom_create_element(&doc, HT_NS_HTML, t2_atom);
+            CHECK(table2 != 0 && ht_dom_attach_shadow(&doc, table2, HT_SHADOW_MODE_OPEN) == 0,
+                  "m15 attach_shadow rejects table host");
+            uint32_t manual_div = ht_dom_create_element(&doc, HT_NS_HTML, div_atom15);
+            CHECK(manual_div != 0, "m15 manual div");
+            uint32_t msr = ht_dom_attach_shadow(&doc, manual_div,
+                                                HT_SHADOW_MODE_CLOSED | HT_SHADOW_SERIALIZABLE);
+            CHECK(msr != 0, "m15 attach_shadow manual");
+            CHECK(ht_dom_attach_shadow(&doc, manual_div, HT_SHADOW_MODE_OPEN) == 0,
+                  "m15 attach_shadow rejects duplicate");
+            CHECK(ht_dom_shadow_root(&doc, manual_div) == msr, "m15 manual shadow_root");
+            CHECK(ht_dom_shadow_flags(&doc, msr) ==
+                  (HT_SHADOW_MODE_CLOSED | HT_SHADOW_SERIALIZABLE), "m15 manual shadow_flags");
+            CHECK(ht_dom_shadow_host(&doc, msr) == manual_div, "m15 manual shadow_host");
+            ht_dom_destroy(&doc);
+            CHECK(stats.live == 0, "m15 clone zero leaks");
+
+            /* 7. Serialization: include_shadow flag, serializable only, dump_tree guard */
+            CHECK(ht_dom_init(&doc, test_alloc, test_free, &stats) == 0, "m15 ser init");
+            const char *ser_html =
+                "<div id=s1><template shadowrootmode=open shadowrootserializable "
+                "shadowrootdelegatesfocus shadowrootslotassignment=manual shadowrootclonable>"
+                "<b>sr1</b></template><i>light1</i></div>"
+                "<div id=s2><template shadowrootmode=closed><b>sr2</b></template>"
+                "<i>light2</i></div>";
+            r15 = ht_parse_utf8(&doc, (const uint8_t *)ser_html, strlen(ser_html), 1);
+            CHECK(r15 != 0, "m15 ser parse");
+            const char *exp_no_shadow =
+                "<html><head></head><body><div id=\"s1\"><i>light1</i></div>"
+                "<div id=\"s2\"><i>light2</i></div></body></html>";
+            const char *exp_shadow =
+                "<html><head></head><body><div id=\"s1\">"
+                "<template shadowrootmode=\"open\" shadowrootdelegatesfocus=\"\" "
+                "shadowrootserializable=\"\" shadowrootslotassignment=\"manual\" "
+                "shadowrootclonable=\"\"><b>sr1</b></template><i>light1</i></div>"
+                "<div id=\"s2\"><i>light2</i></div></body></html>";
+            uint64_t sl15 = ht_serialize_html(&doc, 0, out, sizeof out - 1, 1);
+            out[sl15] = 0;
+            CHECK(eq_bytes((const char *)out, sl15, exp_no_shadow),
+                  "m15 plain serialize_html omits shadow roots");
+            sl15 = ht_serialize_html_shadow(&doc, 0, out, sizeof out - 1, 1, 0);
+            out[sl15] = 0;
+            CHECK(eq_bytes((const char *)out, sl15, exp_no_shadow),
+                  "m15 serialize_html_shadow include=0 omits shadow roots");
+            sl15 = ht_serialize_html_shadow(&doc, 0, out, sizeof out - 1, 1, 1);
+            out[sl15] = 0;
+            CHECK(eq_bytes((const char *)out, sl15, exp_shadow),
+                  "m15 serialize_html_shadow include=1 emits serializable only");
+
+            uint32_t s1 = ht_dom_get_element_by_id(&doc, 0, (const uint8_t *)"s1", 2);
+            uint32_t s2 = ht_dom_get_element_by_id(&doc, 0, (const uint8_t *)"s2", 2);
+            sl15 = ht_serialize_html_shadow(&doc, s1, out, sizeof out - 1, 1, 1);
+            out[sl15] = 0;
+            CHECK(eq_bytes((const char *)out, sl15,
+                           "<div id=\"s1\">"
+                           "<template shadowrootmode=\"open\" shadowrootdelegatesfocus=\"\" "
+                           "shadowrootserializable=\"\" shadowrootslotassignment=\"manual\" "
+                           "shadowrootclonable=\"\"><b>sr1</b></template><i>light1</i></div>"),
+                  "m15 serialize_node root shadow host");
+            sl15 = ht_serialize_html_shadow(&doc, s1, out, sizeof out - 1, 1, 0);
+            out[sl15] = 0;
+            CHECK(eq_bytes((const char *)out, sl15, "<div id=\"s1\"><i>light1</i></div>"),
+                  "m15 serialize_node root host include=0");
+            sl15 = ht_serialize_fragment_shadow(&doc, s1, out, sizeof out - 1, 1, 1);
+            out[sl15] = 0;
+            CHECK(eq_bytes((const char *)out, sl15,
+                           "<template shadowrootmode=\"open\" shadowrootdelegatesfocus=\"\" "
+                           "shadowrootserializable=\"\" shadowrootslotassignment=\"manual\" "
+                           "shadowrootclonable=\"\"><b>sr1</b></template><i>light1</i>"),
+                  "m15 serialize_fragment_shadow root host");
+            sl15 = ht_serialize_fragment_shadow(&doc, s1, out, sizeof out - 1, 1, 0);
+            out[sl15] = 0;
+            CHECK(eq_bytes((const char *)out, sl15, "<i>light1</i>"),
+                  "m15 serialize_fragment_shadow include=0");
+            sl15 = ht_serialize_fragment_shadow(&doc, s2, out, sizeof out - 1, 1, 1);
+            out[sl15] = 0;
+            CHECK(eq_bytes((const char *)out, sl15, "<i>light2</i>"),
+                  "m15 serialize_fragment_shadow non-serializable omitted");
+
+            uint64_t dl15 = ht_dump_tree(&doc, 0, out, sizeof out - 1);
+            out[dl15] = 0;
+            CHECK(strstr((const char *)out, "content") == NULL &&
+                  strstr((const char *)out, "<b>") == NULL,
+                  "m15 dump_tree ignores shadow root aux and shadow content");
+            ht_dom_destroy(&doc);
+            CHECK(stats.live == 0, "m15 serialize zero leaks");
+        }
+
         ht_dom_set_mutation_hooks(&doc, NULL);
         ht_dom_destroy(&doc);
         CHECK(stats.live == 0, "m13a zero leaks");
+    }
+
+    /* M15 review regressions: noscript escaping when scripting=0 & include_shadow=1,
+     * truthy scripting=2 without leaking shadow flag, and selectedcontent inside DSD. */
+    {
+        CHECK(ht_dom_init(&doc, test_alloc, test_free, &stats) == 0, "m15 reg init");
+        const char *ns_html = "<div id=h><template shadowrootmode=open shadowrootserializable><noscript>a&lt;b</noscript><select><button><selectedcontent></button><option>S</select></template></div>";
+        CHECK(ht_parse_utf8(&doc, (const uint8_t *)ns_html, strlen(ns_html), 0) != 0, "m15 reg parse");
+        uint64_t n = ht_serialize_html_shadow(&doc, 0, out, sizeof out - 1, 0, 1);
+        out[n] = 0;
+        CHECK(strstr((const char *)out, "<noscript>a&lt;b</noscript>") != NULL,
+              "m15 noscript escapes text when scripting=0, include_shadow=1");
+        CHECK(strstr((const char *)out, "<selectedcontent>S</selectedcontent>") != NULL,
+              "m15 selectedcontent synced inside declarative shadow root");
+        /* Passing scripting=2 to plain ht_serialize_html must NOT leak SER_FLAG_SHADOW_ROOTS */
+        n = ht_serialize_html(&doc, 0, out, sizeof out - 1, 2);
+        out[n] = 0;
+        CHECK(strstr((const char *)out, "shadowrootmode") == NULL,
+              "m15 scripting=2 does not leak shadow flag");
+        ht_dom_destroy(&doc);
+        CHECK(stats.live == 0, "m15 reg zero leaks");
     }
 
     printf("test_c_api: PASS\n");

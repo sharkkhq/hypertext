@@ -8,6 +8,8 @@
 // hydro: function serialize_html(doc: *dom.Doc, root: u32, buf: *u8, cap: u64, scripting: u32): u64
 // hydro: function serialize_fragment_buf(doc: *dom.Doc, target: u32, buf: *u8, cap: u64, scripting: u32): u64
 // hydro: function dump_tree(doc: *dom.Doc, root: u32, buf: *u8, cap: u64): u64
+// hydro: function serialize_html_shadow(doc: *dom.Doc, root: u32, buf: *u8, cap: u64, scripting: u32, include_shadow: u32): u64
+// hydro: function serialize_fragment_shadow(doc: *dom.Doc, target: u32, buf: *u8, cap: u64, scripting: u32, include_shadow: u32): u64
 // hydro: function serialize_html_cb(doc: *dom.Doc, root: u32, write_fn: u64, ctx: u64, scripting: u32): u64
 // hydro: function serialize_fragment_cb(doc: *dom.Doc, target: u32, write_fn: u64, ctx: u64, scripting: u32): u64
 // hydro: function dump_tree_cb(doc: *dom.Doc, root: u32, write_fn: u64, ctx: u64): u64
@@ -35,6 +37,10 @@
 // hydro: function create_pi(doc: *dom.Doc, target_ptr: *const u8, target_len: u64, data_ptr: *const u8, data_len: u32): u32
 // hydro: function create_doctype(doc: *dom.Doc, name_atom: u32, pub_ptr: *const u8, pub_len: u32, sys_ptr: *const u8, sys_len: u32): u32
 // hydro: function template_content(doc: *const dom.Doc, el_id: u32): u32
+// hydro: function attach_shadow(doc: *dom.Doc, host_id: u32, flags: u32): u32
+// hydro: function shadow_root(doc: *const dom.Doc, host_id: u32): u32
+// hydro: function shadow_flags(doc: *const dom.Doc, shadow_id: u32): u32
+// hydro: function shadow_host(doc: *const dom.Doc, shadow_id: u32): u32
 // hydro: function doctype_extra(doc: *const dom.Doc, id: u32): *u32
 // hydro: function append_child(doc: *dom.Doc, parent: u32, child: u32): bool
 // hydro: function insert_before(doc: *dom.Doc, parent: u32, child: u32, ref: u32): bool
@@ -85,6 +91,7 @@
 // hydro: function parser_script_node(p: *const tree.Parser): u32
 // hydro: function parser_insert_input(p: *tree.Parser, src: *const u8, len: u64): u32
 // hydro: function parser_set_max_depth(p: *tree.Parser, max_depth: u32)
+// hydro: function parser_set_allow_declarative_shadow_roots(p: *tree.Parser, on: u32)
 // hydro: function parser_feed_borrowed_nocr(p: *tree.Parser, src: *const u8, len: u64): u32
 
 module_version 1, 0, 0
@@ -107,6 +114,8 @@ alias parse_html                = api.parse_html
 alias parse_fragment_utf8       = api.parse_fragment_utf8
 alias serialize_html            = api.serialize_html
 alias serialize_fragment_buf    = api.serialize_fragment
+alias serialize_html_shadow     = api.serialize_html_shadow
+alias serialize_fragment_shadow = api.serialize_fragment_shadow
 alias dump_tree                 = api.dump_tree
 alias serialize_html_cb         = api.serialize_html_cb
 alias serialize_fragment_cb     = api.serialize_fragment_cb
@@ -139,6 +148,10 @@ alias create_docfrag            = dom.create_docfrag
 alias create_pi                 = dom.create_pi
 alias create_doctype            = dom.create_doctype
 alias template_content          = dom.template_content
+alias attach_shadow             = dom.attach_shadow
+alias shadow_root               = dom.shadow_root
+alias shadow_flags              = dom.shadow_flags
+alias shadow_host               = dom.shadow_host
 alias doctype_extra             = dom.doctype_extra
 alias append_child              = dom.append_child
 alias insert_before             = dom.insert_before
@@ -195,6 +208,7 @@ alias parser_set_pause_on_script = tree.parser_set_pause_on_script
 alias parser_script_node        = tree.parser_script_node
 alias parser_insert_input       = tree.parser_insert_input
 alias parser_set_max_depth      = tree.parser_set_max_depth
+alias parser_set_allow_declarative_shadow_roots = tree.parser_set_allow_declarative_shadow_roots
 alias parser_feed_borrowed_nocr = tree.parser_feed_borrowed_nocr
 
 region rodata, align=16

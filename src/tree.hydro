@@ -112,7 +112,10 @@ export struct Parser
 	has_selectedcontent: bool
 	context_is_foreign: bool
 	pause_on_script: bool
-	quirks: u32
+	quirks: u8
+	allow_dsd: bool
+	enc_tentative: bool
+	_pad_p: u8
 	cptr: *const u8
 	clen: u32
 	max_depth: u32
@@ -1914,7 +1917,7 @@ function _insert_doctype_and_quirks(p: *Parser)
 			end
 		end
 	end
-	p.quirks = quirks
+	p.quirks = quirks as u8
 	p.doc.quirks_mode = quirks
 end
 
@@ -1928,7 +1931,7 @@ function _mode_initial(p: *Parser)
 		if _chunk_is_ws(p) then
 			return
 		end
-		p.quirks = atoms.QUIRKS_FULL
+		p.quirks = atoms.QUIRKS_FULL as u8
 		p.doc.quirks_mode = atoms.QUIRKS_FULL
 		p.mode = MODE_BEFORE_HTML
 		p.reprocess = true
@@ -1948,14 +1951,14 @@ function _mode_initial(p: *Parser)
 		return
 	end
 	if k == tk.TOK_EOF then
-		p.quirks = atoms.QUIRKS_FULL
+		p.quirks = atoms.QUIRKS_FULL as u8
 		p.doc.quirks_mode = atoms.QUIRKS_FULL
 		p.mode = MODE_BEFORE_HTML
 		p.reprocess = true
 		return
 	end
 	// anything else
-	p.quirks = atoms.QUIRKS_FULL
+	p.quirks = atoms.QUIRKS_FULL as u8
 	p.doc.quirks_mode = atoms.QUIRKS_FULL
 	p.mode = MODE_BEFORE_HTML
 	p.reprocess = true
@@ -2177,6 +2180,48 @@ function _mode_in_head(p: *Parser)
 			return
 		end
 		if a == atoms.ATOM_TEMPLATE then
+			local mode_bit: u32 = 0
+			if _tok_attr_ci_eq(p, atoms.ATOM_SHADOWROOTMODE, "open" as *const u8, 4) then
+				mode_bit = dom.SHADOW_MODE_OPEN
+			elseif _tok_attr_ci_eq(p, atoms.ATOM_SHADOWROOTMODE, "closed" as *const u8, 6) then
+				mode_bit = dom.SHADOW_MODE_CLOSED
+			end
+			if mode_bit ~= 0 and p.allow_dsd then
+				local host, _ref = _appropriate_place(p, 0)
+				if host ~= 0 and host ~= p.root_el and
+				   dom.is_valid_shadow_host(p.doc, host) and dom.shadow_root(p.doc, host) == 0 then
+					local sflags: u32 = dom.SHADOW_DECLARATIVE | mode_bit
+					if _tok_has_attr(p, atoms.ATOM_SHADOWROOTDELEGATESFOCUS) then
+						sflags = sflags | dom.SHADOW_DELEGATES_FOCUS
+					end
+					if _tok_has_attr(p, atoms.ATOM_SHADOWROOTCLONABLE) then
+						sflags = sflags | dom.SHADOW_CLONABLE
+					end
+					if _tok_has_attr(p, atoms.ATOM_SHADOWROOTSERIALIZABLE) then
+						sflags = sflags | dom.SHADOW_SERIALIZABLE
+					end
+					if _tok_attr_ci_eq(p, atoms.ATOM_SHADOWROOTSLOTASSIGNMENT, "manual" as *const u8, 6) then
+						sflags = sflags | dom.SHADOW_SLOT_MANUAL
+					end
+					local sr = dom.attach_shadow(p.doc, host, sflags)
+					if sr ~= 0 then
+						local tmpl = _create_el(p, atoms.ATOM_TEMPLATE, atoms.NS_HTML, true)
+						if tmpl == 0 then
+							return
+						end
+						local tn = dom.node(p.doc, tmpl)
+						if (tn as u64) ~= 0 then
+							tn.aux = sr
+						end
+						local _p = _oe_push(p, tmpl)
+						_afe_insert_marker(p)
+						p.frameset_ok = false
+						p.mode = MODE_IN_TEMPLATE
+						_tmpl_push(p, MODE_IN_TEMPLATE)
+						return
+					end
+				end
+			end
 			_afe_insert_marker(p)
 			p.frameset_ok = false
 			local _el = _insert_el_for_token(p, atoms.NS_HTML)
@@ -2837,11 +2882,17 @@ function _sync_selected_contents(p: *Parser)
 		if (n as u64) ~= 0 and dom.node_kind(n) == atoms.NODE_ELEMENT then
 			if dom.node_ns(n) == atoms.NS_HTML and dom.node_name_atom(n) == atoms.ATOM_SELECT then
 				_sync_one_select_contents(p, cur)
-			elseif dom.node_is_template(n) then
-				local tc = dom.template_content(p.doc, cur)
+			elseif dom.node_is_template(n) or dom.node_is_shadow_host(n) then
+				local is_sh = dom.node_is_shadow_host(n)
+				local sub_frag: u32 = 0
+				if is_sh then
+					sub_frag = dom.shadow_root(p.doc, cur)
+				else
+					sub_frag = dom.template_content(p.doc, cur)
+				end
 				local tfirst: u32 = 0
-				if tc ~= 0 then
-					tfirst = dom.first_child_of(p.doc, tc)
+				if sub_frag ~= 0 then
+					tfirst = dom.first_child_of(p.doc, sub_frag)
 				end
 				if tfirst ~= 0 then
 					local pushed: bool = true
@@ -2866,7 +2917,11 @@ function _sync_selected_contents(p: *Parser)
 						end
 					end
 					if pushed then
-						owners[owner_len] = cur
+						if is_sh then
+							owners[owner_len] = cur | 0x80000000
+						else
+							owners[owner_len] = cur
+						end
 						owner_len += 1
 						cur = tfirst
 						continue
@@ -2894,7 +2949,18 @@ function _sync_selected_contents(p: *Parser)
 			if (pn as u64) ~= 0 and dom.node_kind(pn) == atoms.NODE_DOCFRAG then
 				if owner_len > 0 then
 					owner_len -= 1
-					cur = owners[owner_len]
+					local raw_o = owners[owner_len]
+					if (raw_o & 0x80000000) ~= 0 then
+						local host = raw_o & 0x7FFFFFFF
+						local lfirst = dom.first_child_of(p.doc, host)
+						if lfirst ~= 0 then
+							cur = lfirst
+							break
+						end
+						cur = host
+						continue
+					end
+					cur = raw_o
 					continue
 				end
 				cur = 0
@@ -4029,7 +4095,7 @@ function _mode_in_body(p: *Parser)
 			return
 		end
 		if a == atoms.ATOM_TABLE then
-			if p.quirks ~= atoms.QUIRKS_FULL and _in_scope(p, atoms.ATOM_P, atoms.NS_HTML, SCOPE_BUTTON) then
+			if (p.quirks as u32) ~= atoms.QUIRKS_FULL and _in_scope(p, atoms.ATOM_P, atoms.NS_HTML, SCOPE_BUTTON) then
 				_close_p(p)
 			end
 			local _el = _insert_el_for_token(p, atoms.NS_HTML)
@@ -4643,7 +4709,8 @@ export function parser_init(p: *Parser, doc: *dom.Doc, scripting: u32): u32
 	p.mode = MODE_INITIAL
 	p.orig_mode = MODE_INITIAL
 	p.frameset_ok = true
-	p.quirks = atoms.QUIRKS_NONE
+	p.allow_dsd = true
+	p.quirks = atoms.QUIRKS_NONE as u8
 	if doc.root_node == 0 and doc.node_next_id == 1 then
 		local r = dom.alloc_node(doc, atoms.NODE_DOCUMENT, atoms.NS_HTML, 0)
 		if r == 0 then
@@ -4691,6 +4758,10 @@ export function parser_set_max_depth(p: *Parser, max_depth: u32)
 	p.max_depth = max_depth
 end
 
+export function parser_set_allow_declarative_shadow_roots(p: *Parser, on: u32)
+	p.allow_dsd = on ~= 0
+end
+
 export function parser_end(p: *Parser)
 	tk.tok_end(&p.tok)
 end
@@ -4716,7 +4787,8 @@ export function parser_fragment_init(p: *Parser, doc: *dom.Doc, context_ns: u32,
 	p.mode = MODE_INITIAL
 	p.orig_mode = MODE_INITIAL
 	p.frameset_ok = true
-	p.quirks = atoms.QUIRKS_NONE
+	p.allow_dsd = false
+	p.quirks = atoms.QUIRKS_NONE as u8
 	tk.tok_init(&p.tok, doc)
 	tk.tok_set_scripting(&p.tok, scripting)
 	tk.tok_set_borrow_chars(&p.tok, 1)

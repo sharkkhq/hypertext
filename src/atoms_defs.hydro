@@ -22,8 +22,8 @@ export const NODE_DOCTYPE: u32 = 5
 export const NODE_DOCFRAG: u32 = 6
 export const NODE_PROCESSING_INSTRUCTION: u32 = 7
 
-export const STATIC_ATOM_COUNT: u32 = 467
-export const FIRST_DYNAMIC_ATOM: u32 = 468
+export const STATIC_ATOM_COUNT: u32 = 469
+export const FIRST_DYNAMIC_ATOM: u32 = 470
 
 export const AF_HTML_SPECIAL: u32 = 0x0001
 export const AF_DEFAULT_SCOPE: u32 = 0x0002
@@ -506,3 +506,5 @@ export const ATOM_XCHANNELSELECTOR: u32 = 464
 export const ATOM_YCHANNELSELECTOR: u32 = 465
 export const ATOM_ZOOMANDPAN: u32 = 466
 export const ATOM_SELECTEDCONTENT: u32 = 467
+export const ATOM_SHADOWROOTSERIALIZABLE: u32 = 468
+export const ATOM_SHADOWROOTSLOTASSIGNMENT: u32 = 469

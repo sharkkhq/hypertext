@@ -77,6 +77,17 @@ enum {
     HT_QUIRKS_LIMITED = 2u
 };
 
+/* Shadow root flags (stored on the shadow root docfrag, payload_a). */
+enum {
+    HT_SHADOW_MODE_OPEN        = 1u << 0,
+    HT_SHADOW_MODE_CLOSED      = 1u << 1,
+    HT_SHADOW_DELEGATES_FOCUS  = 1u << 2,
+    HT_SHADOW_CLONABLE         = 1u << 3,
+    HT_SHADOW_SERIALIZABLE     = 1u << 4,
+    HT_SHADOW_SLOT_MANUAL      = 1u << 5,
+    HT_SHADOW_DECLARATIVE      = 1u << 6
+};
+
 /* Returned in ht_str_view_t.len by ht_dom_get_attr() when attribute is absent. */
 #define HT_ATTR_NOT_FOUND 0xFFFFFFFFULL
 
@@ -312,6 +323,15 @@ uint64_t ht_serialize_html(ht_doc_t *doc, uint32_t root, uint8_t *buf, uint64_t 
 uint64_t ht_serialize_fragment(ht_doc_t *doc, uint32_t target, uint8_t *buf, uint64_t cap,
                                uint32_t scripting);
 
+/* Like ht_serialize_html / ht_serialize_fragment but with declarative shadow
+ * root serialization control. include_shadow != 0 emits serializable shadow
+ * roots as <template shadowrootmode="..."> wrappers before light-DOM children;
+ * include_shadow == 0 omits all shadow roots. */
+uint64_t ht_serialize_html_shadow(ht_doc_t *doc, uint32_t root, uint8_t *buf, uint64_t cap,
+                                  uint32_t scripting, uint32_t include_shadow);
+uint64_t ht_serialize_fragment_shadow(ht_doc_t *doc, uint32_t target, uint8_t *buf, uint64_t cap,
+                                      uint32_t scripting, uint32_t include_shadow);
+
 /* Serialize the WPT / html5lib #document tree dump of root's children
  * (root == 0 uses the Document root). Returns the required byte count. */
 uint64_t ht_dump_tree(ht_doc_t *doc, uint32_t root, uint8_t *buf, uint64_t cap);
@@ -363,6 +383,14 @@ uint32_t ht_dom_create_doctype(ht_doc_t *doc, uint32_t name_atom,
                                const uint8_t *sys_ptr, uint32_t sys_len);
 
 uint32_t ht_dom_template_content(const ht_doc_t *doc, uint32_t el_id);
+
+/* Shadow DOM. ht_dom_attach_shadow() attaches a shadow root docfrag to a valid
+ * HTML shadow host and returns its id (0 on invalid host/flags or duplicate).
+ * HT_SHADOW_DECLARATIVE marks a declarative shadow root. */
+uint32_t ht_dom_attach_shadow(ht_doc_t *doc, uint32_t host_id, uint32_t flags);
+uint32_t ht_dom_shadow_root(const ht_doc_t *doc, uint32_t host_id);
+uint32_t ht_dom_shadow_flags(const ht_doc_t *doc, uint32_t shadow_id);
+uint32_t ht_dom_shadow_host(const ht_doc_t *doc, uint32_t shadow_id);
 uint32_t *ht_dom_doctype_extra(const ht_doc_t *doc, uint32_t id);
 uint32_t ht_dom_append_child(ht_doc_t *doc, uint32_t parent, uint32_t child);
 uint32_t ht_dom_insert_before(ht_doc_t *doc, uint32_t parent, uint32_t child, uint32_t ref);
@@ -484,6 +512,10 @@ uint32_t ht_tree_insert_input(ht_parser_t *parser, const uint8_t *src, uint64_t 
 
 /* Optional open-element stack nesting depth cap (0 = uncapped, default). */
 void ht_tree_set_max_depth(ht_parser_t *parser, uint32_t max_depth);
+
+/* Enable/disable declarative shadow root parsing (enabled for document
+ * parses, disabled by default for fragment parses). */
+void ht_tree_set_allow_declarative_shadow_roots(ht_parser_t *parser, uint32_t on);
 
 #ifdef __cplusplus
 }

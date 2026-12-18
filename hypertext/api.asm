@@ -59,6 +59,21 @@ else
 		stack_net 0
 	end
 end
+if_arch x86
+	contract _ser_flags
+		inputs    abi.arg0, abi.arg1
+		outputs   abi.ret0
+		clobbers  abi.volatile_gp, flags
+		stack_net 0
+	end
+else
+	contract _ser_flags
+		inputs    abi.arg0, abi.arg1
+		outputs   abi.ret0
+		clobbers  x0, x1, x2, x3, x4, x5, x9, x10, flags
+		stack_net 0
+	end
+end
 // hydro: function serialize_html(doc: *dom.Doc, root_in: u32, buf: *u8, cap: u64, scripting: u32): u64
 if_abi win64_x64
 	contract serialize_html
@@ -86,6 +101,38 @@ if_abi win64_x64
 else
 	contract serialize_fragment
 		inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4
+		outputs   abi.ret0
+		clobbers  abi.volatile, flags
+		stack_net 0
+	end
+end
+// hydro: function serialize_html_shadow(doc: *dom.Doc, root_in: u32, buf: *u8, cap: u64, scripting: u32, include_shadow: u32): u64
+if_abi win64_x64
+	contract serialize_html_shadow
+		inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+		outputs   abi.ret0
+		clobbers  abi.volatile, flags
+		stack_net 0
+	end
+else
+	contract serialize_html_shadow
+		inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5
+		outputs   abi.ret0
+		clobbers  abi.volatile, flags
+		stack_net 0
+	end
+end
+// hydro: function serialize_fragment_shadow(doc: *dom.Doc, target: u32, buf: *u8, cap: u64, scripting: u32, include_shadow: u32): u64
+if_abi win64_x64
+	contract serialize_fragment_shadow
+		inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3
+		outputs   abi.ret0
+		clobbers  abi.volatile, flags
+		stack_net 0
+	end
+else
+	contract serialize_fragment_shadow
+		inputs    abi.arg0, abi.arg1, abi.arg2, abi.arg3, abi.arg4, abi.arg5
 		outputs   abi.ret0
 		clobbers  abi.volatile, flags
 		stack_net 0
@@ -665,14 +712,48 @@ parse_fragment_utf8:
 		ret
 	end
 
-// @hydro-local serialize_html doc *dom.Doc api.hydro 84 1 1 0 8 7
-// @hydro-local serialize_html root_in u32 api.hydro 84 1 0 0 4 7
-// @hydro-local serialize_html buf *u8 api.hydro 84 1 2 0 8 7
-// @hydro-local serialize_html cap u64 api.hydro 84 1 3 0 8 7
-// @hydro-local serialize_html scripting u32 api.hydro 84 1 4 0 4 7
-// @hydro-local serialize_html root u32 api.hydro 85 1 0 0 4 6
-// @hydro-local serialize_html out ser.Out api.hydro 89 0 0 0 64 2
+// @hydro-local _ser_flags scripting u32 api.hydro 84 2 0 0 4 7
+// @hydro-local _ser_flags include_shadow u32 api.hydro 84 2 1 0 4 7
+// @hydro-local _ser_flags flags u64 api.hydro 85 2 3 0 8 6
 // @loc api.hydro:84
+align 4
+_ser_flags:
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s5 @ abi.arg0, r_s6 @ abi.arg1, r_s8 @ abi.arg3
+		r_s5:32 := r_s5:32
+		r_s6:32 := r_s6:32
+		// @loc api.hydro:85
+		r_s8 = 0
+		// @loc api.hydro:86
+		if r_s5 ~= 0 then
+			// @loc api.hydro:87
+			r_s8 = 1
+		end
+		// @loc api.hydro:89
+		if r_s6 ~= 0 then
+			// @loc api.hydro:90
+			t0 := r_s8
+			t1 = 2
+			t0 |= t1
+			r_s8 := t0
+		end
+		// @loc api.hydro:92
+		r0 := r_s8
+		.L13:
+		ret
+	end
+
+// @hydro-local serialize_html doc *dom.Doc api.hydro 95 1 1 0 8 7
+// @hydro-local serialize_html root_in u32 api.hydro 95 1 0 0 4 7
+// @hydro-local serialize_html buf *u8 api.hydro 95 1 2 0 8 7
+// @hydro-local serialize_html cap u64 api.hydro 95 1 3 0 8 7
+// @hydro-local serialize_html scripting u32 api.hydro 95 1 4 0 4 7
+// @hydro-local serialize_html root u32 api.hydro 96 1 0 0 4 6
+// @hydro-local serialize_html out ser.Out api.hydro 100 0 0 0 64 2
+// @loc api.hydro:95
 align 4
 serialize_html:
 	do
@@ -687,7 +768,7 @@ serialize_html:
 		elseif_arch aarch64
 			mov @t0, x4
 		end
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l6: u8[64], e0: u64), align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l6: u8[64], e0: u64, e1: u64), align 16
 			t0:32 := t0:32
 			r_s4 := t0
 			r_s1 := a0
@@ -695,14 +776,14 @@ serialize_html:
 			r_s0:32 := r_s0:32
 			r_s2 := a2
 			r_s3 := a3
-			// @loc api.hydro:85
-			// @loc api.hydro:86
+			// @loc api.hydro:96
+			// @loc api.hydro:97
 			if r_s0 == 0 then
-				// @loc api.hydro:87
+				// @loc api.hydro:98
 				t0 = mem32[r_s1 + 64]
 				r_s0 := t0
 			end
-			// @loc api.hydro:89
+			// @loc api.hydro:100
 			addr_stack @t0, frame.l6
 			mem64[stack + frame.e0] = t0
 			t0 = 0
@@ -732,32 +813,46 @@ serialize_html:
 			t1 = mem64[stack + frame.e0]
 			t1 += 48
 			mem64[t1] = t0
-			t0 := r_s4
+			t0 = 0
+			mem64[stack + frame.e1] = t0
+			if r_s4 ~= 0 then
+				t0 = 1
+				mem64[stack + frame.e1] = t0
+			end
+			t0 = 0
+			if t0 ~= 0 then
+				t0 = mem64[stack + frame.e1]
+				t1 = 2
+				t0 |= t1
+				mem64[stack + frame.e1] = t0
+			end
+			t0 = mem64[stack + frame.e1]
+			.L15:
 			t1 = mem64[stack + frame.e0]
 			t1 += 56
 			mem64[t1] = t0
-			// @loc api.hydro:90
+			// @loc api.hydro:101
 			a0 := r_s1
 			a1 := r_s0
 			addr_stack @t0, frame.l6
 			a2 := t0
 			invoke ser.serialize_node
-			// @loc api.hydro:91
+			// @loc api.hydro:102
 			addr_stack @t0, frame.l6
 			t0 = mem64[t0 + 24]
 			r0 := t0
-			.L13:
+			.L14:
 		end
 		ret
 	end
 
-// @hydro-local serialize_fragment doc *dom.Doc api.hydro 94 1 0 0 8 7
-// @hydro-local serialize_fragment target u32 api.hydro 94 1 1 0 4 7
-// @hydro-local serialize_fragment buf *u8 api.hydro 94 1 2 0 8 7
-// @hydro-local serialize_fragment cap u64 api.hydro 94 1 3 0 8 7
-// @hydro-local serialize_fragment scripting u32 api.hydro 94 1 4 0 4 7
-// @hydro-local serialize_fragment out ser.Out api.hydro 95 0 0 0 64 2
-// @loc api.hydro:94
+// @hydro-local serialize_fragment doc *dom.Doc api.hydro 105 1 0 0 8 7
+// @hydro-local serialize_fragment target u32 api.hydro 105 1 1 0 4 7
+// @hydro-local serialize_fragment buf *u8 api.hydro 105 1 2 0 8 7
+// @hydro-local serialize_fragment cap u64 api.hydro 105 1 3 0 8 7
+// @hydro-local serialize_fragment scripting u32 api.hydro 105 1 4 0 4 7
+// @hydro-local serialize_fragment out ser.Out api.hydro 106 0 0 0 64 2
+// @loc api.hydro:105
 align 4
 serialize_fragment:
 	do
@@ -772,7 +867,7 @@ serialize_fragment:
 		elseif_arch aarch64
 			mov @t0, x4
 		end
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l5: u8[64], e0: u64), align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l5: u8[64], e0: u64, e1: u64), align 16
 			t0:32 := t0:32
 			r_s4 := t0
 			r_s0 := a0
@@ -780,7 +875,7 @@ serialize_fragment:
 			r_s1:32 := r_s1:32
 			r_s2 := a2
 			r_s3 := a3
-			// @loc api.hydro:95
+			// @loc api.hydro:106
 			addr_stack @t0, frame.l5
 			mem64[stack + frame.e0] = t0
 			t0 = 0
@@ -810,31 +905,251 @@ serialize_fragment:
 			t1 = mem64[stack + frame.e0]
 			t1 += 48
 			mem64[t1] = t0
-			t0 := r_s4
+			t0 = 0
+			mem64[stack + frame.e1] = t0
+			if r_s4 ~= 0 then
+				t0 = 1
+				mem64[stack + frame.e1] = t0
+			end
+			t0 = 0
+			if t0 ~= 0 then
+				t0 = mem64[stack + frame.e1]
+				t1 = 2
+				t0 |= t1
+				mem64[stack + frame.e1] = t0
+			end
+			t0 = mem64[stack + frame.e1]
+			.L17:
 			t1 = mem64[stack + frame.e0]
 			t1 += 56
 			mem64[t1] = t0
-			// @loc api.hydro:96
+			// @loc api.hydro:107
 			a0 := r_s0
 			a1 := r_s1
 			addr_stack @t0, frame.l5
 			a2 := t0
 			invoke ser.serialize_fragment
-			// @loc api.hydro:97
+			// @loc api.hydro:108
 			addr_stack @t0, frame.l5
 			t0 = mem64[t0 + 24]
 			r0 := t0
-			.L14:
+			.L16:
 		end
 		ret
 	end
 
-// @hydro-local dump_tree doc *dom.Doc api.hydro 100 1 0 0 8 7
-// @hydro-local dump_tree root u32 api.hydro 100 1 1 0 4 7
-// @hydro-local dump_tree buf *u8 api.hydro 100 1 2 0 8 7
-// @hydro-local dump_tree cap u64 api.hydro 100 1 3 0 8 7
-// @hydro-local dump_tree out ser.Out api.hydro 101 0 0 0 64 2
-// @loc api.hydro:100
+// @hydro-local serialize_html_shadow doc *dom.Doc api.hydro 111 1 1 0 8 7
+// @hydro-local serialize_html_shadow root_in u32 api.hydro 111 1 0 0 4 7
+// @hydro-local serialize_html_shadow buf *u8 api.hydro 111 1 2 0 8 7
+// @hydro-local serialize_html_shadow cap u64 api.hydro 111 1 3 0 8 7
+// @hydro-local serialize_html_shadow scripting u32 api.hydro 111 1 4 0 4 7
+// @hydro-local serialize_html_shadow include_shadow u32 api.hydro 111 0 0 0 4 3
+// @hydro-local serialize_html_shadow root u32 api.hydro 112 1 0 0 4 6
+// @hydro-local serialize_html_shadow out ser.Out api.hydro 116 0 0 8 64 2
+// @loc api.hydro:111
+align 4
+serialize_html_shadow:
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+		if_abi win64_x64
+			mov @t0, [rsp + 40]
+			mov @t1, [rsp + 48]
+		elseif_arch x86_64
+			mov @t0, r8
+			mov @t1, r9
+		elseif_arch aarch64
+			mov @t0, x4
+			mov @t1, x5
+		end
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l5: u64, l7: u8[64], e0: u64, e1: u64), align 16
+			t0:32 := t0:32
+			r_s4 := t0
+			t0 := t1
+			t0:32 := t0:32
+			mem64[stack + frame.l5] = t0
+			r_s1 := a0
+			r_s0 := a1
+			r_s0:32 := r_s0:32
+			r_s2 := a2
+			r_s3 := a3
+			// @loc api.hydro:112
+			// @loc api.hydro:113
+			if r_s0 == 0 then
+				// @loc api.hydro:114
+				t0 = mem32[r_s1 + 64]
+				r_s0 := t0
+			end
+			// @loc api.hydro:116
+			addr_stack @t0, frame.l7
+			mem64[stack + frame.e0] = t0
+			t0 = 0
+			t1 = mem64[stack + frame.e0]
+			mem64[t1] = t0
+			t0 = 0
+			t1 = mem64[stack + frame.e0]
+			t1 += 8
+			mem64[t1] = t0
+			t0 := r_s2
+			t1 = mem64[stack + frame.e0]
+			t1 += 16
+			mem64[t1] = t0
+			t0 = 0
+			t1 = mem64[stack + frame.e0]
+			t1 += 24
+			mem64[t1] = t0
+			t0 := r_s3
+			t1 = mem64[stack + frame.e0]
+			t1 += 32
+			mem64[t1] = t0
+			t0 = 0
+			t1 = mem64[stack + frame.e0]
+			t1 += 40
+			mem64[t1] = t0
+			t0 = 0
+			t1 = mem64[stack + frame.e0]
+			t1 += 48
+			mem64[t1] = t0
+			t0 = 0
+			mem64[stack + frame.e1] = t0
+			if r_s4 ~= 0 then
+				t0 = 1
+				mem64[stack + frame.e1] = t0
+			end
+			t0 = mem64[stack + frame.l5]
+			if t0 ~= 0 then
+				t0 = mem64[stack + frame.e1]
+				t1 = 2
+				t0 |= t1
+				mem64[stack + frame.e1] = t0
+			end
+			t0 = mem64[stack + frame.e1]
+			.L19:
+			t1 = mem64[stack + frame.e0]
+			t1 += 56
+			mem64[t1] = t0
+			// @loc api.hydro:117
+			a0 := r_s1
+			a1 := r_s0
+			addr_stack @t0, frame.l7
+			a2 := t0
+			invoke ser.serialize_node
+			// @loc api.hydro:118
+			addr_stack @t0, frame.l7
+			t0 = mem64[t0 + 24]
+			r0 := t0
+			.L18:
+		end
+		ret
+	end
+
+// @hydro-local serialize_fragment_shadow doc *dom.Doc api.hydro 121 1 0 0 8 7
+// @hydro-local serialize_fragment_shadow target u32 api.hydro 121 1 1 0 4 7
+// @hydro-local serialize_fragment_shadow buf *u8 api.hydro 121 1 2 0 8 7
+// @hydro-local serialize_fragment_shadow cap u64 api.hydro 121 1 3 0 8 7
+// @hydro-local serialize_fragment_shadow scripting u32 api.hydro 121 1 4 0 4 7
+// @hydro-local serialize_fragment_shadow include_shadow u32 api.hydro 121 0 0 0 4 3
+// @hydro-local serialize_fragment_shadow out ser.Out api.hydro 122 0 0 8 64 2
+// @loc api.hydro:121
+align 4
+serialize_fragment_shadow:
+	do
+		let a0 @ abi.arg0, a1 @ abi.arg1, a2 @ abi.arg2, a3 @ abi.arg3
+		let r0 @ abi.ret0, r1 @ abi.ret1
+		let t0 @ abi.t0, t1 @ abi.t1
+		let r_s0 @ abi.s0, r_s1 @ abi.s1, r_s2 @ abi.s2, r_s3 @ abi.s3, r_s4 @ abi.s4
+		if_abi win64_x64
+			mov @t0, [rsp + 40]
+			mov @t1, [rsp + 48]
+		elseif_arch x86_64
+			mov @t0, r8
+			mov @t1, r9
+		elseif_arch aarch64
+			mov @t0, x4
+			mov @t1, x5
+		end
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l5: u64, l6: u8[64], e0: u64, e1: u64), align 16
+			t0:32 := t0:32
+			r_s4 := t0
+			t0 := t1
+			t0:32 := t0:32
+			mem64[stack + frame.l5] = t0
+			r_s0 := a0
+			r_s1 := a1
+			r_s1:32 := r_s1:32
+			r_s2 := a2
+			r_s3 := a3
+			// @loc api.hydro:122
+			addr_stack @t0, frame.l6
+			mem64[stack + frame.e0] = t0
+			t0 = 0
+			t1 = mem64[stack + frame.e0]
+			mem64[t1] = t0
+			t0 = 0
+			t1 = mem64[stack + frame.e0]
+			t1 += 8
+			mem64[t1] = t0
+			t0 := r_s2
+			t1 = mem64[stack + frame.e0]
+			t1 += 16
+			mem64[t1] = t0
+			t0 = 0
+			t1 = mem64[stack + frame.e0]
+			t1 += 24
+			mem64[t1] = t0
+			t0 := r_s3
+			t1 = mem64[stack + frame.e0]
+			t1 += 32
+			mem64[t1] = t0
+			t0 = 0
+			t1 = mem64[stack + frame.e0]
+			t1 += 40
+			mem64[t1] = t0
+			t0 = 0
+			t1 = mem64[stack + frame.e0]
+			t1 += 48
+			mem64[t1] = t0
+			t0 = 0
+			mem64[stack + frame.e1] = t0
+			if r_s4 ~= 0 then
+				t0 = 1
+				mem64[stack + frame.e1] = t0
+			end
+			t0 = mem64[stack + frame.l5]
+			if t0 ~= 0 then
+				t0 = mem64[stack + frame.e1]
+				t1 = 2
+				t0 |= t1
+				mem64[stack + frame.e1] = t0
+			end
+			t0 = mem64[stack + frame.e1]
+			.L21:
+			t1 = mem64[stack + frame.e0]
+			t1 += 56
+			mem64[t1] = t0
+			// @loc api.hydro:123
+			a0 := r_s0
+			a1 := r_s1
+			addr_stack @t0, frame.l6
+			a2 := t0
+			invoke ser.serialize_fragment
+			// @loc api.hydro:124
+			addr_stack @t0, frame.l6
+			t0 = mem64[t0 + 24]
+			r0 := t0
+			.L20:
+		end
+		ret
+	end
+
+// @hydro-local dump_tree doc *dom.Doc api.hydro 127 1 0 0 8 7
+// @hydro-local dump_tree root u32 api.hydro 127 1 1 0 4 7
+// @hydro-local dump_tree buf *u8 api.hydro 127 1 2 0 8 7
+// @hydro-local dump_tree cap u64 api.hydro 127 1 3 0 8 7
+// @hydro-local dump_tree out ser.Out api.hydro 128 0 0 0 64 2
+// @loc api.hydro:127
 align 4
 dump_tree:
 	do
@@ -848,7 +1163,7 @@ dump_tree:
 			r_s1:32 := r_s1:32
 			r_s2 := a2
 			r_s3 := a3
-			// @loc api.hydro:101
+			// @loc api.hydro:128
 			addr_stack @t0, frame.l4
 			mem64[stack + frame.e0] = t0
 			t0 = 0
@@ -882,29 +1197,29 @@ dump_tree:
 			t1 = mem64[stack + frame.e0]
 			t1 += 56
 			mem64[t1] = t0
-			// @loc api.hydro:102
+			// @loc api.hydro:129
 			a0 := r_s0
 			a1 := r_s1
 			addr_stack @t0, frame.l4
 			a2 := t0
 			invoke ser.dump_tree
-			// @loc api.hydro:103
+			// @loc api.hydro:130
 			addr_stack @t0, frame.l4
 			t0 = mem64[t0 + 24]
 			r0 := t0
-			.L15:
+			.L22:
 		end
 		ret
 	end
 
-// @hydro-local serialize_html_cb doc *dom.Doc api.hydro 106 1 1 0 8 7
-// @hydro-local serialize_html_cb root_in u32 api.hydro 106 1 0 0 4 7
-// @hydro-local serialize_html_cb write_fn u64 api.hydro 106 1 2 0 8 7
-// @hydro-local serialize_html_cb ctx u64 api.hydro 106 1 3 0 8 7
-// @hydro-local serialize_html_cb scripting u32 api.hydro 106 1 4 0 4 7
-// @hydro-local serialize_html_cb root u32 api.hydro 107 1 0 0 4 6
-// @hydro-local serialize_html_cb out ser.Out api.hydro 111 0 0 0 64 2
-// @loc api.hydro:106
+// @hydro-local serialize_html_cb doc *dom.Doc api.hydro 133 1 1 0 8 7
+// @hydro-local serialize_html_cb root_in u32 api.hydro 133 1 0 0 4 7
+// @hydro-local serialize_html_cb write_fn u64 api.hydro 133 1 2 0 8 7
+// @hydro-local serialize_html_cb ctx u64 api.hydro 133 1 3 0 8 7
+// @hydro-local serialize_html_cb scripting u32 api.hydro 133 1 4 0 4 7
+// @hydro-local serialize_html_cb root u32 api.hydro 134 1 0 0 4 6
+// @hydro-local serialize_html_cb out ser.Out api.hydro 138 0 0 0 64 2
+// @loc api.hydro:133
 align 4
 serialize_html_cb:
 	do
@@ -919,7 +1234,7 @@ serialize_html_cb:
 		elseif_arch aarch64
 			mov @t0, x4
 		end
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l6: u8[64], e0: u64), align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l6: u8[64], e0: u64, e1: u64), align 16
 			t0:32 := t0:32
 			r_s4 := t0
 			r_s1 := a0
@@ -927,14 +1242,14 @@ serialize_html_cb:
 			r_s0:32 := r_s0:32
 			r_s2 := a2
 			r_s3 := a3
-			// @loc api.hydro:107
-			// @loc api.hydro:108
+			// @loc api.hydro:134
+			// @loc api.hydro:135
 			if r_s0 == 0 then
-				// @loc api.hydro:109
+				// @loc api.hydro:136
 				t0 = mem32[r_s1 + 64]
 				r_s0 := t0
 			end
-			// @loc api.hydro:111
+			// @loc api.hydro:138
 			addr_stack @t0, frame.l6
 			mem64[stack + frame.e0] = t0
 			t0 := r_s2
@@ -964,32 +1279,46 @@ serialize_html_cb:
 			t1 = mem64[stack + frame.e0]
 			t1 += 48
 			mem64[t1] = t0
-			t0 := r_s4
+			t0 = 0
+			mem64[stack + frame.e1] = t0
+			if r_s4 ~= 0 then
+				t0 = 1
+				mem64[stack + frame.e1] = t0
+			end
+			t0 = 0
+			if t0 ~= 0 then
+				t0 = mem64[stack + frame.e1]
+				t1 = 2
+				t0 |= t1
+				mem64[stack + frame.e1] = t0
+			end
+			t0 = mem64[stack + frame.e1]
+			.L24:
 			t1 = mem64[stack + frame.e0]
 			t1 += 56
 			mem64[t1] = t0
-			// @loc api.hydro:112
+			// @loc api.hydro:139
 			a0 := r_s1
 			a1 := r_s0
 			addr_stack @t0, frame.l6
 			a2 := t0
 			invoke ser.serialize_node
-			// @loc api.hydro:113
+			// @loc api.hydro:140
 			addr_stack @t0, frame.l6
 			t0 = mem64[t0 + 24]
 			r0 := t0
-			.L16:
+			.L23:
 		end
 		ret
 	end
 
-// @hydro-local serialize_fragment_cb doc *dom.Doc api.hydro 116 1 0 0 8 7
-// @hydro-local serialize_fragment_cb target u32 api.hydro 116 1 1 0 4 7
-// @hydro-local serialize_fragment_cb write_fn u64 api.hydro 116 1 2 0 8 7
-// @hydro-local serialize_fragment_cb ctx u64 api.hydro 116 1 3 0 8 7
-// @hydro-local serialize_fragment_cb scripting u32 api.hydro 116 1 4 0 4 7
-// @hydro-local serialize_fragment_cb out ser.Out api.hydro 117 0 0 0 64 2
-// @loc api.hydro:116
+// @hydro-local serialize_fragment_cb doc *dom.Doc api.hydro 143 1 0 0 8 7
+// @hydro-local serialize_fragment_cb target u32 api.hydro 143 1 1 0 4 7
+// @hydro-local serialize_fragment_cb write_fn u64 api.hydro 143 1 2 0 8 7
+// @hydro-local serialize_fragment_cb ctx u64 api.hydro 143 1 3 0 8 7
+// @hydro-local serialize_fragment_cb scripting u32 api.hydro 143 1 4 0 4 7
+// @hydro-local serialize_fragment_cb out ser.Out api.hydro 144 0 0 0 64 2
+// @loc api.hydro:143
 align 4
 serialize_fragment_cb:
 	do
@@ -1004,7 +1333,7 @@ serialize_fragment_cb:
 		elseif_arch aarch64
 			mov @t0, x4
 		end
-		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l5: u8[64], e0: u64), align 16
+		frame save abi.lr, abi.s0, abi.s1, abi.s2, abi.s3, abi.s4, locals(l5: u8[64], e0: u64, e1: u64), align 16
 			t0:32 := t0:32
 			r_s4 := t0
 			r_s0 := a0
@@ -1012,7 +1341,7 @@ serialize_fragment_cb:
 			r_s1:32 := r_s1:32
 			r_s2 := a2
 			r_s3 := a3
-			// @loc api.hydro:117
+			// @loc api.hydro:144
 			addr_stack @t0, frame.l5
 			mem64[stack + frame.e0] = t0
 			t0 := r_s2
@@ -1042,31 +1371,45 @@ serialize_fragment_cb:
 			t1 = mem64[stack + frame.e0]
 			t1 += 48
 			mem64[t1] = t0
-			t0 := r_s4
+			t0 = 0
+			mem64[stack + frame.e1] = t0
+			if r_s4 ~= 0 then
+				t0 = 1
+				mem64[stack + frame.e1] = t0
+			end
+			t0 = 0
+			if t0 ~= 0 then
+				t0 = mem64[stack + frame.e1]
+				t1 = 2
+				t0 |= t1
+				mem64[stack + frame.e1] = t0
+			end
+			t0 = mem64[stack + frame.e1]
+			.L26:
 			t1 = mem64[stack + frame.e0]
 			t1 += 56
 			mem64[t1] = t0
-			// @loc api.hydro:118
+			// @loc api.hydro:145
 			a0 := r_s0
 			a1 := r_s1
 			addr_stack @t0, frame.l5
 			a2 := t0
 			invoke ser.serialize_fragment
-			// @loc api.hydro:119
+			// @loc api.hydro:146
 			addr_stack @t0, frame.l5
 			t0 = mem64[t0 + 24]
 			r0 := t0
-			.L17:
+			.L25:
 		end
 		ret
 	end
 
-// @hydro-local dump_tree_cb doc *dom.Doc api.hydro 122 1 0 0 8 7
-// @hydro-local dump_tree_cb root u32 api.hydro 122 1 1 0 4 7
-// @hydro-local dump_tree_cb write_fn u64 api.hydro 122 1 2 0 8 7
-// @hydro-local dump_tree_cb ctx u64 api.hydro 122 1 3 0 8 7
-// @hydro-local dump_tree_cb out ser.Out api.hydro 123 0 0 0 64 2
-// @loc api.hydro:122
+// @hydro-local dump_tree_cb doc *dom.Doc api.hydro 149 1 0 0 8 7
+// @hydro-local dump_tree_cb root u32 api.hydro 149 1 1 0 4 7
+// @hydro-local dump_tree_cb write_fn u64 api.hydro 149 1 2 0 8 7
+// @hydro-local dump_tree_cb ctx u64 api.hydro 149 1 3 0 8 7
+// @hydro-local dump_tree_cb out ser.Out api.hydro 150 0 0 0 64 2
+// @loc api.hydro:149
 align 4
 dump_tree_cb:
 	do
@@ -1080,7 +1423,7 @@ dump_tree_cb:
 			r_s1:32 := r_s1:32
 			r_s2 := a2
 			r_s3 := a3
-			// @loc api.hydro:123
+			// @loc api.hydro:150
 			addr_stack @t0, frame.l4
 			mem64[stack + frame.e0] = t0
 			t0 := r_s2
@@ -1114,23 +1457,23 @@ dump_tree_cb:
 			t1 = mem64[stack + frame.e0]
 			t1 += 56
 			mem64[t1] = t0
-			// @loc api.hydro:124
+			// @loc api.hydro:151
 			a0 := r_s0
 			a1 := r_s1
 			addr_stack @t0, frame.l4
 			a2 := t0
 			invoke ser.dump_tree
-			// @loc api.hydro:125
+			// @loc api.hydro:152
 			addr_stack @t0, frame.l4
 			t0 = mem64[t0 + 24]
 			r0 := t0
-			.L18:
+			.L27:
 		end
 		ret
 	end
 
-// @hydro-local doc_root doc const*dom.Doc api.hydro 128 2 0 0 8 7
-// @loc api.hydro:128
+// @hydro-local doc_root doc const*dom.Doc api.hydro 155 2 0 0 8 7
+// @loc api.hydro:155
 align 4
 doc_root:
 	do
@@ -1138,15 +1481,15 @@ doc_root:
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s5 @ abi.arg0
-		// @loc api.hydro:129
+		// @loc api.hydro:156
 		t0 = mem32[r_s5 + 64]
 		r0 := t0
-		.L19:
+		.L28:
 		ret
 	end
 
-// @hydro-local doc_doctype doc const*dom.Doc api.hydro 132 2 0 0 8 7
-// @loc api.hydro:132
+// @hydro-local doc_doctype doc const*dom.Doc api.hydro 159 2 0 0 8 7
+// @loc api.hydro:159
 align 4
 doc_doctype:
 	do
@@ -1154,15 +1497,15 @@ doc_doctype:
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s5 @ abi.arg0
-		// @loc api.hydro:133
+		// @loc api.hydro:160
 		t0 = mem32[r_s5 + 68]
 		r0 := t0
-		.L20:
+		.L29:
 		ret
 	end
 
-// @hydro-local doc_quirks_mode doc const*dom.Doc api.hydro 136 2 0 0 8 7
-// @loc api.hydro:136
+// @hydro-local doc_quirks_mode doc const*dom.Doc api.hydro 163 2 0 0 8 7
+// @loc api.hydro:163
 align 4
 doc_quirks_mode:
 	do
@@ -1170,15 +1513,15 @@ doc_quirks_mode:
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s5 @ abi.arg0
-		// @loc api.hydro:137
+		// @loc api.hydro:164
 		t0 = mem32[r_s5 + 72]
 		r0 := t0
-		.L21:
+		.L30:
 		ret
 	end
 
-// @hydro-local doc_node_count doc const*dom.Doc api.hydro 140 2 0 0 8 7
-// @loc api.hydro:140
+// @hydro-local doc_node_count doc const*dom.Doc api.hydro 167 2 0 0 8 7
+// @loc api.hydro:167
 align 4
 doc_node_count:
 	do
@@ -1186,29 +1529,29 @@ doc_node_count:
 		let r0 @ abi.ret0, r1 @ abi.ret1
 		let t0 @ abi.t0, t1 @ abi.t1
 		let r_s5 @ abi.arg0
-		// @loc api.hydro:141
+		// @loc api.hydro:168
 		t0 = mem32[r_s5 + 32]
 		if t0 >u 1 then
-			// @loc api.hydro:142
+			// @loc api.hydro:169
 			t0 = mem32[r_s5 + 32]
 			t0 -= 1
 			t0:32 := t0:32
 			r0 := t0
-			goto .L22
+			goto .L31
 		end
-		// @loc api.hydro:144
+		// @loc api.hydro:171
 		r0 = 0
-		.L22:
+		.L31:
 		ret
 	end
 
-// @hydro-local get_attr_view doc const*dom.Doc api.hydro 147 1 0 0 8 7
-// @hydro-local get_attr_view el_id u32 api.hydro 147 1 1 0 4 7
-// @hydro-local get_attr_view name_atom u32 api.hydro 147 1 2 0 4 7
-// @hydro-local get_attr_view ns u32 api.hydro 147 1 3 0 4 7
-// @hydro-local get_attr_view vp const*u8 api.hydro 148 1 1 0 8 6
-// @hydro-local get_attr_view vl u32 api.hydro 148 1 0 0 4 6
-// @loc api.hydro:147
+// @hydro-local get_attr_view doc const*dom.Doc api.hydro 174 1 0 0 8 7
+// @hydro-local get_attr_view el_id u32 api.hydro 174 1 1 0 4 7
+// @hydro-local get_attr_view name_atom u32 api.hydro 174 1 2 0 4 7
+// @hydro-local get_attr_view ns u32 api.hydro 174 1 3 0 4 7
+// @hydro-local get_attr_view vp const*u8 api.hydro 175 1 1 0 8 6
+// @hydro-local get_attr_view vl u32 api.hydro 175 1 0 0 4 6
+// @loc api.hydro:174
 align 4
 get_attr_view:
 	do
@@ -1224,7 +1567,7 @@ get_attr_view:
 			r_s2:32 := r_s2:32
 			r_s3 := a3
 			r_s3:32 := r_s3:32
-			// @loc api.hydro:148
+			// @loc api.hydro:175
 			a0 := r_s0
 			a1 := r_s1
 			a2 := r_s2
@@ -1234,33 +1577,33 @@ get_attr_view:
 			t0 := r1
 			t0:32 := t0:32
 			r_s0 := t0
-			// @loc api.hydro:149
+			// @loc api.hydro:176
 			movi @t0, 4294967295
 			if r_s0 == t0 then
-				// @loc api.hydro:150
+				// @loc api.hydro:177
 				t0 = 0
 				mem64[stack + frame.e0] = t0
 				movi @t0, 4294967295
 				r1 := t0
 				r0 = mem64[stack + frame.e0]
-				goto .L23
+				goto .L32
 			end
-			// @loc api.hydro:152
+			// @loc api.hydro:179
 			t0 := r_s1
 			mem64[stack + frame.e0] = t0
 			t0 := r_s0
 			r1 := t0
 			r0 = mem64[stack + frame.e0]
-			.L23:
+			.L32:
 		end
 		ret
 	end
 
-// @hydro-local node_text doc const*dom.Doc api.hydro 155 1 2 0 8 7
-// @hydro-local node_text id u32 api.hydro 155 1 0 0 4 7
-// @hydro-local node_text n *dom.DomNode api.hydro 156 1 0 0 8 6
-// @hydro-local node_text kind u32 api.hydro 160 1 1 0 4 6
-// @loc api.hydro:155
+// @hydro-local node_text doc const*dom.Doc api.hydro 182 1 2 0 8 7
+// @hydro-local node_text id u32 api.hydro 182 1 0 0 4 7
+// @hydro-local node_text n *dom.DomNode api.hydro 183 1 0 0 8 6
+// @hydro-local node_text kind u32 api.hydro 187 1 1 0 4 6
+// @loc api.hydro:182
 align 4
 node_text:
 	do
@@ -1272,55 +1615,55 @@ node_text:
 			r_s2 := a0
 			r_s0 := a1
 			r_s0:32 := r_s0:32
-			// @loc api.hydro:156
+			// @loc api.hydro:183
 			if r_s0 == 0 then
-				goto .L27
+				goto .L36
 			end
 			t0 = mem32[r_s2 + 32]
 			if r_s0 <u t0 then
-				goto .L26
+				goto .L35
 			end
-			.L27:
+			.L36:
 			t0 = 0
-			goto .L25
-			.L26:
+			goto .L34
+			.L35:
 			a0 := r_s2
 			a1 := r_s0
 			invoke dom._node_at
 			t0 := r0
-			.L25:
+			.L34:
 			r_s0 := t0
-			// @loc api.hydro:157
+			// @loc api.hydro:184
 			t0 := r_s0
 			if t0 == 0 then
-				// @loc api.hydro:158
+				// @loc api.hydro:185
 				t0 = 0
 				mem64[stack + frame.e0] = t0
 				t0 = 0
 				r1 := t0
 				r0 = mem64[stack + frame.e0]
-				goto .L24
+				goto .L33
 			end
-			// @loc api.hydro:160
+			// @loc api.hydro:187
 			t0 = mem16[r_s0]
 			t0 &= 7
 			t0 = zext16(t0)
 			r_s1 := t0
-			// @loc api.hydro:161
+			// @loc api.hydro:188
 			if r_s1 == 3 then
-				goto .L29
+				goto .L38
 			end
 			if r_s1 == 4 then
-				goto .L29
+				goto .L38
 			end
 			if r_s1 ~= 7 then
-				goto .L28
+				goto .L37
 			end
-			.L29:
-			// @loc api.hydro:162
+			.L38:
+			// @loc api.hydro:189
 			t0 = mem32[r_s0 + 24]
 			if t0 >u 0 then
-				// @loc api.hydro:163
+				// @loc api.hydro:190
 				t0 = mem32[r_s0 + 20]
 				mem64[stack + frame.e0] = t0
 				t0 >>= 16
@@ -1332,7 +1675,7 @@ node_text:
 				t0 = mem64[stack + frame.e1]
 				if t0 >=u t1 then
 					t0 = 0
-					goto .L30
+					goto .L39
 				end
 				t0 = mem64[stack + frame.e0]
 				t0 &= 65535
@@ -1352,40 +1695,40 @@ node_text:
 				t1 := t0
 				t0 = mem64[stack + frame.e4]
 				t0 += t1
-				.L30:
+				.L39:
 				mem64[stack + frame.e0] = t0
 				t0 = mem32[r_s0 + 24]
 				r1 := t0
 				r0 = mem64[stack + frame.e0]
-				goto .L24
+				goto .L33
 			end
-			.L28:
-			// @loc api.hydro:166
+			.L37:
+			// @loc api.hydro:193
 			t0 = 0
 			mem64[stack + frame.e0] = t0
 			t0 = 0
 			r1 := t0
 			r0 = mem64[stack + frame.e0]
-			.L24:
+			.L33:
 		end
 		ret
 	end
 
-// @hydro-local set_inner_html doc *dom.Doc api.hydro 169 1 0 0 8 7
-// @hydro-local set_inner_html el_id u32 api.hydro 169 1 3 0 4 7
-// @hydro-local set_inner_html src const*u8 api.hydro 169 1 2 0 8 7
-// @hydro-local set_inner_html len u64 api.hydro 169 1 4 0 8 7
-// @hydro-local set_inner_html scripting u32 api.hydro 169 0 0 0 4 3
-// @hydro-local set_inner_html n *dom.DomNode api.hydro 173 1 1 0 8 6
-// @hydro-local set_inner_html ns u32 api.hydro 177 0 0 8 4 2
-// @hydro-local set_inner_html atom u32 api.hydro 178 0 0 16 4 2
-// @hydro-local set_inner_html is_tmpl bool api.hydro 179 1 1 0 1 6
-// @hydro-local set_inner_html frag_root u32 api.hydro 180 1 4 0 4 6
-// @hydro-local set_inner_html target u32 api.hydro 184 1 2 0 4 6
-// @hydro-local set_inner_html tc u32 api.hydro 186 1 1 0 4 6
-// @hydro-local set_inner_html c u32 api.hydro 192 1 1 0 4 6
-// @hydro-local set_inner_html _ u32 api.hydro 196 1 1 0 4 6
-// @loc api.hydro:169
+// @hydro-local set_inner_html doc *dom.Doc api.hydro 196 1 0 0 8 7
+// @hydro-local set_inner_html el_id u32 api.hydro 196 1 3 0 4 7
+// @hydro-local set_inner_html src const*u8 api.hydro 196 1 2 0 8 7
+// @hydro-local set_inner_html len u64 api.hydro 196 1 4 0 8 7
+// @hydro-local set_inner_html scripting u32 api.hydro 196 0 0 0 4 3
+// @hydro-local set_inner_html n *dom.DomNode api.hydro 200 1 1 0 8 6
+// @hydro-local set_inner_html ns u32 api.hydro 204 0 0 8 4 2
+// @hydro-local set_inner_html atom u32 api.hydro 205 0 0 16 4 2
+// @hydro-local set_inner_html is_tmpl bool api.hydro 206 1 1 0 1 6
+// @hydro-local set_inner_html frag_root u32 api.hydro 207 1 4 0 4 6
+// @hydro-local set_inner_html target u32 api.hydro 211 1 2 0 4 6
+// @hydro-local set_inner_html tc u32 api.hydro 213 1 1 0 4 6
+// @hydro-local set_inner_html c u32 api.hydro 219 1 1 0 4 6
+// @hydro-local set_inner_html _ u32 api.hydro 223 1 1 0 4 6
+// @loc api.hydro:196
 align 4
 set_inner_html:
 	do
@@ -1408,62 +1751,62 @@ set_inner_html:
 			r_s3:32 := r_s3:32
 			r_s2 := a2
 			r_s4 := a3
-			// @loc api.hydro:170
+			// @loc api.hydro:197
 			if r_s4 <=u 0 then
-				goto .L32
+				goto .L41
 			end
 			t0 := r_s2
 			if t0 ~= 0 then
-				goto .L32
+				goto .L41
 			end
-			// @loc api.hydro:171
+			// @loc api.hydro:198
 			r0 = 0
-			goto .L31
-			.L32:
-			// @loc api.hydro:173
+			goto .L40
+			.L41:
+			// @loc api.hydro:200
 			if r_s3 == 0 then
-				goto .L35
+				goto .L44
 			end
 			t0 = mem32[r_s0 + 32]
 			if r_s3 <u t0 then
-				goto .L34
+				goto .L43
 			end
-			.L35:
+			.L44:
 			t0 = 0
-			goto .L33
-			.L34:
+			goto .L42
+			.L43:
 			a0 := r_s0
 			a1 := r_s3
 			invoke dom._node_at
 			t0 := r0
-			.L33:
+			.L42:
 			r_s1 := t0
-			// @loc api.hydro:174
+			// @loc api.hydro:201
 			t0 := r_s1
 			if t0 == 0 then
-				goto .L37
+				goto .L46
 			end
 			t0 = mem16[r_s1]
 			t0 &= 7
 			t0 = zext16(t0)
 			if t0 == 2 then
-				goto .L36
+				goto .L45
 			end
-			.L37:
-			// @loc api.hydro:175
+			.L46:
+			// @loc api.hydro:202
 			r0 = 0
-			goto .L31
-			.L36:
-			// @loc api.hydro:177
+			goto .L40
+			.L45:
+			// @loc api.hydro:204
 			t0 = mem16[r_s1]
 			t0 >>= 3
 			t0 &= 7
 			t0 = zext16(t0)
 			mem64[stack + frame.l6] = t0
-			// @loc api.hydro:178
+			// @loc api.hydro:205
 			t0 = mem16[r_s1 + 2]
 			mem64[stack + frame.l7] = t0
-			// @loc api.hydro:179
+			// @loc api.hydro:206
 			t0 = mem16[r_s1]
 			t1 = 256
 			t0 &= t1
@@ -1477,7 +1820,7 @@ set_inner_html:
 				movzx @t0:32, r10b
 			end
 			r_s1 := t0
-			// @loc api.hydro:180
+			// @loc api.hydro:207
 			a0 := r_s0
 			a1 = mem64[stack + frame.l6]
 			a2 = mem64[stack + frame.l7]
@@ -1502,17 +1845,17 @@ set_inner_html:
 			t0 := r0
 			t0:32 := t0:32
 			r_s4 := t0
-			// @loc api.hydro:181
+			// @loc api.hydro:208
 			if r_s4 == 0 then
-				// @loc api.hydro:182
+				// @loc api.hydro:209
 				r0 = 0
-				goto .L31
+				goto .L40
 			end
-			// @loc api.hydro:184
+			// @loc api.hydro:211
 			r_s2 := r_s3
-			// @loc api.hydro:185
+			// @loc api.hydro:212
 			if r_s1 ~= 0 then
-				// @loc api.hydro:186
+				// @loc api.hydro:213
 				a0 := r_s0
 				a1 := r_s3
 				invoke dom.node
@@ -1520,7 +1863,7 @@ set_inner_html:
 				mem64[stack + frame.e0] = t0
 				if t0 == 0 then
 					t0 = 0
-					goto .L38
+					goto .L47
 				end
 				t0 = mem64[stack + frame.e0]
 				t0 = mem16[t0]
@@ -1528,21 +1871,21 @@ set_inner_html:
 				t0 &= t1
 				if t0 == 0 then
 					t0 = 0
-					goto .L38
+					goto .L47
 				end
 				t0 = mem64[stack + frame.e0]
 				t0 = mem32[t0 + 28]
-				.L38:
+				.L47:
 				r_s1 := t0
-				// @loc api.hydro:187
+				// @loc api.hydro:214
 				if r_s1 ~= 0 then
-					// @loc api.hydro:188
+					// @loc api.hydro:215
 					r_s2 := r_s1
 				end
 			end
-			// @loc api.hydro:191
-			.L39:
-			// @loc api.hydro:192
+			// @loc api.hydro:218
+			.L48:
+			// @loc api.hydro:219
 			a0 := r_s0
 			a1 := r_s2
 			invoke dom.node
@@ -1550,39 +1893,39 @@ set_inner_html:
 			mem64[stack + frame.e0] = t0
 			if t0 == 0 then
 				t0 = 0
-				goto .L41
+				goto .L50
 			end
 			t0 = mem64[stack + frame.e0]
 			t0 = mem32[t0 + 8]
-			.L41:
+			.L50:
 			r_s1 := t0
-			// @loc api.hydro:193
+			// @loc api.hydro:220
 			if r_s1 == 0 then
-				// @loc api.hydro:194
-				goto .L40
+				// @loc api.hydro:221
+				goto .L49
 			end
-			// @loc api.hydro:196
+			// @loc api.hydro:223
 			a0 := r_s0
 			a1 := r_s1
 			invoke dom.tb_detach
 			t0 := r0
 			t0:32 := t0:32
 			r_s1 := t0
-			goto .L39
-			.L40:
-			// @loc api.hydro:198
+			goto .L48
+			.L49:
+			// @loc api.hydro:225
 			a0 := r_s0
 			a1 := r_s4
 			a2 := r_s2
 			invoke dom.tb_reparent_children
-			// @loc api.hydro:199
+			// @loc api.hydro:226
 			a0 := r_s0
 			a1 = 1
 			a2 := r_s2
 			invoke dom.notify
-			// @loc api.hydro:200
+			// @loc api.hydro:227
 			r0 = 1
-			.L31:
+			.L40:
 		end
 		ret
 	end
@@ -1591,17 +1934,17 @@ end
 
 // @hydro-provenance v1
 // @hydro-tool ver=0.1.0 commit=dev blake3=5abb370a78a4aa33746612c852d2134ac341ed4f0044608e4f542262660ee4b0 target=portable
-// @hydro-input kind=hydro path=api.hydro ver=1.0.0 blake3=21286d8f1718fd880cd36bf595ebe404dc89fb44a588baad57c8cc6b460d16b8
-// @hydro-input kind=hydro path=atoms_defs.hydro ver=1.0.0 blake3=74e1146a0b7f6b948345aef8bcb1261c67d4c3bebb3565fe82d225f5fb80de5f
-// @hydro-input kind=hydro path=dom.hydro ver=1.0.0 blake3=b1eb4a2864a5350255efd2515f3231a888616340fb5fd58a31d0133b378b88c2
+// @hydro-input kind=hydro path=api.hydro ver=1.0.0 blake3=d2c3135cc0519b4a9e5d7c77a43161ac8ee315662c89f1eb8b9bfff7a845866f
+// @hydro-input kind=hydro path=atoms_defs.hydro ver=1.0.0 blake3=60660a961440ee7c4747539d9e807f359ea2be2d1585e709076ac8c7b78d3656
+// @hydro-input kind=hydro path=dom.hydro ver=1.0.0 blake3=b4eeac04e47ad57a3aa77dd968d5a7448147f21e368b2edd31733fde11003753
 // @hydro-input kind=hydro path=encoding.hydro ver=1.0.0 blake3=4a021bd09984ca5eebc93e72dab0ec4d86da09fc5d43aaa8ea5756c028014b94
 // @hydro-input kind=hydro path=encoding_defs.hydro ver=1.0.0 blake3=5bc805058eea34bf888530c11dd847803b654ea0a67571c22fac8dfc78f77529
 // @hydro-input kind=asm path=hypertext/cjk_tables.asm ver=1.0.0 blake3=17b9f5a72f3b4682bd46a1273bc08c281893bef3b2057ccc753c040dd3d0b8f7
 // @hydro-input kind=asm path=hypertext/rt.asm ver=1.0.0 blake3=ac52fce7aaadd8d91379d064fe37b4bf3b795d28e2b69e98c8184f4ce99ca6d5
 // @hydro-input kind=asm path=hypertext/scan.asm ver=1.0.0 blake3=f82b3a69b23ebbb1afd5bd4365cf6b7e1246e6e343c6f6674de20e102a8c5e43
-// @hydro-input kind=asm path=hypertext/tables.asm ver=1.0.0 blake3=9b75c4ec1d67e5d9732b6d2cb23fed868dcfdb527342badb9163071b45b9336a
-// @hydro-input kind=hydro path=serialize.hydro ver=1.0.0 blake3=1fdfbbb5fda1fc2b6933235ead66ba9b490ba81679468ead055fe287e4a35112
+// @hydro-input kind=asm path=hypertext/tables.asm ver=1.0.0 blake3=3d3c1c5c2aae3516f6510c5225637f6980a93319ac4d22f17daa77113cf71c54
+// @hydro-input kind=hydro path=serialize.hydro ver=1.0.0 blake3=f1e81257e9dae18b3ad417e04eac552f6dfecb90131c905057f46b532473d618
 // @hydro-input kind=asm path=std/mem.asm ver=1.0.0 blake3=fd1f6813a4ebc53f61a3d3b344443c6f9a4699fafd712cd1757ffbb641b735e3
 // @hydro-input kind=hydro path=tokenizer.hydro ver=1.0.0 blake3=9057e04bd482637c8f5e281211815a642e03705376c22b53590bca6269a89510
-// @hydro-input kind=hydro path=tree.hydro ver=1.0.0 blake3=9e62239c60ae0235da37182d77351d4281c482a16bb1f42698e144282b7042f3
+// @hydro-input kind=hydro path=tree.hydro ver=1.0.0 blake3=2bae408c6dbab2bb92bea470ace0a7a61a55b480de0d8e41543cf97e24321e33
 // @hydro-provenance-end
